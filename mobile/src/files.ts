@@ -3,16 +3,21 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import type { WmindDocument } from '@/editor/model/types';
 import { ulid } from '@/editor/model/ids';
+import { DocumentParseError } from '@/editor/model/validate';
 import { isImportError } from '@/editor/import/errors';
 import { exportName, importMap, maxBytes, translations } from './documents';
-
 import { strings } from './strings';
 import type { Language } from './appearance';
 
 export function message(e: unknown, lang: Language = 'zh') {
-  const t = translations(lang);
-  if (isImportError(e)) return t('import.error.' + e.code, { ...e.params, defaultValue: e.message });
-  return e instanceof Error ? e.message : typeof e === 'string' ? e : strings[lang].tryAgain;
+  const t = strings[lang];
+  if (isImportError(e)) return translations(lang)('import.error.' + e.code, { ...e.params, defaultValue: t.invalidMap });
+  if (e instanceof DocumentParseError) return e.message.includes('formatVersion') || e.message.includes('高于') ? t.laterFormat : t.invalidMap;
+  if (e instanceof SyntaxError) return t.invalidMap;
+  const code = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  if (/\bSQLITE_FULL\b/.test(code)) return t.full;
+  if (Object.hasOwn(t, code)) return t[code as keyof typeof t];
+  return t.tryAgain;
 }
 
 export async function loadFile(uri?: string, lang: Language = 'zh') {
@@ -29,12 +34,12 @@ export async function loadFile(uri?: string, lang: Language = 'zh') {
     name = asset.name;
     file = new File(asset.uri);
   }
-  if (file.size > maxBytes) throw Error(strings[lang].fileLimit);
-  return importMap(name, await file.bytes());
+  if (file.size > maxBytes) throw Error('fileLimit');
+  return importMap(name, await file.bytes(), lang);
 }
 
 export async function share(doc: WmindDocument, lang: Language = 'zh') {
-  if (!(await isAvailableAsync())) throw Error(strings[lang].unavailable);
+  if (!(await isAvailableAsync())) throw Error('unavailable');
   const dir = new Directory(Paths.cache, 'share-' + ulid());
   dir.create();
   const file = new File(dir, exportName(doc.title));

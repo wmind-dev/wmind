@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Linking, View } from 'react-native';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { BackHandler, Linking, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,23 +9,26 @@ import { useUpdateChip } from './UpdateChip';
 import { Editor } from './Editor';
 import { openLibrary, type Session } from './library';
 import { loadFile, message, share } from './files';
-import { UIProvider, useUI } from './ui';
+import { strings } from './strings';
+import { BrandingLoader } from './BrandingLoader';
+import { UIProvider, useUI, GlassAlert as Alert } from './ui';
 
 import { Boundary } from './Boundary';
 import { libraryStep } from './diagnostics';
 
 function Workspace() {
-  const { s, colors } = useUI();
+  const { s, lang } = useUI();
+  const t = strings[lang];
   const update = useUpdateChip();
   const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
   const [list, refresh] = useState(() => libraryStep('db-read', library.list));
   const [session, setSession] = useState<Session>();
   const current = useRef<Session | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'importing' | 'openMap' | null>(null);
   const loading = useRef(false);
   const protect = useCallback((work: () => void) => {
-    try { work(); } catch (e) { Alert.alert('操作未完成', message(e)); }
-  }, []);
+    try { work(); } catch (e) { Alert.alert(t.operation, message(e, lang)); }
+  }, [lang, t]);
   const switchTo = useCallback((next?: Session) => {
     current.current?.close();
     setSession(next);
@@ -38,55 +41,82 @@ function Workspace() {
     if (!active) return false;
     const { save, doc } = active.store.getState();
     if (save.status !== 'error' || active.save()) switchTo();
-    else Alert.alert('更改尚未保存', '建议先导出文件，返回将丢失未保存的更改。', [
-      { text: '继续编辑', style: 'cancel' },
-      { text: '先导出', onPress: () => { void share(doc).catch(e => Alert.alert('导出失败', message(e))); } },
-      { text: '放弃更改', style: 'destructive', onPress: () => switchTo() },
+    else Alert.alert(t.unsaved, t.leaveText, [
+      { text: t.keepEditing, style: 'cancel' },
+      { text: t.exportFirst, onPress: () => { void share(doc, lang).catch(e => Alert.alert(t.exportFailed, message(e, lang))); } },
+      { text: t.discard, style: 'destructive', onPress: () => switchTo() },
     ]);
     return true;
-  }, [switchTo]);
+  }, [lang, t, switchTo]);
 
   const load = useCallback(async (uri?: string) => {
     if (loading.current || (uri && !/^(content|file):\/\//i.test(uri))) return;
     loading.current = true;
-    setBusy(true);
+    setBusy('importing');
     try {
-      const result = await loadFile(uri);
+      const result = await loadFile(uri, lang);
       if (!result) return;
       const accept = () => protect(() => {
         if (current.current?.store.getState().save.status === 'error')
-          throw Error('当前文件尚未保存，请先导出或保存，再导入。');
+          throw Error('saveFirst');
         switchTo(library.edit(library.insert(result.document)));
       });
       if (uri || result.warnings.length) {
         const details = result.warnings.slice(0, 4).join('\n');
-        Alert.alert('作为本地副本导入？', [result.document.title, details, '不会修改原文件。'].filter(Boolean).join('\n\n'),
-          [{ text: '取消', style: 'cancel' }, { text: '导入', onPress: accept }]);
+        Alert.alert(t.asCopy, [result.document.title, details, t.unchanged].filter(Boolean).join('\n\n'),
+          [{ text: t.cancel, style: 'cancel' }, { text: t.accept, onPress: accept }]);
       } else accept();
     } catch (e) {
-      Alert.alert('导入失败', message(e));
+      Alert.alert(t.importFailed, message(e, lang));
     } finally {
       loading.current = false;
-      setBusy(false);
+      setBusy(null);
     }
-  }, [library, protect, switchTo]);
+  }, [lang, t, library, protect, switchTo]);
 
+  // Rebind language-dependent callbacks without reopening the initial file or closing the live store.
+  const onBack = useEffectEvent(back);
+  const onOpen = useEffectEvent(load);
   useEffect(() => {
-    const hardware = BackHandler.addEventListener('hardwareBackPress', back);
-    const links = Linking.addEventListener('url', event => { void load(event.url); });
-    void Linking.getInitialURL().then(uri => { if (uri) void load(uri); }).catch(() => {});
-    return () => { links.remove(); hardware.remove(); current.current?.close(); };
-  }, [back, load]);
+    let live = true;
+    const hardware = BackHandler.addEventListener('hardwareBackPress', onBack);
+    const links = Linking.addEventListener('url', event => { void onOpen(event.url); });
+    void Linking.getInitialURL().then(uri => { if (live && uri) void onOpen(uri); }).catch(() => {});
+    return () => { live = false; links.remove(); hardware.remove(); current.current?.close(); };
+  }, []);
+
+  function open(key: string) {
+    if (loading.current) return;
+    loading.current = true;
+    setBusy('openMap');
+    requestAnimationFrame(() => {
+      try { protect(() => switchTo(library.edit(key))); }
+      finally { loading.current = false; setBusy(null); }
+    });
+  }
 
   return <SafeAreaView style={s.page}>
     {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
       : <LibraryScreen update={update} list={list} load={() => void load()}
           create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
-          open={key => protect(() => switchTo(library.edit(key)))}
+          open={open}
           remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
-    {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', backgroundColor: colors.glass }}>
-      <ActivityIndicator size="large" color={colors.accent} />
+    {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
+      <View style={[s.glass, { padding: 22 }]}><BrandingLoader label={t[busy]} /></View>
     </View>}
+  </SafeAreaView>;
+}
+
+// Give native UI one frame before synchronous SQLite setup, without an arbitrary splash delay.
+function Launch() {
+  const [ready, setReady] = useState(false);
+  const { s, lang } = useUI();
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return ready ? <Workspace /> : <SafeAreaView style={[s.page, { alignItems: 'center', justifyContent: 'center' }]}>
+    <BrandingLoader label={strings[lang].openLibrary} />
   </SafeAreaView>;
 }
 
@@ -95,7 +125,7 @@ export default function App() {
     <SafeAreaProvider>
       <UIProvider>
         <StatusBar style="auto" />
-        <Boundary area="library"><Workspace /></Boundary>
+        <Boundary area="library"><Launch /></Boundary>
       </UIProvider>
     </SafeAreaProvider>
   </GestureHandlerRootView>;

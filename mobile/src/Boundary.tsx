@@ -1,8 +1,10 @@
 import { Component, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { type Area, diagnostic } from './diagnostics';
-import { s, teal } from './ui';
+import { BrandButton, useUI } from './ui';
+import { strings } from './strings';
 
 type Props = { area: Area; children: ReactNode; recover?: () => void };
 type State = { failure: { error: unknown } | null };
@@ -17,31 +19,32 @@ export class Boundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failure) return this.props.children;
-    const { area, recover } = this.props;
-    if (area === 'preview') {
-      // An optional thumbnail must never make the local library inaccessible.
-      // The enclosing card still lets users select the template.
-      return <View style={{ width: 126, height: 76, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={s.small}>模板预览不可用</Text>
-      </View>;
-    }
-    const info = diagnostic(area, this.state.failure.error);
-    const description = info.code === 'SQLITE_FULL' ? '设备可用空间不足，请腾出空间后重试。'
-      : info.stage === 'db-open' ? '本机数据库无法打开。请重试，不要清除应用数据。'
-      : info.stage === 'db-read' ? '无法读取本机导图列表。请重试，不要清除应用数据。'
-      : area === 'editor' ? '可以重试显示这张导图，或返回文件库。'
-      : '首页加载遇到问题。请重试，若仍失败可长按复制下方诊断信息。';
-    return <View style={[s.section, { flex: 1, justifyContent: 'center', backgroundColor: '#ffffff' }]}>
-      <Text style={s.h2}>{area === 'editor' ? '导图暂时无法显示' : '文件库暂时无法打开'}</Text>
-      <Text style={s.body}>{description}</Text>
-      <Text selectable style={s.small}>Wmind {nativeApplicationVersion} ({nativeBuildVersion}) · {info.trace}</Text>
-      <Pressable accessibilityRole="button" style={[s.card, { backgroundColor: teal, alignItems: 'center' }]}
-        onPress={() => this.setState({ failure: null })}>
-        <Text style={[s.body, { color: '#ffffff' }]}>重试</Text>
-      </Pressable>
-      {recover && <Pressable accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }} onPress={recover}>
-        <Text style={[s.body, { color: teal }]}>返回文件库</Text>
-      </Pressable>}
+    return <Fallback area={this.props.area} recover={this.props.recover} error={this.state.failure.error}
+      retry={() => this.setState({ failure: null })} />;
+  }
+}
+
+function Fallback({ area, recover, error, retry }: Omit<Props, 'children'> & { error: unknown; retry: () => void }) {
+  const { s, colors, lang } = useUI();
+  const t = strings[lang];
+  if (area === 'preview') {
+    // A broken thumbnail must never block the surrounding template button or library.
+    return <View style={{ width: 126, height: 76, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={s.small}>{t.previewUnavailable}</Text>
     </View>;
   }
+  const info = diagnostic(area, error);
+  const description = info.code === 'SQLITE_FULL' ? t.full : info.stage === 'db-open' ? t.dbOpen
+    : info.stage === 'db-read' ? t.dbRead : area === 'editor' ? t.editorRetry : t.libraryRetry;
+  return <SafeAreaView style={s.page}>
+    <ScrollView contentContainerStyle={[s.section, { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 560, alignSelf: 'center' }]}>
+      <Text accessibilityRole="header" style={s.h2}>{area === 'editor' ? t.editorUnavailable : t.libraryUnavailable}</Text>
+      <Text style={s.body}>{description}</Text>
+      <Text selectable style={s.small}>Wmind {nativeApplicationVersion} ({nativeBuildVersion}) · {info.trace}</Text>
+      <BrandButton label={t.retry} action={retry} />
+      {recover && <Pressable accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }} onPress={recover}>
+        <Text style={[s.body, { color: colors.accent }]}>{t.back}</Text>
+      </Pressable>}
+    </ScrollView>
+  </SafeAreaView>;
 }

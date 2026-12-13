@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Canvas, Picture, Group } from '@shopify/react-native-skia';
 import { TEMPLATE_CATEGORIES, type BuiltinTemplate } from '@/features/templates/builtin';
@@ -9,26 +9,31 @@ import type { Entry } from './library';
 import { fit, sceneFor } from './geometry';
 import { record } from './render';
 import { Boundary } from './Boundary';
-import { Button, confirmRemoval, dim, ink, Prompt, s, teal, type Icon, type Request } from './ui';
+import { BrandGradient, Button, confirmRemoval, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
+import { languageOptions } from './appearance';
+import { strings } from './strings';
 
 function Preview({ template }: { template: BuiltinTemplate }) {
+  const { lang } = useUI();
   const { picture, view, background } = useMemo(() => {
-    const doc = newMap('', template);
+    const doc = newMap('', template, lang);
     const scene = sceneFor(doc.sheets[0], doc.theme);
     return { picture: record(scene), background: scene.background, view: fit(scene.bounds, { width: 162, height: 112 }) };
-  }, [template]);
-  return <Canvas style={{ width: 126, height: 76, backgroundColor: background }} pointerEvents="none">
-    <Group transform={[{ translateX: view.x - 18 }, { translateY: view.y - 18 }, { scale: view.zoom }]}>
-      <Picture picture={picture} />
-    </Group>
-  </Canvas>;
+  }, [template, lang]);
+  return <View style={{ borderRadius: 11, overflow: 'hidden' }}>
+    <Canvas style={{ width: 126, height: 76, backgroundColor: background }} pointerEvents="none">
+      <Group transform={[{ translateX: view.x - 18 }, { translateY: view.y - 18 }, { scale: view.zoom }]}>
+        <Picture picture={picture} />
+      </Group>
+    </Canvas>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  action: { flex: 1, gap: 14, padding: 18, borderRadius: 22, minHeight: 126 },
-  template: { padding: 9, borderRadius: 15, alignItems: 'center', gap: 7, width: 144, backgroundColor: 'white' },
-  file: { borderRadius: 15, backgroundColor: 'white', paddingVertical: 14, paddingLeft: 14, gap: 12 },
-  tile: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#e3f5f0', alignItems: 'center', justifyContent: 'center' },
+  action: { flex: 1, gap: 15, padding: 17, borderRadius: 24, minHeight: 126, overflow: 'hidden', justifyContent: 'space-between' },
+  template: { padding: 10, borderRadius: 19, alignItems: 'center', gap: 8, width: 146 },
+  file: { flex: 1, borderRadius: 20, paddingVertical: 14, paddingLeft: 14, paddingRight: 4 },
+  tile: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
 });
 
 type Props = {
@@ -42,82 +47,129 @@ type Props = {
   remove: (entry: Entry) => void;
 };
 
-function Action({ label, detail, icon, action, primary }: { label: string; detail: string; icon: Icon; action: () => void; primary?: boolean }) {
-  const color = primary ? '#ffffff' : ink;
-  return <Pressable accessibilityRole="button" onPress={action}
-    style={({ pressed }) => [styles.action, { backgroundColor: primary ? teal : '#e2ebff', opacity: pressed ? 0.8 : 1 }]}>
-    <Feather name={icon} size={25} color={color} />
-    <View>
+function Action({ label, detail, icon, action, primary, testID }: {
+  label: string; detail: string; icon: Icon; action: () => void; primary?: boolean; testID: string;
+}) {
+  const { s, colors } = useUI();
+  const color = primary ? colors.onAccent : colors.ink;
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail} onPress={action}
+    style={({ pressed }) => [s.glass, styles.action, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+    {primary && <BrandGradient />}
+    <Feather name={icon} size={26} color={primary ? color : colors.accent} />
+    <View style={{ gap: 2 }}>
       <Text style={[s.h2, { color }]}>{label}</Text>
-      <Text style={[s.small, { color: primary ? '#d6f3eb' : '#42577b' }]}>{detail}</Text>
+      <Text style={[s.small, { color: primary ? color : colors.dim }]}>{detail}</Text>
     </View>
   </Pressable>;
 }
 
+function LanguagePicker() {
+  const { lang, mode, setMode, colors, s } = useUI();
+  const [open, show] = useState(false);
+  const t = strings[lang];
+  return <>
+    <Button testID="language-settings" label={t.language} icon="globe" action={() => show(true)} />
+    {open && <Panel title={t.language} close={() => show(false)}>
+      {languageOptions.map(option => <Pressable key={option} testID={'language-' + option} accessibilityRole="radio"
+        accessibilityState={{ checked: mode === option }} accessibilityLabel={t[option]}
+        style={({ pressed }) => [s.row, { minHeight: 52, paddingHorizontal: 16, borderRadius: 18,
+          backgroundColor: pressed ? colors.pressed : mode === option ? colors.tint : colors.field }]}
+        onPress={() => { show(false); setMode(option); }}>
+        <Text style={[s.body, { flex: 1, color: mode === option ? colors.accent : colors.ink }]}>{t[option]}</Text>
+        {mode === option && <Feather name="check" color={colors.accent} size={20} />}
+      </Pressable>)}
+    </Panel>}
+  </>;
+}
+
 export function LibraryScreen({ list, update, create, open, load, remove, account, sync }: Props) {
+  const { lang, s, colors } = useUI();
+  const { wide, width, fontScale, compact, widthLimit } = useResponsive();
+  const t = strings[lang];
   const [query, search] = useState('');
   const [category, choose] = useState<string>('basic');
   const [request, ask] = useState<Request | null>(null);
-  const start = (def?: BuiltinTemplate) => ask({ label: '导图名称', initial: def ? templateName(def) : '未命名导图',
-    submit: title => create(newMap(title, def)) });
+  const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
+    submit: title => create(newMap(title, def, lang)) });
   const visible = list.filter(entry => entry.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const inset = wide ? 28 : compact ? 14 : 18;
+  const stack = width / Math.max(fontScale, 1) < 310;
+  const templatesForCategory = templates.filter(item => item.category === category);
+  const card = (item: BuiltinTemplate) =>
+    <Pressable key={item.uid} accessibilityRole="button" accessibilityLabel={templateName(item, lang)}
+      style={({ pressed }) => [styles.template, { backgroundColor: pressed ? colors.pressed : colors.card }]} onPress={() => start(item)}>
+      <Boundary area="preview"><Preview template={item} /></Boundary>
+      <Text numberOfLines={2} style={[s.small, { color: colors.ink, fontWeight: '600', textAlign: 'center' }]}>{templateName(item, lang)}</Text>
+    </Pressable>;
   return <View style={s.page}>
-    <View style={[s.section, { alignSelf: 'center', maxWidth: 900, width: '100%' }]}>
-      <View style={[s.row, { gap: 10 }]}>
-        <View style={[s.round, { width: 34, height: 34, borderRadius: 12, backgroundColor: teal }]}>
-          <Feather name="git-branch" color="white" size={21} />
+    <View style={[s.section, { alignSelf: 'center', maxWidth: widthLimit, width: '100%', paddingHorizontal: inset }]}>
+      <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 }]}>
+        <View style={[s.row, { gap: 10 }]}>
+          <Image accessible={false} source={require('../assets/icon.png')} style={{ width: 36, height: 36, borderRadius: 11 }} />
+          <Text accessibilityRole="header" style={[s.h1, compact && { fontSize: 24 }]}>Wmind</Text>
         </View>
-        <Text style={[s.h1, { flex: 1 }]}>Wmind</Text>
-        <Text style={s.small}>本机 · {list.length} 份</Text>
-        {update}
-        {account}
+        <View style={[s.row, s.glass, { marginLeft: 'auto' }]}>
+          {update}
+          <LanguagePicker />
+          {account}
+        </View>
       </View>
-      <View style={[s.row, { gap: 9, paddingHorizontal: 14, borderRadius: 15, backgroundColor: '#e9eef3' }]}>
-        <Feather name="search" size={18} color={dim} />
-        <TextInput accessibilityLabel="搜索导图" style={[s.body, { flex: 1, height: 45 }]} value={query}
-          placeholder="搜索本地导图" placeholderTextColor={dim} onChangeText={search} clearButtonMode="while-editing" />
-        {!!query && <Button label="清空搜索" icon="x" action={() => search('')} />}
+      <View style={[s.row, { gap: 10, paddingLeft: 16, paddingRight: 4, borderRadius: 24, backgroundColor: colors.field }]}>
+        <Feather name="search" size={18} color={colors.dim} />
+        <TextInput accessibilityLabel={t.search} style={[s.body, { flex: 1, minHeight: 46 }]} value={query}
+          placeholder={t.search} selectionColor={colors.accent} placeholderTextColor={colors.dim} onChangeText={search}
+          autoCapitalize="none" returnKeyType="search" />
+        {!!query && <Button label={t.clearSearch} icon="x" action={() => search('')} />}
       </View>
     </View>
-    <FlatList style={{ alignSelf: 'center', maxWidth: 900, width: '100%' }} data={visible}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30, gap: 10 }} keyboardShouldPersistTaps="handled"
+    <FlatList key={wide ? 'columns' : 'rows'} numColumns={wide ? 2 : 1} columnWrapperStyle={wide ? { gap: 12 } : undefined}
+      style={{ alignSelf: 'center', maxWidth: widthLimit, width: '100%' }} data={visible}
+      contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 30, gap: 10 }} keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<View style={{ gap: 14 }}>
         {!query && <>
-          <View style={[s.row, { gap: 12, alignItems: 'stretch' }]}>
-            <Action label="新建导图" detail="从空白画布开始" icon="plus-circle" primary action={() => start()} />
-            <Action label="导入文件" detail="Wmind、XMind 等" icon="folder-plus" action={load} />
+          <View style={[s.row, { gap: 12, alignItems: 'stretch', flexDirection: stack ? 'column' : 'row' }]}>
+            <Action testID="home-new" label={t.newMap} detail={t.blank} icon="plus-circle" primary action={() => start()} />
+            <Action testID="home-import" label={t.importFile} detail={t.formats} icon="folder-plus" action={load} />
           </View>
-          <Text style={[s.h2, { marginTop: 8 }]}>从模板开始</Text>
+          <Text accessibilityRole="header" style={[s.h2, { marginTop: 8 }]}>{t.templates}</Text>
           <ScrollView showsHorizontalScrollIndicator={false} horizontal contentContainerStyle={{ gap: 8 }}>
-            {TEMPLATE_CATEGORIES.map(item => <Pressable key={item} accessibilityRole="button" onPress={() => choose(item)}
-              style={{ backgroundColor: item === category ? ink : '#e8eef3', paddingHorizontal: 15, paddingVertical: 9, borderRadius: 24 }}>
-              <Text style={[s.small, { fontWeight: '600', color: item === category ? 'white' : dim }]}>{categoryName(item)}</Text>
+            {TEMPLATE_CATEGORIES.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === category }} onPress={() => choose(item)}
+              style={{ backgroundColor: item === category ? colors.brand : colors.field, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 24 }}>
+              <Text style={[s.small, { fontWeight: '600', color: item === category ? colors.onAccent : colors.dim }]}>{categoryName(item, lang)}</Text>
             </Pressable>)}
           </ScrollView>
-          <FlatList key={category} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}
-            initialNumToRender={4} data={templates.filter(t => t.category === category)} keyExtractor={t => t.uid}
-            renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.template} onPress={() => start(item)}>
-              <Boundary area="preview"><Preview template={item} /></Boundary>
-              <Text numberOfLines={1} style={[s.small, { color: ink, fontWeight: '600' }]}>{templateName(item)}</Text>
-            </Pressable>} />
+          {wide
+            ? <View style={[s.row, { gap: 12, flexWrap: 'wrap', alignItems: 'stretch' }]}>{templatesForCategory.map(card)}</View>
+            : <FlatList key={category} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}
+                initialNumToRender={4} data={templatesForCategory} keyExtractor={item => item.uid} renderItem={({ item }) => card(item)} />}
         </>}
-        <Text style={[s.h2, { marginTop: 10 }]}>{query ? '搜索结果' : '最近修改'}</Text>
+        <View style={[s.row, { marginTop: 10, gap: 10, flexWrap: 'wrap' }]}>
+          <Text accessibilityRole="header" style={s.h2}>{query ? t.results : t.recent}</Text>
+          <Text style={s.small}>{lang === 'zh' ? '本机 · ' + visible.length + ' 份' : visible.length + ' on device'}</Text>
+        </View>
       </View>}
       ListEmptyComponent={<View style={[s.card, { gap: 6 }]}>
-        <Text style={s.body}>{query ? '没有匹配的导图' : '你的第一张导图会出现在这里'}</Text>
-        <Text style={s.small}>{query ? '试试其他关键词。' : '更改自动保存在本机。换设备或卸载前，别忘了导出文件。'}</Text>
+        <Text style={s.body}>{query ? t.noMatch : t.empty}</Text>
+        <Text style={s.small}>{query ? t.otherSearch : t.emptyDetail}</Text>
       </View>}
-      renderItem={({ item }) => <View style={[s.row, styles.file]}>
-        <Pressable accessibilityRole="button" onPress={() => open(item.key)} style={[s.row, { flex: 1, gap: 12 }]}>
-          <View style={styles.tile}><Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={23} color={teal} /></View>
+      renderItem={({ item }) => <View style={[s.row, styles.file, { backgroundColor: colors.card }]}>
+        <Pressable accessibilityRole="button" onPress={() => open(item.key)} style={[s.row, { flex: 1, gap: 10, minHeight: 44 }]}>
+          {!compact && <View style={[styles.tile, { backgroundColor: colors.tint }]}>
+            <Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={22} color={colors.accent} />
+          </View>}
           <View style={{ flex: 1, gap: 3 }}>
             <Text numberOfLines={1} style={s.body}>{item.title}</Text>
-            <Text style={s.small}>{item.nodes} 主题 · {item.sheets} 画布 · {new Date(item.updated).toLocaleDateString()}</Text>
+            <Text style={s.small}>
+              {lang === 'zh' ? item.nodes + ' 主题 · ' + item.sheets + ' 画布'
+                : item.nodes + (item.nodes === 1 ? ' topic' : ' topics') + ' · ' + item.sheets + (item.sheets === 1 ? ' canvas' : ' canvases')}
+              {' · ' + new Date(item.updated).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US')}
+            </Text>
           </View>
         </Pressable>
         {sync?.(item)}
-        <Button label="删除本地副本" icon="trash-2" color={dim}
-          action={() => confirmRemoval('删除「' + item.title + '」？', '本地副本将永久删除，原文件不受影响。', () => remove(item))} />
+        <Button label={t.removeCopy} icon="trash-2" color={colors.dim}
+          action={() => confirmRemoval(lang === 'zh' ? '删除「' + item.title + '」？' : 'Delete “' + item.title + '”?',
+            t.removeText, () => remove(item), lang)} />
       </View>} />
     {request && <Prompt request={request} close={() => ask(null)} />}
   </View>;

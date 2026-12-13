@@ -1,3 +1,5 @@
+import type { Language } from './appearance';
+import { strings } from './strings';
 import { fromByteArray } from 'base64-js';
 import { createInstance } from 'i18next';
 import { BUILTIN_TEMPLATES, buildTemplateDocument, type BuiltinTemplate } from '@/features/templates/builtin';
@@ -11,7 +13,7 @@ import type { WmindDocument, Topic } from '@/editor/model/types';
 
 export const templates = BUILTIN_TEMPLATES;
 
-export function translations(language: 'zh' | 'en') {
+function translator(language: Language) {
   const i18n = createInstance();
   void i18n.init({ lng: language, fallbackLng: 'zh', initAsync: false, showSupportNotice: false,
     interpolation: { escapeValue: false },
@@ -19,11 +21,19 @@ export function translations(language: 'zh' | 'en') {
   return i18n.getFixedT(language);
 }
 
-const t = translations('zh');
-export const templateName = (def: BuiltinTemplate) => t(def.nameKey);
-export const categoryName = (category: string) => t('templates.tab.' + category);
-export function newMap(title: string, def?: BuiltinTemplate) {
-  if (!def) return createDocument({ title });
+const cache: Partial<Record<Language, ReturnType<typeof translator>>> = {};
+export function translations(language: Language) {
+  return cache[language] ??= translator(language);
+}
+export const templateName = (def: BuiltinTemplate, lang: Language = 'zh') => translations(lang)(def.nameKey);
+export const categoryName = (category: string, lang: Language = 'zh') => translations(lang)('templates.tab.' + category);
+export function newMap(title: string, def?: BuiltinTemplate, lang: Language = 'zh') {
+  const t = translations(lang);
+  if (!def) {
+    const doc = createDocument({ title });
+    doc.sheets[0].title = t('editor.sheets.defaultTitle', { index: 1 });
+    return doc;
+  }
   const doc = buildTemplateDocument(def, t);
   return { ...doc, title };
 }
@@ -34,7 +44,7 @@ const limits = { maxInputBytes: maxBytes, maxEntryBytes: maxBytes,
 export const maxDepth = 80;
 export const maxTopics = limits.maxTopics;
 export const maxSheets = 64;
-const tooLarge = '文件过大或层级太深，请先在桌面版拆分导图。';
+const tooLarge = 'tooLarge';
 
 // Bound recursion before the shared normalizer visits a native file.
 function checkDepth(json: string) {
@@ -54,14 +64,14 @@ export function checkDocument(doc: WmindDocument) {
   const sheetIds = new Set<string>();
   const topicIds = new Set<string>();
   for (const sheet of doc.sheets) {
-    if (!sheet.id || sheetIds.has(sheet.id)) throw Error('重复或缺少画布编号。');
+    if (!sheet.id || sheetIds.has(sheet.id)) throw Error('duplicateSheet');
     sheetIds.add(sheet.id);
     const stack: [Topic, number][] = [[sheet.rootTopic, 0]];
     for (const floating of sheet.floatingTopics) stack.push([floating, 0]);
     while (stack.length) {
       const [node, depth] = stack.pop()!;
       if (depth > maxDepth || topicIds.size >= maxTopics || node.title.length > 2000) throw Error(tooLarge);
-      if (topicIds.has(node.id)) throw Error('文件中有重复的主题编号。');
+      if (topicIds.has(node.id)) throw Error('duplicateNode');
       topicIds.add(node.id);
       for (const child of node.children.attached) stack.push([child, depth + 1]);
       for (const child of node.children.detached) stack.push([child, depth + 1]);
@@ -74,24 +84,27 @@ export function decodeMap(json: string) {
   checkDepth(json);
   const raw: unknown = JSON.parse(json);
   if (!raw || typeof raw !== 'object' || !('sheets' in raw) || !Array.isArray(raw.sheets) ||
-      !raw.sheets.length || raw.sheets.some(s => !s?.rootTopic)) throw Error('不是有效的 Wmind 导图。');
+      !raw.sheets.length || raw.sheets.some(s => !s?.rootTopic)) throw Error('invalidMap');
   const result = parseDocument(raw);
   checkDocument(result.document);
   return result;
 }
 
 // Embedded raster images stay portable; never post attachments to a service.
-export async function importMap(fileName: string, bytes: Uint8Array) {
+export async function importMap(fileName: string, bytes: Uint8Array, lang: Language = 'zh') {
+  const t = translations(lang);
   if (bytes.length > maxBytes) throw Error(tooLarge);
   if (/\.wmind$/i.test(fileName)) {
     const result = decodeMap(new TextDecoder().decode(bytes).replace(/^\uFEFF/, ''));
-    return { document: result.document, warnings: result.warnings };
+    const warnings = result.warnings.length
+      ? [t('import.warning.document-normalized', { count: result.warnings.length })] : [];
+    return { document: result.document, warnings };
   }
   const parsed = importRegistry.run({ fileName, bytes, limits });
   let budget = 5 * 1024 * 1024;
   const { result } = await finalizeImport(parsed, {
     upload: async ({ mime, bytes: image }) => {
-      if (image.length > budget || !/^image\/(png|jpeg|webp|gif)$/.test(mime)) throw Error('跳过图片');
+      if (image.length > budget || !/^image\/(png|jpeg|webp|gif)$/.test(mime)) throw Error('image-skipped');
       budget -= image.length;
       return { url: 'data:' + mime + ';base64,' + fromByteArray(image) };
     },
@@ -99,7 +112,7 @@ export async function importMap(fileName: string, bytes: Uint8Array) {
   checkDocument(result.document);
   const warnings = result.warnings.map(({ code, params }) =>
     t('import.warning.' + code, { ...params, defaultValue: code }));
-  if (Object.keys(result.unsupported).length) warnings.push('部分原软件专有内容无法转换。');
+  if (Object.keys(result.unsupported).length) warnings.push(strings[lang].unsupported);
   return { document: result.document, warnings };
 }
 
