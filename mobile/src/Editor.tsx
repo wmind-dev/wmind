@@ -17,6 +17,7 @@ import { countNodes, findTopic, findTopicInSheet, sheetById, walkSheet } from '@
 import { newSheetId } from '@/editor/model/ids';
 import type { StructureClass } from '@/editor/model/types';
 import { BUILTIN_PALETTES, themeFromPalette } from '@/editor/theme/palettes';
+import { copyBranches, pasteBranches } from './editorClipboard';
 import { Annotations } from './EditorAnnotations';
 import { dropCommand, type AnnotationTarget, type Tap } from './editorInteraction';
 import { problem } from './editorContent';
@@ -62,6 +63,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const [focusKey, focus] = useState(0);
   const [link, linking] = useState<string | null>(null);
   const [insert, openInsert] = useState<InsertMode | null>(null);
+  const [clipboard, setClipboard] = useState<string>();
   const [multi, setMulti] = useState(false);
   const [annotation, setAnnotation] = useState<AnnotationTarget>();
   function annotate(item?: AnnotationTarget) {
@@ -129,7 +131,12 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   }
   function stopModes() { linking(null); setMulti(false); }
   const visibility = () => { stopModes(); read(!reading); };
-  const selectedTopics = selection.map(id => findTopicInSheet(sheet,id)?.topic).filter(item => item !== undefined);
+  const topicIndex = useMemo(() => {
+    const index = new Map<string, typeof topic>();
+    walkSheet(sheet, item => {index.set(item.id,item);});
+    return index;
+  }, [sheet]);
+  const selectedTopics = selection.map(id => topicIndex.get(id)).filter(item => item !== undefined);
   const editable = !!selection.length && selectedTopics.length === selection.length;
   function jump(id: string) {
     const target = findTopic(doc, id);
@@ -146,7 +153,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const single = !selection.length || (selection.length === 1 && editable);
   const movable = editable && !selection.includes(root) && !reading && !link;
   const removable = !!selection.length && !selection.includes(root);
-  const reorder = single && !!found.parent && !found.isFloating;
+  const reorder = editable && single && !!found.parent && !found.isFloating;
   function shift(by: number) {
     if (reorder) dispatch(moveTopicsCommand([topic.id],found.parent!.id,found.index+by));
     openInsert(null);
@@ -227,6 +234,15 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       readOnly={reading} jump={jump} close={() => openInsert(null)} actions={<Wrap>
         <Chip label={t.select} icon="check-square" onPress={() => {openInsert(null); setMulti(true);}} />
         <Chip label={t.links} icon="link-2" onPress={() => {openInsert(null); annotate();}} />
+        <Chip label={t.copy} icon="copy" disabled={!editable} onPress={() => {
+          setClipboard(copyBranches(sheet,selection)); stopModes(); openInsert(null);
+        }} />
+        <Chip label={t.paste} icon="clipboard" disabled={!clipboard || !editable || selection.length !== 1 || limit} onPress={() => {
+          if (!clipboard) return;
+          try {
+            dispatch(pasteBranches(active,clipboard)); stopModes(); openInsert(null); focus(n => n+1);
+          } catch (err) { Alert.alert(t.failed,problem(err,lang)); }
+        }} />
         <Chip label={t.addFloat} icon="move" disabled={limit} onPress={() => {
           openInsert(null); stopModes();
           ask({label:t.addFloat,multiline:true,submit:title => {

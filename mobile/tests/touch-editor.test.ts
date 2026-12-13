@@ -214,3 +214,57 @@ test('floating descendants keep their actual parent on add sibling and delete, w
   assert.equal(current().floatingTopics.length,1);
   assert.deepEqual(current().floatingTopics[0].children.attached.map(t => t.title),['Child','Sibling']);
 });
+
+import { copyBranches, pasteBranches } from '../src/editorClipboard';
+import { DatabaseSync } from 'node:sqlite';
+import { openLibrary, type Storage } from '../src/library';
+import { renameTopicCommand } from '@/editor/commands/topic';
+
+test('branch clipboard snapshots once, remaps internal annotations, and reopens SQLite on desktop', () => {
+  const db = new DatabaseSync(':memory:');
+  const storage: Storage = {
+    runSync:(sql,...args) => ({changes:Number(db.prepare(sql).run(...args).changes)}),
+    getAllSync:<T>(sql:string,...args:(string|number)[]) => db.prepare(sql).all(...args) as T[],
+    getFirstSync:<T>(sql:string,...args:(string|number)[]) => (db.prepare(sql).get(...args) ?? null) as T|null,
+    execSync: sql => db.exec(sql),
+  };
+  const {doc,a,b,root} = setup();
+  const library = openLibrary(storage);
+  const key = library.insert(doc);
+  const {store,close} = library.edit(key);
+  const sheet = () => store.getState().doc.sheets[0];
+  const { dispatch, undo, redo } = store.getState();
+  dispatch(addChildCommand(a.id,'inner'));
+  const child = store.getState().selection[0];
+  dispatch(updateContentCommand([a.id],{notes:{plain:'important',html:''},href:'xmind:#'+child,
+    content:{todo:true,attachments:[attachment('a.bin',new Uint8Array([1,2,3]))]}}));
+  dispatch(updateStyleCommand([a.id],{shape:'diamond',textColor:'#EC3100'}));
+  dispatch(addSummaryCommand({topicId:root.id,range:[a.id,b.id],title:'S'}));
+  dispatch(addBoundaryCommand({range:[a.id,b.id],title:'B'}));
+  dispatch(addRelationshipCommand({fromId:a.id,toId:sheet().summaries[0].id}));
+  assert.equal(copyBranches(sheet(),[a.id,sheet().summaries[0].id]),undefined);
+  const copy = copyBranches(sheet(),[a.id,child,b.id])!;
+  dispatch(renameTopicCommand(a.id,'Changed'));
+  dispatch(pasteBranches(root.id,copy));
+  assert.equal(sheet().rootTopic.children.attached.length,4);
+  undo(); assert.equal(sheet().rootTopic.children.attached.length,2);
+  redo(); assert.equal(store.getState().save.status,'saved');
+  close();
+  const loaded = library.edit(key);
+  const saved = parseDocument(JSON.parse(JSON.stringify(loaded.store.getState().doc))).document.sheets[0];
+  const pasted = saved.rootTopic.children.attached[2];
+  assert.equal(pasted.title,'A');
+  assert.notEqual(pasted.id,a.id);
+  assert.equal(pasted.style?.shape,'diamond');
+  assert.equal(pasted.href,'xmind:#'+pasted.children.attached[0].id);
+  assert.equal(pasted.notes.plain,'important');
+  assert.equal(pasted.content?.todo,true);
+  assert.deepEqual(attachmentBytes(pasted.content!.attachments![0]),new Uint8Array([1,2,3]));
+  assert.equal(saved.summaries.length,2);
+  assert.equal(saved.summaries[1].range[0],pasted.id);
+  assert.equal(saved.rootTopic.summaries[1].id,saved.summaries[1].id);
+  assert.equal(saved.relationships[1].end2Id,saved.summaries[1].id);
+  assert.equal(saved.boundaries[1].range[0],pasted.id);
+  loaded.close();
+  db.close();
+});

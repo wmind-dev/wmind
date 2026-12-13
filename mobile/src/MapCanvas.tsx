@@ -47,6 +47,7 @@ export function MapCanvas({ scene, sheet, selected, reading, fitKey, focusKey, o
   const anchor = useSharedValue({ x: 0, y: 0 });
   const original = useSharedValue(1);
   const pinching = useSharedValue(false);
+  const blockTap = useSharedValue(false);
   const dragging = useSharedValue(false);
   const delta = useSharedValue({ x: 0, y: 0 });
   const minZoom = Math.min(0.1, fit(scene.bounds, size).zoom);
@@ -74,14 +75,16 @@ export function MapCanvas({ scene, sheet, selected, reading, fitKey, focusKey, o
   const stroke = useDerivedValue(() => Math.min(6, 2.3 / camera.value.zoom));
   const offset = useDerivedValue(() => [{ translateX: delta.value.x }, { translateY: delta.value.y }]);
   const tap = (p: Point, zoom: number, edit: boolean) => onSelect(touchAt(scene, p, zoom), edit);
-  const single = Gesture.Tap().onEnd((event, ok) => {
-    if (ok && !pinching.value) scheduleOnRN(tap, world(camera.value, event), camera.value.zoom, false);
+  const single = Gesture.Tap().maxDistance(6).onEnd((event, ok) => {
+    if (ok && !pinching.value && !blockTap.value) scheduleOnRN(tap, world(camera.value, event), camera.value.zoom, false);
   });
-  const double = Gesture.Tap().numberOfTaps(2).maxDelay(250).onEnd((event, ok) => {
-    if (ok && !pinching.value) scheduleOnRN(tap, world(camera.value, event), camera.value.zoom, true);
+  const double = Gesture.Tap().maxDistance(6).numberOfTaps(2).maxDelay(250).onEnd((event, ok) => {
+    if (ok && !pinching.value && !blockTap.value) scheduleOnRN(tap, world(camera.value, event), camera.value.zoom, true);
   });
   const pan = Gesture.Pan().minDistance(6).onTouchesDown(event => {
+    if (event.numberOfTouches === 1) blockTap.value = false;
     if (event.numberOfTouches > 1) {
+      blockTap.value = true;
       dragging.value = false;
       delta.value = {x:0,y:0};
       scheduleOnRN(showTarget,null);
@@ -91,7 +94,7 @@ export function MapCanvas({ scene, sheet, selected, reading, fitKey, focusKey, o
     const grabbed = movable && boxes.find(b => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height);
     dragging.value = !!grabbed && event.numberOfPointers === 1;
     dragId.value = grabbed ? grabbed.id : '';
-  }).onChange(event => {
+  }).onStart(() => { blockTap.value = true; }).onChange(event => {
     if (pinching.value || event.numberOfPointers > 1) {
       dragging.value = false;
       delta.value = { x: 0, y: 0 };
@@ -120,6 +123,7 @@ export function MapCanvas({ scene, sheet, selected, reading, fitKey, focusKey, o
   const zoom = Gesture.Pinch().onStart(event => {
     dragging.value = false;
     pinching.value = true;
+    blockTap.value = true;
     delta.value = {x:0,y:0};
     scheduleOnRN(showTarget,null);
     original.value = camera.value.zoom;
