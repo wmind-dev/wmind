@@ -131,9 +131,9 @@ router   := httpapi.NewRouter(httpapi.Deps{Auth: authSvc, Map: mapSvc, ...})
 | 需要登录的接口 | 挂载 `RequireAuth` 中间件 |
 | 需要管理员 | 挂载 `RequireAuth` + `RequireRole("admin")` |
 | 资源属主校验 | 在 service 层校验 `resource.owner_id == currentUser.ID`，不匹配返回 `MAP_NOT_FOUND`（**404 而非 403**，不泄露存在性） |
-| 禁用用户 | `RequireAuth` 每次从数据库/缓存读取用户状态，`status != active` 返回 `AUTH_ACCOUNT_DISABLED` |
+| 禁用用户 | `RequireAuth` 每次从数据库读取用户状态，`status != active` 返回 `AUTH_ACCOUNT_DISABLED` |
 
-> **注意**：不在 JWT 里携带 `status`，否则禁用后需等令牌过期才生效。用户状态查询走 60 秒内存缓存，禁用操作主动失效缓存，保证「禁用即生效」。
+> **注意**：不在 JWT 里携带 `status`，否则禁用后需等令牌过期才生效。每次核对共享数据库中的用户、安全版本和当前登录会话，禁用或踢出后下一次请求立即失效。
 
 ### 2.4 密码策略
 
@@ -359,7 +359,21 @@ router   := httpapi.NewRouter(httpapi.Deps{Auth: authSvc, Map: mapSvc, ...})
 
 #### `POST /api/v1/auth/logout`
 
-撤销当前 refresh token，清除 Cookie。返回 `204`。
+撤销当前登录会话及其轮换记录，清除 Cookie。返回 `204`。
+
+#### `GET /api/v1/auth/sessions` 与 `DELETE /api/v1/auth/sessions/:id`
+
+必须提供 Bearer JWT。列表只返回本人当前有效的登录会话（`data.sessions`），每项含独立的
+`id`、`platform`（web / desktop / mobile）、粗粒度设备标签 `device`、
+`createdAt`、`lastActiveAt`（按分钟限频）和 `current`。浏览器和系统信息来自客户端，
+只用于显示；同一台机器的两次独立登录不会合并。手机浏览器仍是 web，mobile 仅为原生协议预留。
+原生客户端以 `X-Wmind-Client: desktop` 或 `mobile` 选择 JSON 凭据，不得混用 Cookie、Origin 或 Fetch Metadata。
+
+DELETE 按签名身份与目标会话号退出本人的其他会话，成功返回 204。当前会话返回 400，请使用登出。
+未知、已失效、非本人会话统一 404。撤销影响后续云端请求，不删除其他设备的本地内容。
+
+升级时先停旧实例，再应用 0007 并更新全部实例。旧有效刷新令牌独立迁移，开始时间取可验证的
+最近一次签发时间。旧 JWT 不再直接放行，客户端收到 401 后使用原刷新凭据续期，无需重置密码。
 
 #### `GET /api/v1/auth/me`
 

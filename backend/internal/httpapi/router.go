@@ -353,6 +353,9 @@ func registerAuth(v1 *gin.RouterGroup, deps Deps, limiters authLimiters) {
 
 	if deps.Sessions != nil {
 		g.GET("/me", middleware.RequireAuth(deps.Sessions), deps.Auth.Me)
+		devices := g.Group("/sessions", middleware.RequireAuth(deps.Sessions))
+		devices.GET("", deps.Auth.ListSessions)
+		devices.DELETE("/:id", deps.Auth.RevokeSession)
 		factor := g.Group("/2fa", middleware.RequireAuth(deps.Sessions), middleware.NewRateLimiter(20, time.Minute, 20).Middleware(middleware.ClientIPKey))
 		factor.GET("/status", deps.Auth.TwoFactorStatus)
 		factor.POST("/setup", deps.Auth.SetupTwoFactor)

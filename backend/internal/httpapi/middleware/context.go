@@ -8,6 +8,7 @@ import (
 
 // gin.Context 中使用的键。集中定义，避免字符串在各处拼写漂移。
 const (
+	ctxKeySessionID = "wmind.sessionID"
 	ctxKeyRequestID = "wmind.requestID"
 	ctxKeyUserID    = "wmind.userID"   // M1 的 RequireAuth 写入
 	ctxKeyUserDBID  = "wmind.userDBID" // M1 的 RequireAuth 写入
@@ -59,3 +60,6 @@ func stringFromContext(c *gin.Context, key string) string {
 	}
 	return ""
 }
+
+// SessionID returns the login family from the verified Bearer token.
+func SessionID(c *gin.Context) string { return stringFromContext(c, ctxKeySessionID) }

@@ -481,18 +481,75 @@ paths:
     post:
       tags: [auth]
       summary: 登出
-      description: 撤销当前刷新令牌。幂等：令牌无效或已撤销也返回 204。
+      description: 注销该登录会话和对应的刷新历史。幂等：令牌无效或已过期也返回 204。
       security:
         - refreshCookie: []
       responses:
         '204':
           description: 已登出
 
+  /api/v1/auth/sessions:
+    get:
+      tags: [auth]
+      summary: 本账号的有效登录会话
+      description: 独立登录分别列出，刷新保持原会话。设备标签仅供识别，并非硬件身份。
+      responses:
+        '200':
+          description: 仅返回本人会话
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [sessions]
+                        properties:
+                          sessions:
+                            type: array
+                            items:
+                              type: object
+                              required: [id, platform, device, createdAt, lastActiveAt, current]
+                              properties:
+                                id: { type: string }
+                                platform: { type: string, enum: [web, desktop, mobile] }
+                                device: { type: string }
+                                createdAt: { type: string, format: date-time }
+                                lastActiveAt: { type: string, format: date-time }
+                                current: { type: boolean }
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /api/v1/auth/sessions/{id}:
+    delete:
+      tags: [auth]
+      summary: 退出自己的另一台设备
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: 已使此会话的访问令牌、媒体凭据和刷新令牌失效
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /api/v1/auth/me:
     get:
       tags: [auth]
       summary: 当前用户
-      description: 用户状态每次从数据库读（外层 60 秒缓存）：JWT 里不带 status，否则「禁用账号」要等令牌过期才生效。
+      description: 每次按用户、安全版本与会话编号核对共享数据库，不缓存授权结果。
       responses:
         '200':
           description: 当前用户

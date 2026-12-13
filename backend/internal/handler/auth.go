@@ -241,9 +241,39 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	response.OK(c, toUserDTO(user))
 }
 
+// ListSessions and RevokeSession require a verified Bearer identity. Neither
+// consumes a refresh cookie, accepts a user ID nor chooses the current ID from input.
+func (h *AuthHandler) ListSessions(c *gin.Context) {
+	if !allowSessionTransport(c, h.cookie.Secure) {
+		return
+	}
+	userID := middleware.UserDBID(c)
+	if userID == nil {
+		response.Fail(c, apperr.New(apperr.CodeAuthTokenInvalid, ""))
+		return
+	}
+	sessions, err := h.svc.ListLoginSessions(c.Request.Context(), *userID, middleware.SessionID(c))
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, gin.H{"sessions": sessions})
+}
+
+func (h *AuthHandler) RevokeSession(c *gin.Context) {
+	if !allowSessionTransport(c, h.cookie.Secure) {
+		return
+	}
+	if err := h.svc.RevokeLoginSession(c.Request.Context(), middleware.UserID(c), middleware.SessionID(c), c.Param("id")); err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.NoContent(c)
+}
+
 func (h *AuthHandler) sessionMeta(c *gin.Context) service.SessionMeta {
 	if nativeSession(c) {
-		return service.SessionMeta{Platform: "desktop", Device: c.Request.UserAgent()}
+		return service.SessionMeta{Platform: c.GetHeader(NativeClientHeader), Device: c.Request.UserAgent()}
 	}
 	return service.SessionMeta{Platform: "web", Device: c.Request.UserAgent()}
 }

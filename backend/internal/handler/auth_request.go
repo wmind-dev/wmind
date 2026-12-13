@@ -19,13 +19,14 @@ const maxAuthJSONBytes = 4096
 const NativeClientHeader = "X-Wmind-Client"
 
 func nativeSession(c *gin.Context) bool {
-	return c.GetHeader(NativeClientHeader) == "desktop"
+	client := c.GetHeader(NativeClientHeader)
+	return client == "desktop" || client == "mobile"
 }
 
-func allowSessionRequest(c *gin.Context, secure bool, allowEmpty bool) bool {
+func allowSessionTransport(c *gin.Context, secure bool) bool {
 	c.Header("Cache-Control", "no-store")
 	if client := c.GetHeader(NativeClientHeader); client != "" {
-		if client != "desktop" {
+		if !nativeSession(c) {
 			response.Fail(c, apperr.New(apperr.CodeBadRequest, ""))
 			return false
 		}
@@ -41,6 +42,13 @@ func allowSessionRequest(c *gin.Context, secure bool, allowEmpty bool) bool {
 	}
 	if !middleware.BrowserSessionAllowed(c, secure) {
 		response.Fail(c, apperr.New(apperr.CodeAuthForbidden, ""))
+		return false
+	}
+	return true
+}
+
+func allowSessionRequest(c *gin.Context, secure bool, allowEmpty bool) bool {
+	if !allowSessionTransport(c, secure) {
 		return false
 	}
 	if allowEmpty && !nativeSession(c) && c.Request.ContentLength == 0 {

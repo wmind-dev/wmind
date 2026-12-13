@@ -13,7 +13,7 @@ import (
 
 // RequireAuth 校验 Access Token，并把用户身份写进请求上下文。
 //
-// 用户状态由 service 每次确认（带 60 秒缓存，禁用时主动失效）：JWT 里
+// 用户状态、安全版本和登录会话由 service 每次从共享数据库确认：JWT 里
 // 不带 status，否则「禁用账号」要等令牌过期才生效。
 func RequireAuth(auth *service.AuthService) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -23,12 +23,13 @@ func RequireAuth(auth *service.AuthService) gin.HandlerFunc {
 			return
 		}
 
-		user, err := auth.Authenticate(c.Request.Context(), token)
+		user, sid, err := auth.AuthenticateSession(c.Request.Context(), token)
 		if err != nil {
 			response.Abort(c, err)
 			return
 		}
 
+		c.Set(ctxKeySessionID, sid)
 		c.Set(ctxKeyUserID, user.UID)
 		c.Set(ctxKeyUserDBID, user.ID)
 		c.Set(ctxKeyUserRole, string(user.Role))
