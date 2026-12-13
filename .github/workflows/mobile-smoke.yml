@@ -73,7 +73,21 @@ jobs:
           [[ -x "$sdk/emulator/emulator" && -f "$sdk/system-images/android-35/default/x86_64/package.xml" ]] \
             || { echo '::error::AVD packages missing; check SDK licenses and installation output.'; exit 1; }
           "$sdk/emulator/emulator" -accel-check
-          "$tools/avdmanager" create avd --force --name wmind --package "$image" --device pixel_6 <<< no
+          export ANDROID_USER_HOME="$RUNNER_TEMP/wmind-android"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/wmind-avd"
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' \
+            "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          avd="$ANDROID_AVD_HOME/wmind.avd"
+          "$tools/avdmanager" create avd --force --name wmind --package "$image" \
+            --device pixel_6 --path "$avd" <<< no
+          [[ -s "$avd/config.ini" ]] || { echo '::error::AVD configuration was not created.'; exit 1; }
+          # Older avdmanager versions can put the registry entry under a different HOME.
+          if [[ ! -s "$ANDROID_AVD_HOME/wmind.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/wmind.ini"
+          fi
+          "$sdk/emulator/emulator" -list-avds | grep -Fx wmind \
+            || { echo '::error::AVD not registered after creation.'; exit 1; }
       - name: Build the x86_64 Hermes release with Expo's test signing config
         working-directory: mobile
         shell: bash
@@ -95,6 +109,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx wmind \
+            || { echo '::error::AVD registration missing after compilation.'; exit 1; }
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd wmind -port 5554 -accel on \
             -gpu swiftshader -no-snapshot -no-window -no-audio -no-boot-anim \

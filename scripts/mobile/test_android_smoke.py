@@ -53,7 +53,7 @@ class AndroidSmokeTests(unittest.TestCase):
         script = textwrap.dedent(avd.split("run: |\n")[1])
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            env = {"ANDROID_HOME": tmp, "PATH": "/usr/bin:/bin",
+            env = {"ANDROID_HOME": tmp, "PATH": "/usr/bin:/bin", "RUNNER_TEMP": tmp,
                    "GITHUB_PATH": str(root / "paths"), "GITHUB_ENV": str(root / "env")}
             for tool in ("platform-tools/adb", "emulator/emulator", "cmdline-tools/9.0/bin/sdkmanager",
                          "cmdline-tools/12.0/bin/sdkmanager", "cmdline-tools/12.0/bin/avdmanager"):
@@ -61,6 +61,24 @@ class AndroidSmokeTests(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text('#!/bin/bash\necho "$0 $*"\n')
                 file.chmod(0o755)
+            # Simulate old tools that create the AVD data but register it elsewhere.
+            (root / "cmdline-tools/12.0/bin/avdmanager").write_text("""#!/bin/bash
+echo "$0 $*"
+while [[ $# -gt 0 ]]; do
+  if [[ "$1" = --path ]]; then
+    mkdir -p "$2"
+    echo 'AvdId=wmind' > "$2/config.ini"
+    break
+  fi
+  shift
+done
+""")
+            (root / "emulator/emulator").write_text("""#!/bin/bash
+if [[ "$1" = -list-avds ]]; then
+  grep -Fxq "path=$ANDROID_AVD_HOME/wmind.avd" "$ANDROID_AVD_HOME/wmind.ini" || exit 1
+  echo wmind
+fi
+""")
             image = root / "system-images/android-35/default/x86_64/package.xml"
             image.parent.mkdir(parents=True)
             image.touch()
@@ -71,6 +89,15 @@ class AndroidSmokeTests(unittest.TestCase):
                 self.assertIn(f"{version}/bin/sdkmanager", setup)
                 self.assertIn(f"{version}/bin/avdmanager", setup)
                 self.assertIn(f"{root}/platform-tools", (root / "paths").read_text())
+                exported = dict(line.split("=", 1) for line in (root / "env").read_text().splitlines())
+                self.assertEqual(exported["ANDROID_AVD_HOME"], f"{root}/wmind-avd")
+                self.assertIn("--path " + exported["ANDROID_AVD_HOME"] + "/wmind.avd", setup)
+                # Simulate a fresh Actions step, not inheriting any prior shell state.
+                boot = workflow.split("- name: Cold start,")[1].split("adb start-server")[0]
+                before_start = textwrap.dedent(boot.split("run: |\n")[1])
+                self.assertIn("-list-avds", before_start)
+                subprocess.run(["bash", "-c", before_start], cwd=root, check=True,
+                               env={**env, **exported, "HOME": str(root / "other-home")})
         self.assertLess(workflow.index("Create clean Android 35 AVD"), workflow.index(":app:assembleRelease"))
 
     def test_dedicated_workflow_has_no_release_or_signing_access(self):
