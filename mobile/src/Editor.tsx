@@ -26,7 +26,8 @@ import { MapCanvas } from './MapCanvas';
 import type { Session } from './library';
 import { maxDepth, maxSheets, maxTopics } from './documents';
 import { sceneFor } from './geometry';
-import { message, share } from './files';
+import { message } from './files';
+import { ExportButton } from './ExportButton';
 import { editorStrings, shared } from './editorStrings';
 import { CanvasShape, Choices, FormatPanel, Chip, Wrap } from './EditorStyle';
 import { Button, confirmRemoval, Panel, Prompt, useUI, Tool, type Request } from './ui';
@@ -164,7 +165,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       </Pressable>
       <Button label={t.undo} icon="rotate-ccw" disabled={!canUndo(state)} action={() => {stopModes(); state.undo();}} />
       <Button label={t.redo} icon="rotate-cw" disabled={!canRedo(state)} action={() => {stopModes(); state.redo();}} />
-      <Button label={t.share} icon="share" color={accent} action={() => void share(doc, lang).catch(e => Alert.alert(t.failed, message(e, lang)))} />
+      <ExportButton doc={doc} sheetId={sheetId} />
     </View>}
     {save.status === 'error' && <Pressable style={{ backgroundColor: colors.tint, padding: 12 }} onPress={session.save}>
       <Text style={{ color: red }}>{message(save.error, lang)} · {t.retry}</Text>
