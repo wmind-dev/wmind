@@ -8,6 +8,7 @@
  * 失败**——离线优先，用户可能只是此刻没网。
  */
 
+import { SessionDevices } from './session-devices';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -103,6 +104,9 @@ export function CloudCard() {
               {t('desktop.cloud.disconnect')}
             </Button>
           </div>
+          {!disconnect.isPending ? (
+            <SessionDevices key={JSON.stringify([cloud?.serverUrl, cloud?.email])} remote />
+          ) : null}
         </div>
       ) : (
         <form

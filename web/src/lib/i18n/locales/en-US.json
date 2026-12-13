@@ -115,6 +115,27 @@
     "backToLogin": "Back to sign in"
   },
   "account": {
+    "sessions": {
+      "title": "Signed-in devices",
+      "refresh": "Refresh",
+      "loading": "Loading signed-in devices…",
+      "empty": "No active sessions.",
+      "current": "This device",
+      "web": "Browser",
+      "desktop": "Desktop",
+      "mobile": "Mobile app",
+      "started": "Signed in:",
+      "lastActive": "Last active:",
+      "revoke": "Sign out device",
+      "revokeDevice": "Sign out device: {{device}}",
+      "confirmTitle": "Sign out this device?",
+      "confirmBody": "“{{device}}” will need to sign in again to access the server. Local maps won’t be deleted.",
+      "revoked": "Device signed out.",
+      "gone": "This session is no longer available.",
+      "revokeFailed": "Could not sign out the device. Check your connection and try again.",
+      "loadFailed": "Could not load devices. Check your connection and refresh.",
+      "unsupported": "This server does not support device management. Update the server to use it."
+    },
     "title": "Account",
     "subtitle": "Manage your profile, password and appearance.",
     "avatar": "Avatar",
@@ -1851,7 +1872,7 @@
     "localUser": "Local user",
     "systemSettings": "System settings",
     "account": {
-      "title": "Sign out?",
+      "title": "Cloud account",
       "hint": "Sign in to your self-hosted server to upload local maps and sync them across devices.",
       "signIn": "Sign in",
       "signOut": "Sign out",

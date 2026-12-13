@@ -115,6 +115,27 @@
     "backToLogin": "返回登录"
   },
   "account": {
+    "sessions": {
+      "title": "登录设备",
+      "refresh": "刷新",
+      "loading": "正在读取登录设备…",
+      "empty": "没有活跃的登录设备。",
+      "current": "当前设备",
+      "web": "浏览器",
+      "desktop": "桌面端",
+      "mobile": "移动端",
+      "started": "登录时间：",
+      "lastActive": "最近活动：",
+      "revoke": "退出设备",
+      "revokeDevice": "退出设备：{{device}}",
+      "confirmTitle": "退出此设备？",
+      "confirmBody": "「{{device}}」下次访问服务器时需要重新登录。本地导图不会删除。",
+      "revoked": "已退出该设备。",
+      "gone": "该会话已不存在。",
+      "revokeFailed": "未能退出设备，请检查网络后重试。",
+      "loadFailed": "未能读取设备列表，请检查连接后刷新。",
+      "unsupported": "此服务器版本不支持登录设备管理，请升级服务器。"
+    },
     "title": "个人设置",
     "subtitle": "管理你的账号信息、密码与界面外观。",
     "avatar": "头像",
@@ -1851,7 +1872,7 @@
     "localUser": "本地用户",
     "systemSettings": "系统设置",
     "account": {
-      "title": "退出登录？",
+      "title": "云端账户",
       "hint": "登录你的自托管服务器，本地导图就能上传到云端并在多台设备间同步。",
       "signIn": "登录",
       "signOut": "退出登录",

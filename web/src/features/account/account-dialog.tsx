@@ -12,6 +12,7 @@
  * 本来就没有密码（本地用户是自动创建的）。
  */
 
+import { SessionDevices } from './session-devices';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notifySyncResult } from './sync-result';
@@ -195,21 +196,26 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
       }
     >
       {connected ? (
-        <dl className="grid gap-2 text-sm">
-          <div className="flex gap-2">
-            <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.email')}</dt>
-            <dd className="truncate font-medium">{cloud?.email || '—'}</dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.server')}</dt>
-            <dd className="truncate">{cloud?.serverUrl}</dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.lastSync')}</dt>
-            <dd>{cloud?.lastSyncedAt ? formatRelative(cloud.lastSyncedAt) : t('desktop.cloud.never')}</dd>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">{t('desktop.account.signedInHint')}</p>
-        </dl>
+        <div className="space-y-4">
+          <dl className="grid gap-2 text-sm">
+            <div className="flex gap-2">
+              <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.email')}</dt>
+              <dd className="truncate font-medium">{cloud?.email || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.server')}</dt>
+              <dd className="truncate">{cloud?.serverUrl}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0 text-muted-foreground">{t('desktop.cloud.lastSync')}</dt>
+              <dd>{cloud?.lastSyncedAt ? formatRelative(cloud.lastSyncedAt) : t('desktop.cloud.never')}</dd>
+            </div>
+          </dl>
+          <p className="text-xs text-muted-foreground">{t('desktop.account.signedInHint')}</p>
+          {open && !disconnect.isPending ? (
+            <SessionDevices key={JSON.stringify([cloud?.serverUrl, cloud?.email])} remote />
+          ) : null}
+        </div>
       ) : twoFactor ? (
         <form
           id="account-two-factor-form"

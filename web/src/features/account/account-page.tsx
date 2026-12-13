@@ -1,3 +1,4 @@
+import { SessionDevices } from './session-devices';
 import { TwoFactorCard } from './two-factor-card';
 import { CloudCard } from './cloud-card';
 import { UpdateCard } from './update-card';
@@ -44,6 +45,7 @@ export function AccountPage() {
           <ProfileCard user={user} />
           <PasswordCard />
           <TwoFactorCard userUID={user.uid} />
+          <SessionDevices key={user.uid} />
         </>
       )}
     </div>
