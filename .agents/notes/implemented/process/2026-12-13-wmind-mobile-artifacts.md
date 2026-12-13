@@ -25,4 +25,6 @@ Status: implemented
 
 ## Verification
 
-`python3 -B scripts/mobile/test_packages.py` 覆盖 macOS 手动门禁、模板偏离、主版本进位、移动标签或原生元数据不一致、缺少密钥、证书错误、模拟签名失败清理、残留签名和 IPA 布局。另用 actionlint 检查工作流，以实际 Expo 预构建模板副本核对签名移除规则；真实打包和设备安装需要 GitHub runner 与真机验证。
+`python3 -B scripts/mobile/test_packages.py` 覆盖 macOS 手动门禁、模板偏离、主版本进位、移动标签或原生元数据不一致、缺少密钥、证书错误、模拟签名失败清理、残留签名和 IPA 布局。另用 actionlint 检查工作流，以实际 Expo 预构建模板副本核对签名移除规则；真机安装仍需独立验收。
+
+首轮 Android 任务通过签名但未通过末尾字符串匹配。用 Google Build Tools 37.0.0 和一次性测试证书复现：证书摘要行以 `V3.0 Signer:` 开头，旧版以 `Signer #1` 开头。校验同时兼容这两种完整行，仍要求对齐及签名验证成功、唯一签名人、唯一匹配固定指纹的证书摘要和非调试身份。单测包含错误摘要、额外签名人、重复摘要、对齐或验签失败等反例。

@@ -170,11 +170,25 @@ jobs:
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/37.0.0"
-          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/signed.apk"
-          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk" > "$RUNNER_TEMP/certs"
-          grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/certs"
-          grep -Fxiq "Signer #1 certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs"
-          if grep -Fiq 'CN=Android Debug' "$RUNNER_TEMP/certs"; then exit 1; fi
+          fail() { echo "::error::$1" >&2; exit 1; }
+          report="$RUNNER_TEMP/certs"
+          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/signed.apk" \
+            || fail "APK alignment check failed (16 KiB native libraries)."
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk" \
+            | tee "$report" || fail "APK signature verification failed."
+          mapfile -t counts < <(grep -i '^Number of signers:' "$report")
+          [[ "${#counts[@]}" == 1 && "${counts[0]}" == 'Number of signers: 1' ]] \
+            || fail "Expected exactly one APK signer."
+          # Build Tools 37 reports 'V3.0 Signer:' instead of 'Signer #1'.
+          # Never match a public-key digest or select one of multiple certificates.
+          mapfile -t digests < <(grep -Fi 'certificate SHA-256 digest:' "$report")
+          [[ "${#digests[@]}" == 1 ]] || fail "Expected one certificate SHA-256 digest."
+          [[ "$CERT_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || fail "Malformed certificate pin."
+          grep -Eixq "(V3[.]0 Signer:|Signer #1) certificate SHA-256 digest: $CERT_SHA256" \
+            <<< "${digests[0]}" || fail "APK certificate does not match the pinned Wmind identity."
+          if grep -Eiq 'CN[[:blank:]]*=[[:blank:]]*Android[[:blank:]]+Debug' "$report"; then
+            fail "Refusing an Android debug certificate."
+          fi
           mkdir -p dist/android
           cd dist/android
           apk="Wmind-$VERSION-android-release.apk"

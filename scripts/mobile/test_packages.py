@@ -193,15 +193,18 @@ class SigningTests(unittest.TestCase):
             for name, script in [
                 ("aapt", "echo \"$BADGING\""),
                 ("keytool", "printf fixture-cert"),
-                ("zipalign", "exit 0"),
+                ("zipalign", 'exit "$ALIGN_STATUS"'),
                 ("apksigner", """
 if [[ $1 = sign ]]; then
   [[ -s $3 && $SIGN_OK = yes ]] || exit 1
   printf signed > "$RUNNER_TEMP/signed.apk"
 elif [[ $2 = --verbose ]]; then
-  echo 'Number of signers: 1'
-  echo "Signer #1 certificate SHA-256 digest: $CERT_SHA256"
-  echo "Signer #1 certificate DN: CN=$SIGNER"
+  echo "Number of signers: $COUNT"
+  echo "$LABEL certificate DN: CN=$SIGNER"
+  echo "$LABEL certificate SHA-256 digest: $DIGEST"
+  echo "$LABEL public key SHA-256 digest: $CERT_SHA256"
+  echo "$EXTRA"
+  exit "$VERIFY_STATUS"
 else
   [[ $PRESIGNED = yes ]]
 fi"""),
@@ -218,6 +221,8 @@ fi"""),
                 BADGING="package: name='app.wmind.mobile' versionCode='15' versionName='2.9.9'",
                 CERT_SHA256=hashlib.sha256(b"fixture-cert").hexdigest(),
             )
+            env.update(DIGEST=env["CERT_SHA256"], LABEL="V3.0 Signer:", COUNT="1",
+                       ALIGN_STATUS="0", VERIFY_STATUS="0", EXTRA="")
             dummy = dict(KEYSTORE_BASE64=base64.b64encode(b"fixture").decode(),
                          KEY_ALIAS="wmind-release", STORE_PASSWORD="dummy", KEY_PASSWORD="dummy")
 
@@ -239,8 +244,19 @@ fi"""),
             self.assertFalse(succeeds(self.sign, **dummy, CERT_SHA256="wrong"))
             self.assertFalse(succeeds(self.sign, **dummy, SIGN_OK="no"))
             self.assertTrue(succeeds(self.sign, **dummy))
-            self.assertFalse(succeeds(self.verify, SIGNER="Android Debug"))
+            for bad in (
+                dict(SIGNER="Android Debug"), dict(COUNT="2"), dict(LABEL="Signer #2"),
+                dict(ALIGN_STATUS="1"), dict(VERIFY_STATUS="1"),
+                dict(DIGEST="0" * 64), dict(DIGEST=env["DIGEST"] + "abc"),
+                dict(EXTRA="Number of signers: 1"),
+                dict(EXTRA="Signer #2 certificate SHA-256 digest: " + env["DIGEST"]),
+            ):
+                with self.subTest(bad=bad):
+                    self.assertFalse(succeeds(self.verify, **bad))
+            # SDK 37.0.0 emits "V3.0 Signer:"; older tools emit "Signer #1".
             self.assertTrue(succeeds(self.verify))
+            self.assertTrue(succeeds(self.sign, **dummy))
+            self.assertTrue(succeeds(self.verify, LABEL="Signer #1"))
             files = {p.name for p in (root / "dist/android").iterdir()}
             self.assertEqual(files, {"Wmind-2.9.9-android-release.apk", "SHA256SUMS"})
 
