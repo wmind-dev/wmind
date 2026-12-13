@@ -126,7 +126,11 @@ function styleProperties(style: ComputedStyle): Record<string, string> {
 // 图片
 // ---------------------------------------------------------------------------
 
+type DecodeBase64 = (base64: string) => Uint8Array;
+
 interface ResourceBag {
+  /** Native Hermes does not necessarily provide the browser's atob. */
+  decodeBase64?: DecodeBase64;
   /** 包内文件名 → 字节。键形如 `resources/image-1.png`。 */
   files: Record<string, Uint8Array>;
   /** 原 `src` → 包内引用（`xap:resources/…`）。写 `image.src` 时用。 */
@@ -136,7 +140,7 @@ interface ResourceBag {
 }
 
 /** 从 `data:` URL 里取 MIME 与字节。非 data URL 或格式不认识返回 null。 */
-function decodeDataUrl(url: string): { bytes: Uint8Array; ext: string } | null {
+function decodeDataUrl(url: string, decodeBase64?: DecodeBase64): { bytes: Uint8Array; ext: string } | null {
   const match = /^data:([^;,]+)(;base64)?,([\s\S]*)$/.exec(url);
   if (match === null) return null;
   const mime = (match[1] ?? '').toLowerCase();
@@ -146,6 +150,7 @@ function decodeDataUrl(url: string): { bytes: Uint8Array; ext: string } | null {
   const payload = match[3] ?? '';
   try {
     if (match[2] === ';base64') {
+      if (decodeBase64) return { bytes: decodeBase64(payload), ext };
       const binary = atob(payload);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
@@ -178,7 +183,7 @@ function claimResource(src: string, images: ReadonlyMap<string, string>, bag: Re
   if (existing !== undefined) return existing;
 
   const dataUrl = images.get(src);
-  const decoded = dataUrl === undefined ? null : decodeDataUrl(dataUrl);
+  const decoded = dataUrl === undefined ? null : decodeDataUrl(dataUrl, bag.decodeBase64);
   if (decoded === null) {
     bag.skipped += 1;
     return null;
@@ -467,8 +472,9 @@ export function buildXmind(
   document: WmindDocument,
   ctx: ExportContext,
   images: ReadonlyMap<string, string>,
+  decodeBase64?: DecodeBase64,
 ): XmindExportResult {
-  const bag: ResourceBag = { files: {}, refs: new Map(), skipped: 0 };
+  const bag: ResourceBag = { decodeBase64, files: {}, refs: new Map(), skipped: 0 };
 
   const sheets = ctx.sheets.map((item) =>
     sheetToXmind(item.sheet, item.theme, item.layout.styles, images, bag),

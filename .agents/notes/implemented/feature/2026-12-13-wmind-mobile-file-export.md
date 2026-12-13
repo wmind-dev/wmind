@@ -1,0 +1,25 @@
+# Agent Note: Portable mobile file export
+
+Status: implemented
+
+## Problem
+A mobile author needs editable maps and outlines without a browser or a cloud connection. A share should not resolve untrusted URLs or alter the source.
+
+## Decision
+Keep the [desktop text format](../architecture/2026-10-20-wmind-export-text.md) and [XMind format](../architecture/2026-10-23-wmind-xmind-export.md) shared. The text core takes three translated labels rather than importing the browser language bootstrap. XMind accepts a device decoder so a missing atob never silently drops embedded images on Hermes. The native map keeps all sheets; XMind supports one or all, including collapsed descendants. Text outlines describe the active sheet. The [mobile document limits](../architecture/2026-12-13-wmind-mobile-offline.md) apply before export and to final UTF-8/binary bytes. Walk source trees, not only expanded layout boxes, for image inclusion. Do not fetch external URLs; indicate missing resources. Strip transient Wmind upload proofs.
+
+## Alternatives considered
+A forked serializer would eliminate browser initialization code but risks divergence on hierarchy and private extensions. Loading a WebView would reuse desktop UI but adds a second runtime with different permission and network boundaries.
+
+## Consequences
+Source formats may include embedded files and notes, even under collapsed branches. Other XMind clients need not recognize Wmind extensions. Retain the original when exporting a lossy format. Host tests inspect raw XMind styles/resources with browser atob disabled, re-import mixed Chinese and English sheets, and exercise filename and size boundaries.
+
+## Static rendering
+Use export content bounds and native measurements, not screen pixels. SVG serializes escaped vector shapes, paths and labels, with optional inline raster images, never external URLs, user-authored SVG or embedded attachment bytes. PDF uses the [desktop single-image encoding](../architecture/2026-10-21-wmind-pdf-export.md). PNG and JPEG replay the editor's actual Skia display list onto a bounded CPU surface, without the viewport, selection or collapse buttons. The shared export image budget reports corrupt, missing or oversized raster images rather than leaving unexplained placeholders. More than 6 million pixels or a side above 8192 pixels is rejected before surface allocation. SVG uses system fonts instead of desktop browser font embedding, so glyph fallback and spacing may differ.
+
+The locked Skia CanvasKit full build enables a CPU host test with actual PNG and JPEG codecs plus the native JSI source contract. It is not a substitute for a device test of the mobile OS, fonts or share picker. A screenshot would need less memory but clip to the viewport and include editor controls.
+
+## Native handoff
+The responsive themed export panel keeps review and failures in place in either language. Unavailable images require explicit confirmation before handoff. Android saves through the selected SAF directory using createFile, a randomized suffix and a byte-count check. Only new non-overwriting cache files are submitted to the system share dialog. iOS uses its share panel including Save to Files; avoid UTType hints that rename custom extensions. Returning from the chooser is not evidence of delivery. Keep granted cache files available to asynchronously reading receivers, subject to OS cache eviction.
+
+Host-side file provider doubles exercise cancellation, preexisting data, short writes, names, permissions, and share metadata. Android SAF providers and the iOS share panel require actual device verification.
