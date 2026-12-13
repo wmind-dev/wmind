@@ -1,14 +1,34 @@
 # Wmind 产品官网
 
-中文官网提供[服务端部署](./public/deploy.html)、[桌面端下载](./public/index.html#download)、[移动端下载](./public/index.html#mobile)和[使用说明](./public/guide.html)。仅需托管 `public/`，无需构建、账号或数据库。GitHub Pages 不运行 Wmind 编辑器。
+[中文官网](https://woliubang256.github.io/wmind/)和 [English site](https://woliubang256.github.io/wmind/en/) 提供[服务端部署](./public/deploy.html)、[桌面端下载](./public/index.html#download)、[移动端下载](./public/index.html#mobile)和[使用说明](./public/guide.html)。仅需托管 `public/`，无需构建、账号或数据库。GitHub Pages 不运行 Wmind 编辑器。
 
 ## 预览
 
-直接打开 [public/index.html](./public/index.html) 即可。所有页面资源都使用相对路径；也可把 `public/` 的内容放到静态服务器的子目录（例如 `/wmind/`）。
+直接打开 [public/index.html](./public/index.html) 即可。站内导航、图片和样式均使用相对路径，搜索和分享元数据使用正式站点的绝对地址；也可把 `public/` 的内容放到静态服务器的子目录（例如 `/wmind/`）。
 
 - 首屏展示真实编辑器，点击截图可以查看原尺寸。布局、配色示例使用原生单选项和 CSS，键盘可用 Tab 和方向键切换。
 - 保留完整的 `public/` 即可离线读两份指南、查看示例和切换布局；下载软件和打开 GitHub 链接仍需联网。本地文件或 HTTP 预览不会查询 API。
 - 从仓库根目录运行 `node --test website/site.test.mjs` 检查资源、文档链接、安装包和更新逻辑。测试使用本地样本，不调用 GitHub 或下载安装包。
+
+## 维护双语页面
+
+中文位于 `public/`，英文位于 `public/en/`。两种语言分别维护 `index.html`、`guide.html`、`deploy.html` 中的 `<main>` 正文，保留对应的章节 ID、命令和下载地址。语言按钮始终切换到同一篇内容，不自动重定向。中英文共用图片、样式和下载脚本。
+
+`refresh-pages.mjs` 集中维护两套导航文字、页面标题和描述、canonical、双向 hreflang、分享卡片、首页软件结构化数据及六个站点地图地址。修改这些内容或变更站点域名时，先更新脚本，再从仓库根目录执行：
+
+```bash
+node website/refresh-pages.mjs
+node --test website/site.test.mjs
+```
+
+请一起提交生成后的 HTML 和 `public/sitemap.xml`。脚本只保留每页的 `<main>`，其余部分由模板生成。Pages 工作流校验后直接部署静态目录，不在浏览器里拼装页面。
+
+## 搜索引擎发现
+
+1. 部署完成后，站点所有者用自己的账号访问 [Google Search Console](https://search.google.com/search-console/)，新增 **网址前缀** 资源 `https://woliubang256.github.io/wmind/`。保留 `https://`、项目路径和末尾斜杠，不选择整个 `github.io` 域名。
+2. 按[验证所有权说明](https://support.google.com/webmasters/answer/9008080?hl=zh-Hans)选择 **HTML 文件** 验证。将 Google 给出的验证文件原样放到 `website/public/`，推送部署，确认资源前缀后接文件名可直接访问，再由所有者点「验证」。保留验证文件；不要提交登录凭据、Cookie 或访问令牌。
+3. 在该资源的「站点地图」提交 [sitemap.xml](https://woliubang256.github.io/wmind/sitemap.xml)（输入框已有资源前缀时只填 `sitemap.xml`）。可在「网址检查」分别测试中文和英文首页。提交不保证收录或排名。
+4. [robots.txt 只在站点根目录生效](https://developers.google.com/search/docs/crawling-indexing/robots/intro?hl=zh-cn)，项目路径 `/wmind/robots.txt` 不能控制 `woliubang256.github.io` 根域。此处用真实链接和站点地图提供发现入口，不生成项目级 robots.txt。首页的 SoftwareApplication 仅标记实际软件、支持平台和免费许可，未虚构评分。
 
 ## 部署到 GitHub Pages
 

@@ -3,8 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="一张导图就能开始。电脑和 Android 手机都能离线编辑；想在浏览器里用，再连接自己的服务器。">
-  <title>使用说明 · Wmind</title>
+  <title>Wmind 使用说明 · 安装、导入导出与多端同步</title>
+  <meta name="description" content="从第一张思维导图开始，学习桌面与 Android 操作、XMind 文件迁移、云端同步和冲突处理。附在 Mac 上自行编译 iPhone 与 iPad 应用的步骤。">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://woliubang256.github.io/wmind/guide.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://woliubang256.github.io/wmind/guide.html">
+  <link rel="alternate" hreflang="en" href="https://woliubang256.github.io/wmind/en/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://woliubang256.github.io/wmind/guide.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wmind">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://woliubang256.github.io/wmind/guide.html">
+  <meta property="og:title" content="Wmind 使用说明 · 安装、导入导出与多端同步">
+  <meta property="og:description" content="从第一张思维导图开始，学习桌面与 Android 操作、XMind 文件迁移、云端同步和冲突处理。附在 Mac 上自行编译 iPhone 与 iPad 应用的步骤。">
+  <meta property="og:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wmind 使用说明 · 安装、导入导出与多端同步">
+  <meta name="twitter:description" content="从第一张思维导图开始，学习桌面与 Android 操作、XMind 文件迁移、云端同步和冲突处理。附在 Mac 上自行编译 iPhone 与 iPad 应用的步骤。">
+  <meta name="twitter:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta name="twitter:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./manual.css">
@@ -14,9 +35,17 @@
   <header class="wrap">
     <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="主导航">
-      <a href="./index.html">首页</a>
+      <a href="./index.html#features">功能介绍</a>
+      <a href="./guide.html" aria-current="page">使用说明</a>
       <a href="./deploy.html">部署说明</a>
     </nav>
+    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="GitHub 源码">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+    <a class="language" lang="en" hreflang="en" href="./en/guide.html">English</a>
     <a class="get" href="./index.html#download">下载</a>
   </header>
 
@@ -26,6 +55,7 @@
       <a href="#desktop">安装桌面版</a>
       <a href="#first-map">画第一张图</a>
       <a href="#android">在手机上编辑</a>
+      <a href="#ios">自行编译 iPhone / iPad 版</a>
       <a href="#files">文件互传</a>
       <a href="#sync">同步与分享</a>
       <a href="#help">常见问题</a>
@@ -88,6 +118,29 @@
         <p>应用在启动、回到前台和使用期间自动检查，成功后 6 小时内不重复检查，失败后 15 分钟再试。也可点首页右上角手动检查。只查询 GitHub 的公开发布记录，不上传导图。发现正式新版后，优先选适合本机的分包，否则选通用包。由你确认打开浏览器并安装。</p>
       </section>
 
+      <section id="ios">
+        <h2>自行编译 iPhone / iPad 版</h2>
+        <p>目前没有官方 iOS 安装包。Wmind 的 iOS 源码基于 Expo SDK 58 和 React Native，已启用面向 iPad 的配置；Expo SDK 58 要求 iOS / iPadOS 16.4 或更新版本。本节只说明如何在自己的设备上安装开发签名版，不等同于 App Store 发布或真机兼容性认证。</p>
+        <ol>
+          <li>准备一台能运行 Xcode 26.4 或更新版本的 Mac。安装 Xcode、对应的 iOS 平台支持和 CocoaPods；先打开一次 Xcode，完成许可与组件安装。在 Xcode → Settings → Locations 选中该版本的 Command Line Tools。安装 Node.js 24（仓库要求 22.18 或以上）和 Git。</li>
+          <li>克隆<strong>整个仓库</strong>，不要只下载 <code>mobile/</code>。构建还会读取根目录的 <code>VERSION</code> 和共享代码。以下命令以 1.3.1 的移动端源码为例，在没有同名目录的位置运行：</li>
+        </ol>
+        <pre><code>git clone --branch mobile-v1.3.1 https://github.com/woliubang256/wmind.git
+cd wmind/mobile
+npm ci
+npx expo prebuild --platform ios --no-install
+cd ios
+pod install --repo-update
+open Wmind.xcworkspace</code></pre>
+        <ol start="3">
+          <li>用 USB 连接、解锁 iPhone 或 iPad，按提示信任这台 Mac，并开启设备上的「设置 → 隐私与安全性 → 开发者模式」。在 Xcode → Settings → Accounts 登录自己的 Apple 账户。</li>
+          <li>在工作区选中 <strong>Wmind</strong> target，打开 <strong>Signing &amp; Capabilities</strong>。启用 <strong>Automatically manage signing</strong>，选自己的开发团队，个人自用可尝试 Personal Team。若 <code>app.wmind.mobile</code> 无法注册，改用你有权注册的唯一 Bundle Identifier。以后重新生成原生工程时，可把同一标识写回本地 <code>mobile/app.json</code> 的 <code>expo.ios.bundleIdentifier</code>；不要提交个人签名配置。</li>
+          <li>选择自己的 iPhone 或 iPad 作为运行目标。在 <strong>Product → Scheme → Edit Scheme → Run</strong> 把 <strong>Build Configuration</strong> 设为 <strong>Release</strong>，再点 Run（⌘R）。这样会内嵌 JavaScript，离开 Mac 后不必连接 Metro。首次启动按系统提示确认开发者信任。若设备未列出，确认已解锁、信任、打开开发者模式，且当前 Xcode 支持该设备的系统版本。</li>
+        </ol>
+        <aside>免费 Personal Team 的本地签名有期限，到期后需重新签名安装。请保留同一团队和 Bundle Identifier，更新或卸载前先导出本机导图；修改标识会装为另一份应用。iPad 建议实测横竖屏、文件选择及导出。</aside>
+        <p>参考 <a href="https://docs.expo.dev/versions/v58.0.0/#support-for-android-and-ios-versions">Expo SDK 58 环境要求</a>、<a href="https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices">Apple 的 Xcode 真机运行说明</a>和<a href="https://developer.apple.com/help/account/basics/about-your-developer-account">个人团队签名限制</a>。</p>
+      </section>
+
       <section id="files">
         <h2>在电脑和手机间传文件</h2>
         <p><strong>电脑到手机：</strong>右键单击底部的画布标签，选「画布另存为…」，将生成的 <code>.wmind</code> 传到手机，在首页导入。这种方式一次只保存选中的画布，多张画布请分别另存。</p>
@@ -131,6 +184,8 @@
 
   <footer class="wrap">
     <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT 许可证</a>
+    <a href="./guide.html">使用说明</a>
     <a href="./deploy.html">部署说明</a>
     <a href="https://github.com/woliubang256/wmind/issues">反馈问题</a>
     <a href="#top">回到顶部 ↑</a>

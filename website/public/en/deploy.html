@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-host Wmind on Linux · Docker, Compose and systemd</title>
+  <meta name="description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://woliubang256.github.io/wmind/en/deploy.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://woliubang256.github.io/wmind/deploy.html">
+  <link rel="alternate" hreflang="en" href="https://woliubang256.github.io/wmind/en/deploy.html">
+  <link rel="alternate" hreflang="x-default" href="https://woliubang256.github.io/wmind/deploy.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wmind">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:url" content="https://woliubang256.github.io/wmind/en/deploy.html">
+  <meta property="og:title" content="Self-host Wmind on Linux · Docker, Compose and systemd">
+  <meta property="og:description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
+  <meta property="og:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wmind editor showing a project plan with six branches">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Self-host Wmind on Linux · Docker, Compose and systemd">
+  <meta name="twitter:description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
+  <meta name="twitter:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta name="twitter:image:alt" content="Wmind editor showing a project plan with six branches">
+  <link rel="icon" type="image/webp" href="../assets/wmind.webp">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../manual.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <nav aria-label="Main navigation">
+      <a href="./index.html#features">Features</a>
+      <a href="./guide.html">Guide</a>
+      <a href="./deploy.html" aria-current="page">Self-host</a>
+    </nav>
+    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="Source on GitHub">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+    <a class="language" lang="zh-CN" hreflang="zh-CN" href="../deploy.html">中文</a>
+    <a class="get" href="./index.html#download">Download</a>
+  </header>
+
+  <main class="wrap manual" id="main">
+    <nav aria-label="On this page">
+      <a href="#top" class="chapter">Deployment</a>
+      <a href="#package">Downloads and checksums</a>
+      <a href="#config">Secrets and configuration</a>
+      <a href="#start">Docker Compose</a>
+      <a href="#docker">Docker CLI</a>
+      <a href="#binary">Binary and systemd</a>
+      <a href="#https">HTTPS and verification</a>
+      <a href="#storage">Backup and recovery</a>
+      <a href="#upgrade">Upgrades and troubleshooting</a>
+    </nav>
+    <article>
+      <h1>Deploy the Wmind server</h1>
+        <p class="lead">Host your own Wmind server on Linux. Docker Compose is recommended; you can also run two containers with the Docker CLI, or run the server binary as a systemd service. Skip this setup if you only need offline editing.</p>
+      <aside>Choose just one method for a fresh installation. Check that the example ports, paths, network and service names are free. The bundled Compose files use project <code>wmind</code> by default: run <code>docker compose ls -a</code> first to avoid reusing another instance. For an existing installation, go to <a href="#upgrade">upgrades</a>.</aside>
+      <section id="package">
+        <h2>Downloads and checksums</h2>
+        <p>These instructions apply to <a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.1">server v1.3.1</a>. The archive includes the Linux binary, Web assets and deployment configuration. GitHub Pages can host this website, not the server.</p>
+        <div class="packages"><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/SHA256SUMS">SHA256SUMS</a></div>
+        <p>Put the selected archive and checksum file in the same empty directory. The script chooses an archive for the host architecture and does not unpack it if verification fails.</p>
+        <pre><code>(
+  set -eu
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) printf '%s\n' 'Unsupported architecture' &gt;&amp;2; exit 1 ;;
+  esac
+  pkg="wmind-v1.3.1-linux-$arch"
+  grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
+  tar -xzf "$pkg.tar.gz"
+)</code></pre>
+      </section>
+      <section id="config">
+        <h2>Secrets and configuration</h2>
+        <p>For a new installation, generate each secret separately with <code>openssl rand -hex 32</code>. Restrict access to environment files and never commit them. Keep the original configuration and keys when upgrading. Set these values in the environment file for your chosen method.</p>
+        <dl><dt>WMIND_JWT_SECRET</dt><dd>At least 32 bytes; used for session tokens.</dd><dt>WMIND_2FA_ENCRYPTION_KEY</dt><dd>At least 32 bytes; use a separate value on new installations. An empty value falls back to the JWT secret. Changing the effective key on an existing server can make two-factor secrets and encrypted settings unreadable.</dd><dt>WMIND_ADMIN_EMAIL / WMIND_ADMIN_PASSWORD</dt><dd>Set your email and a unique strong password. The account is created only if the users table is empty; editing these values later will not reset its password.</dd></dl>
+      </section>
+      <section id="start">
+        <h2>Docker Compose</h2>
+        <p>Install Docker Engine with Compose v2. Run these commands in the extracted <code>wmind-v1.3.1-linux-…/deploy</code> directory. Copy the example only on a new installation.</p>
+        <pre><code>umask 077
+[ -e .env ] || cp .env.example .env
+chmod 600 .env
+${EDITOR:-vi} .env</code></pre>
+        <p>Set your secrets and administrator values. Keep the archive’s <code>WMIND_VERSION=v1.3.1</code> and set <code>HTTP_PORT=127.0.0.1:8080</code> so only the local HTTPS proxy can reach the Web port. The default SQLite setup uses two containers and stores the database and uploads in the <code>data</code> volume. After editing the configuration, run:</p>
+        <pre><code>docker compose config --quiet
+docker compose pull
+docker compose up -d --no-build
+docker compose ps</code></pre>
+        <details><summary>Use PostgreSQL instead</summary>
+        <p>Choose this instead of SQLite on a fresh installation. Set a separate random <code>POSTGRES_PASSWORD</code>; hex avoids URL escaping in the database connection string. This adds a PostgreSQL 16 container with separate <code>pgdata</code> and <code>uploads</code> volumes. Changing the Compose file does not migrate existing data. Keep using the same <code>-f</code> option and project name for logs and upgrades.</p>
+        <pre><code>docker compose -f docker-compose.postgres.yml config --quiet
+docker compose -f docker-compose.postgres.yml pull
+docker compose -f docker-compose.postgres.yml up -d --no-build
+docker compose -f docker-compose.postgres.yml ps</code></pre></details>
+        <p>If the bridge overlaps a LAN or VPN, adjust <code>WMIND_NETWORK_SUBNET</code>, <code>WMIND_API_IP</code>, <code>WMIND_WEB_IP</code>, and <code>WMIND_DB_IP</code> together. The API trusts only the Web container by default. Do not add entire private networks to <code>WMIND_TRUSTED_PROXIES</code>.</p>
+      </section>
+      <section id="docker">
+        <h2>Docker CLI</h2>
+        <p>If you do not use Compose, run both official images directly. This is a fresh SQLite installation; do not run it alongside Compose. The API has no published port. The Web image reaches it through the network alias <code>api</code>. If the bridge subnet overlaps an existing network, adjust it and both addresses before proceeding.</p>
+        <p>The following creates the environment file only if it does not exist. Edit <code>api.env</code> to set your administrator email; the initial password is stored in the same file.</p>
+        <pre><code>(
+  set -eu
+  umask 077
+  set -C
+  {
+    printf '%s\n' 'WMIND_ADMIN_EMAIL=admin@example.com'
+    printf 'WMIND_JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
+    printf 'WMIND_2FA_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
+    printf 'WMIND_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  } &gt; api.env
+)
+${EDITOR:-vi} api.env</code></pre>
+        <pre><code>(
+  set -eu
+  api=ghcr.io/woliubang256/wmind-api:v1.3.1
+  web=ghcr.io/woliubang256/wmind-web:v1.3.1
+  docker pull "$api"
+  docker pull "$web"
+  if docker volume inspect wmind-run-data &gt;/dev/null 2&gt;&amp;1; then
+    printf '%s\n' 'Existing volume: use the upgrade instructions.' &gt;&amp;2
+    exit 1
+  fi
+  docker network create --subnet 172.31.253.0/29 wmind-run-net
+  docker volume create wmind-run-data
+  docker run -d --name wmind-run-api --restart unless-stopped \
+    --network wmind-run-net --ip 172.31.253.2 --network-alias api \
+    --security-opt no-new-privileges --stop-timeout 20 --env-file api.env \
+    -e WMIND_DB_DRIVER=sqlite -e WMIND_STORAGE_DRIVER=local \
+    -e WMIND_TRUSTED_PROXIES=172.31.253.3 \
+    -v wmind-run-data:/data "$api"
+  docker run -d --name wmind-run-web --restart unless-stopped \
+    --network wmind-run-net --ip 172.31.253.3 --security-opt no-new-privileges \
+    -p 127.0.0.1:8080:80 "$web"
+  docker ps --filter name=wmind-run-
+)</code></pre>
+        <p>The image uses API port 8080, database <code>/data/wmind.db</code>, and uploads <code>/data/uploads</code>. Keep <code>wmind-run-data</code>, <code>api.env</code>, and the network settings. View logs with <code>docker logs --tail 80 wmind-run-api</code>.</p>
+      </section>
+      <section id="binary">
+        <h2>Binary and systemd</h2>
+        <p>No Docker is required. You need Linux, systemd, OpenSSL, and a Web server with HTTPS. Run the following from the extracted release directory on a fresh install. If port 8080 is in use, choose another port and change it in both the environment file and reverse proxy.</p>
+        <pre><code>getent passwd wmind &gt;/dev/null || sudo useradd --system --user-group \
+  --home-dir /var/lib/wmind --shell "$(command -v nologin)" wmind
+sudo install -d -m 0755 /opt/wmind
+sudo install -d -m 0700 -o wmind -g wmind /var/lib/wmind
+sudo install -d -m 0700 /etc/wmind
+sudo install -m 0755 backend/wmind-server /opt/wmind/wmind-server
+sudo install -d -m 0755 /opt/wmind/web
+sudo cp -a web/dist/. /opt/wmind/web/
+sudo chmod -R a+rX /opt/wmind/web</code></pre>
+        <p>The following writes the root-only environment file without overwriting an existing one. Set your email with <code>sudoedit /etc/wmind/server.env</code>; the initial password is stored in that file. Do not share the file contents.</p>
+        <pre><code>sudo sh -eu &lt;&lt;'SH'
+umask 077
+set -C
+{
+  cat &lt;&lt;'ENV'
+WMIND_ENV=production
+WMIND_ADDR=127.0.0.1:8080
+WMIND_DB_DRIVER=sqlite
+WMIND_SQLITE_PATH=/var/lib/wmind/wmind.db
+WMIND_STORAGE_DRIVER=local
+WMIND_STORAGE_DIR=/var/lib/wmind/uploads
+WMIND_AUTO_MIGRATE=true
+WMIND_TRUSTED_PROXIES=127.0.0.1
+WMIND_ADMIN_EMAIL=admin@example.com
+ENV
+  printf 'WMIND_JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
+  printf 'WMIND_2FA_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
+  printf 'WMIND_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+} &gt; /etc/wmind/server.env
+SH
+sudoedit /etc/wmind/server.env</code></pre>
+        <p>Install and validate the unit, then enable the service:</p>
+        <pre><code>sudo tee /etc/systemd/system/wmind.service &gt;/dev/null &lt;&lt;'UNIT'
+[Unit]
+Description=Wmind server
+After=network.target
+
+[Service]
+Type=simple
+User=wmind
+Group=wmind
+WorkingDirectory=/var/lib/wmind
+EnvironmentFile=/etc/wmind/server.env
+ExecStart=/opt/wmind/wmind-server
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wmind
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemd-analyze verify /etc/systemd/system/wmind.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now wmind.service
+sudo systemctl status --no-pager wmind.service</code></pre>
+        <p>View logs with <code>sudo journalctl -u wmind.service -n 80 --no-pager</code>. This unit runs the API only. Serve the frontend and proxy the API under the same domain in the next step.</p>
+      </section>
+      <section id="https">
+        <h2>HTTPS and verification</h2>
+        <p>Point a dedicated domain at the server. Expose only the public Web endpoint. Do not expose the API, the database, or the unencrypted Web port. With Caddy installed on the same host, replace the domain and add the matching block to <code>/etc/caddy/Caddyfile</code>. Automatic certificate issuance requires access to the relevant ports.</p>
+        <p><strong>Docker Compose or Docker CLI:</strong> proxy the entire site to the Web container.</p>
+        <pre><code>mind.example.com {
+    reverse_proxy 127.0.0.1:8080
+}</code></pre>
+        <p><strong>Binary:</strong> first install Nginx on the same host. These commands assume its main <code>http</code> block includes <code>/etc/nginx/conf.d/*.conf</code>; adjust for your distribution if needed. Adapt the bundled configuration to listen on local port 8081 and proxy to API port 8080, keeping its existing static cache and upload/restore rules.</p>
+        <pre><code>sed -e 's@listen 80;@listen 127.0.0.1:8081;@' \
+    -e 's@/usr/share/nginx/html@/opt/wmind/web@g' \
+    -e 's@http://api:8080@http://127.0.0.1:8080@g' \
+    deploy/nginx.conf | sudo tee /etc/nginx/conf.d/wmind.conf &gt;/dev/null
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
+        <p>Use the following Caddy block for the binary setup. If a stock Nginx welcome site occupies port 80, disable that default site according to your distribution. Do not remove another active service configuration.</p>
+        <pre><code>mind.example.com {
+    reverse_proxy 127.0.0.1:8081
+}</code></pre>
+        <pre><code>sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+curl -fsS http://127.0.0.1:8080/api/v1/health/ready
+curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
+        <p>The local readiness check should succeed and the HTTPS endpoint should report <code>v1.3.1</code> in <code>version</code>. Use your own hostname in the HTTPS request. Sign in on HTTPS, change the initial password, review registration settings, and test saving a non-sensitive map before <a href="./guide.html#sync">connecting desktop or Android</a>.</p>
+      </section>
+      <section id="storage">
+        <h2>Backup and recovery</h2>
+        <p>Compose uses the <code>data</code> volume for SQLite, the Docker CLI uses <code>wmind-run-data</code>, and the binary uses <code>/var/lib/wmind</code>. PostgreSQL uses the <code>pgdata</code> and <code>uploads</code> volumes. Do not copy the main SQLite file from a running server or run <code>docker compose down -v</code> during upgrades.</p>
+        <ol><li>Run and verify a manual backup in Site settings → Backup and restore before enabling scheduled backups. You can use independent S3 or WebDAV storage.</li><li>Keep encrypted copies of environment files and active keys, and record the server version and database type. The ZIP does not include the keys. Never store backups inside the public Web root.</li><li>Rehearse on an isolated instance with the same database type, migration version, and original encryption key. Restoring overwrites the target and revokes sessions, so run the preflight and inspect maps and images afterwards.</li></ol>
+        <aside>Replacing an independently mounted <code>/data/uploads</code> directory may fail during restore. Keep independent database and upload-volume backups, especially with PostgreSQL. The administrative ZIP and command-line backup formats are not interchangeable.</aside>
+        <p>See the <a href="https://github.com/woliubang256/wmind/blob/main/docs/admin-backup.md">backup and restore reference</a> (Chinese).</p>
+      </section>
+      <section id="upgrade">
+        <h2>Upgrades and troubleshooting</h2>
+        <p>Pause writes and verify a pre-upgrade backup. Keep the original environment, project name, storage, database type, and encryption keys. Version 1.3.1 automatically applies migration <code>0007_login_sessions</code> by default. Upgrade Web and API together and do not mix old and new API instances. If an upgrade fails, rehearse restoring the old version from a pre-upgrade backup before switching back. Do not point an old binary at the migrated database.</p>
+        <ul><li>Compose: set <code>WMIND_VERSION</code> in the existing <code>.env</code> to the full target tag, then run <code>pull</code> and <code>up -d --no-build</code> with the same Compose file.</li><li>Docker CLI: pull both new images, stop and remove the old containers without removing the network or data volume, then recreate them with their existing settings and storage.</li><li>Binary: stop the service, replace the binary and complete Web directory without overwriting <code>/var/lib/wmind</code> or <code>/etc/wmind</code>, restart, and verify readiness and version.</li></ul>
+        <p>If a pull fails, check access to <code>ghcr.io</code> and use <code>docker login ghcr.io</code> if the registry requires authentication. If sign-in or uploads fail, verify HTTPS, path forwarding, the Web and API versions, and proxy upload size limits. Redact sensitive information before sharing logs.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="wrap">
+    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT license</a>
+    <a href="./guide.html">Guide</a>
+    <a href="./deploy.html">Self-host</a>
+    <a href="https://github.com/woliubang256/wmind/issues">Report an issue</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>

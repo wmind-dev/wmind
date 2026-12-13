@@ -1,6 +1,4 @@
 /* Local guides. Keep the text column legible without network fonts or JS. */
-header { border-bottom: 1px solid var(--line); }
-.get { margin-left: auto; }
 .manual {
   max-width: 62rem;
   display: grid;
@@ -30,7 +28,7 @@ dt { font-weight: 650; }
 dd { margin: .1rem 0 0; }
 code, kbd { font: .91em/1.7 ui-monospace, Menlo, Consolas, monospace; padding: .125rem .3rem; background: #f4f4f7; border-radius: .3rem; }
 kbd { border: 1px solid #dfdfe6; box-shadow: 0 1px 0 #dfdfe6; color: var(--ink); }
-pre { padding: 1.15rem; color: #f5f5f7; background: #24242c; border-radius: .8rem; white-space: pre-wrap; }
+pre { overflow-wrap: anywhere; padding: 1.15rem; color: #f5f5f7; background: #24242c; border-radius: .8rem; white-space: pre-wrap; }
 pre code { background: none; padding: 0; }
 aside { background: #fff4eb; border-left: .2rem solid #f56a2a; padding: 1rem 1.25rem; }
 summary { cursor: pointer; font-weight: 600; }

@@ -41,7 +41,7 @@ async function refreshDownloads() {
   if (desktop) {
     links.forEach((link, i) => { link.href = desktop.urls[i] })
     label.href = desktop.href
-    label.textContent = '桌面版 v' + desktop.version
+    label.textContent = label.textContent.replace(current, desktop.version)
   }
 
   const tag = document.querySelector('#android-version')

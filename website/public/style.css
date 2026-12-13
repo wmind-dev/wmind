@@ -32,17 +32,24 @@ header, footer, .brand, header nav, .github, .actions, .edition, .platforms h3, 
   align-items: center;
 }
 header.wrap { max-width: none; width: min(calc(100% - 2 * var(--gutter)), 75rem); }
-header { height: 5.25rem; gap: 1.75rem; }
+header { min-height: 5.25rem; gap: 1.5rem; }
 header, footer { font-size: .9375rem; font-weight: 500; }
 .brand { gap: .625rem; font-weight: 700; letter-spacing: -.045em; font-size: 1.55rem; line-height: 1; }
 .brand img { border-radius: 26%; }
 .brand:hover { color: var(--ink); }
 header nav { margin-left: clamp(1.5rem, 4vw, 4rem); gap: clamp(1.5rem, 3vw, 2.5rem); color: #4b4d56; }
-header nav a, .github { padding-block: .65rem; }
+header nav a, .github, .language { padding-block: .65rem; white-space: nowrap; }
+header nav [aria-current] { color: var(--accent); text-decoration: underline; text-underline-offset: .45em; }
+.language { font-size: .875rem; color: #4b4d56; }
 .github { margin-left: auto; gap: .5rem; }
 .get, .primary, .secondary { border-radius: 2rem; font-weight: 600; text-align: center; }
 .get { background: var(--ink); color: white; padding: .5rem 1.4rem; }
 .get:hover { background: #3c3c43; color: white; }
+
+/* Keep translated labels inside the same compact diagram and controls. */
+:lang(en) .node text { font-size: 18px; }
+:lang(en) .root text { font-size: 23px; }
+:lang(en) .palettes { flex-wrap: wrap; }
 
 /* The illustration frames the headline like a central topic. */
 .hero {
@@ -202,7 +209,7 @@ label:hover { color: var(--ink); }
 .delivery a:first-child[href]:hover { background: #ffe2d7; }
 .delivery a + a { color: #cdcdd6; font-size: .9375rem; }
 .edition p a:hover, .delivery a + a:hover { color: white; text-decoration: underline; text-underline-offset: .25em; }
-footer { padding-block: 2rem; gap: 1.6rem; color: var(--muted); }
+footer { flex-wrap: wrap; padding-block: 2rem; gap: 1.6rem; color: var(--muted); }
 footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 
 @media (max-width: 65rem) {
@@ -234,12 +241,11 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
   .platforms h3 { font-size: 1.375rem; }
 }
 @media (max-width: 44rem) {
-  header { height: 4.5rem; }
-  header nav { margin-left: auto; font-size: .875rem; }
-  header nav a:not(:nth-child(2)) { display: none; }
+  header { flex-wrap: wrap; min-height: auto; padding-top: .65rem; gap: .15rem 1rem; }
+  header nav { order: 1; flex-basis: 100%; justify-content: space-around; margin-left: 0; font-size: .875rem; gap: .5rem; }
+  header nav a { padding: .5rem .375rem .875rem; }
   .brand { font-size: 1.25rem; gap: .5rem; }
   .brand img { width: 2rem; height: 2rem; }
-  .github { margin-left: 0; }
   .get { padding: .45rem 1.1rem; }
   .hero { background-size: 176% auto, auto, auto; background-position: center 0, center, center; }
   .intro { padding-top: 3.75rem; }
@@ -285,7 +291,7 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
   .version span { margin-inline: .15rem; }
 }
 @media (max-width: 24rem) {
-  header { gap: .75rem; }
+  header { column-gap: .65rem; }
   header nav { font-size: .875rem; }
   .get { padding-inline: .8rem; }
   .layouts { max-width: 100%; }
@@ -296,9 +302,11 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 }
 @media (max-width: 23rem) {
   :root { --gutter: 1rem; }
-  header { gap: 1rem; }
-  header nav { display: none; }
-  .github { margin-left: auto; }
+  header { column-gap: .5rem; }
+  .get { padding-inline: .7rem; font-size: .875rem; }
+  .language { font-size: .8125rem; }
+  .layouts label { padding-inline: .5rem; }
+  .palettes label { padding-inline: .375rem; }
   .copy h2 { font-size: 1.875rem; }
   .copy br { display: block; }
 }

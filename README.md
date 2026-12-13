@@ -2,7 +2,7 @@
 
 免费开源的思维导图工具。桌面版和 Android 版可离线编辑，也可以连接自己的服务器，在浏览器、电脑和手机间同步。
 
-[下载桌面版](#下载桌面版) · [下载 Android 版](#下载-android-版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
+[中文官网](https://woliubang256.github.io/wmind/) · [English website](https://woliubang256.github.io/wmind/en/) · [下载桌面版](#下载桌面版) · [下载 Android 版](#下载-android-版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
 
 ## 选择版本
 

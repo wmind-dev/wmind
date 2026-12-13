@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wmind user guide · Installation, import, export and sync</title>
+  <meta name="description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://woliubang256.github.io/wmind/en/guide.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://woliubang256.github.io/wmind/guide.html">
+  <link rel="alternate" hreflang="en" href="https://woliubang256.github.io/wmind/en/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://woliubang256.github.io/wmind/guide.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wmind">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:url" content="https://woliubang256.github.io/wmind/en/guide.html">
+  <meta property="og:title" content="Wmind user guide · Installation, import, export and sync">
+  <meta property="og:description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
+  <meta property="og:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wmind editor showing a project plan with six branches">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wmind user guide · Installation, import, export and sync">
+  <meta name="twitter:description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
+  <meta name="twitter:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta name="twitter:image:alt" content="Wmind editor showing a project plan with six branches">
+  <link rel="icon" type="image/webp" href="../assets/wmind.webp">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../manual.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <nav aria-label="Main navigation">
+      <a href="./index.html#features">Features</a>
+      <a href="./guide.html" aria-current="page">Guide</a>
+      <a href="./deploy.html">Self-host</a>
+    </nav>
+    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="Source on GitHub">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+    <a class="language" lang="zh-CN" hreflang="zh-CN" href="../guide.html">中文</a>
+    <a class="get" href="./index.html#download">Download</a>
+  </header>
+
+  <main class="wrap manual" id="main">
+    <nav aria-label="On this page">
+      <a href="#top" class="chapter">User guide</a>
+      <a href="#desktop">Install on desktop</a>
+      <a href="#first-map">Create your first map</a>
+      <a href="#android">Edit on Android</a>
+      <a href="#ios">Build for iPhone or iPad</a>
+      <a href="#files">Transfer files</a>
+      <a href="#sync">Sync and share</a>
+      <a href="#help">Common questions</a>
+    </nav>
+    <article>
+      <h1>User guide</h1>
+      <p class="lead">Start with a single mind map. Edit offline on a computer or Android device, or connect to your own server to use Wmind in a browser.</p>
+
+      <section id="desktop">
+        <h2>Install the desktop app</h2>
+        <p><a href="./index.html#download">Download Wmind for desktop</a>. Choose your operating system, then your processor: x64 (amd64) for most Intel and AMD computers, or ARM64 where applicable.</p>
+        <dl>
+          <dt>Windows</dt>
+          <dd>Run the EXE to install. For the portable version, extract the entire ZIP and launch Wmind from the extracted folder.</dd>
+          <dt>macOS</dt>
+          <dd>Check About This Mac. Choose Apple Silicon for an M-series chip or Intel for an Intel Mac. Open the DMG and drag Wmind to Applications.</dd>
+          <dt>Linux</dt>
+          <dd>On Debian or Ubuntu, open the DEB in your software installer. On other distributions, unpack the TAR.GZ and review <code>install.sh</code> before running it. GTK 3 and WebKitGTK 4.1 are required.</dd>
+        </dl>
+        <p>The desktop app starts with a local account. No registration is required. If you already have a self-hosted site, you can open its HTTPS address in your browser and sign in with your site account.</p>
+        <p>The desktop app checks for updates automatically. When the upgrade button appears in the upper right, review the release notes, then choose Download and install. Save your work before restarting.</p>
+      </section>
+
+      <section id="first-map">
+        <h2>Create your first map</h2>
+        <p>On the desktop or web app, open Recent and create a mind map. Browse and preview 22 templates, or start with a blank map. Try planning a weekend camping trip:</p>
+        <ol>
+          <li>Double-click the central topic, type “Weekend camping,” and press <kbd>Enter</kbd>.</li>
+          <li>Select the central topic and press <kbd>Tab</kbd> to add a child called “Itinerary.” Confirm, then press <kbd>Enter</kbd> to add the sibling “Gear.”</li>
+          <li>Select “Gear” and press <kbd>Tab</kbd> to add “Tent.” Drag branches to rearrange them. Double-click a topic or press <kbd>F2</kbd> to edit its text.</li>
+          <li>Hold Space and drag to pan. Hold <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and scroll to zoom. Use Fit to find off-screen topics, or switch to the outline.</li>
+        </ol>
+        <p>Changes are saved automatically. Check the save status before closing, especially if the browser is offline or shows a conflict. Export PNG to share a static image; keep the <code>.wmind</code> file if you want to edit later.</p>
+      </section>
+
+      <section id="android">
+        <h2>Edit on Android</h2>
+        <p>Get a signed APK from the <a href="./index.html#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.1 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
+        <details>
+          <summary>Verify the Android 1.3.1 installer</summary>
+          <p>The <a href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.1">1.3.1 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
+          <p>For your first test, create a map, exit, reopen it, and try exporting. Input, touch, and upgrade behavior still need verification on individual devices.</p>
+        </details>
+        <ol>
+          <li>Create a blank map, choose a template, or import a file from the home screen. Imports create a local copy and do not overwrite the original.</li>
+          <li>Select a topic and drag to rearrange; double-tap to rename. Pan with one finger and pinch to zoom. Use the bottom bar to add child or sibling topics, and use the controls at lower right to select multiple topics, fit the map, or go full screen.</li>
+          <li>Use Format to change text and branch styles. Insert adds notes, tasks, images, and attachments. Use the relationship and grouping controls to add summaries, boundaries, or relationship lines.</li>
+          <li>In a flowchart, select a step and add another box. Start a connection and tap its destination. You can drag any selected step other than the start; ordinary mind maps lay out topics automatically.</li>
+          <li>Changes are saved locally. Undo history lasts only for the current editing session. If saving fails, retry or use the share button to export a <code>.wmind</code> copy.</li>
+        </ol>
+        <aside><strong>Export your maps before uninstalling or clearing app data.</strong> Unsynced edits are stored only on your device.</aside>
+        <h3>Sync to your own server (optional)</h3>
+        <ol>
+          <li>Tap the account icon on the home screen and sign in to your trusted HTTPS site. If two-factor authentication is on, enter a verification code or recovery code.</li>
+          <li>Tap the cloud icon next to a local map and confirm the upload, including attachments. You can also download existing cloud maps. Afterward, select Sync map for each map you want to update. Wmind does not upload in the background.</li>
+          <li>If both copies changed, choose Save local copy to preserve both: the original takes the cloud version and your edits remain in a separate local copy.</li>
+        </ol>
+        <p>You can create or revoke share links for synced maps and restore maps from the cloud trash. In Devices and security, you can remove other devices without deleting their local files.</p>
+        <h3>Check for updates</h3>
+        <p>Wmind checks at launch, when it returns to the foreground, and periodically while open. After a successful check it waits at least 6 hours; after a failed check it tries again after 15 minutes. You can also check manually from the top right of the home screen. It reads public GitHub release information without uploading your maps. It prefers the APK for your device and falls back to the universal APK. You decide whether to open the browser and install it.</p>
+      </section>
+
+      <section id="ios">
+        <h2>Build for iPhone or iPad</h2>
+        <p>There is no official iOS installer. The iOS source uses Expo SDK 58 and React Native, and the app configuration enables iPad support. Expo SDK 58 requires iOS or iPadOS 16.4 or later. These steps install a development-signed build on your own device; they are not App Store publishing instructions or a claim of device certification.</p>
+        <ol>
+          <li>Use a Mac that can run Xcode 26.4 or newer. Install Xcode, its iOS platform support, and CocoaPods. Open Xcode once to accept the license and install required components. In Xcode → Settings → Locations, select its Command Line Tools. Install Node.js 24 (the repository requires 22.18 or newer) and Git.</li>
+          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.1 mobile source:</li>
+        </ol>
+        <pre><code>git clone --branch mobile-v1.3.1 https://github.com/woliubang256/wmind.git
+cd wmind/mobile
+npm ci
+npx expo prebuild --platform ios --no-install
+cd ios
+pod install --repo-update
+open Wmind.xcworkspace</code></pre>
+        <ol start="3">
+          <li>Connect and unlock your iPhone or iPad by USB. Trust the Mac if prompted and turn on Settings → Privacy &amp; Security → Developer Mode on the device. Sign in to your own Apple Account in Xcode → Settings → Accounts.</li>
+          <li>Select the <strong>Wmind</strong> target in the workspace and open <strong>Signing &amp; Capabilities</strong>. Enable <strong>Automatically manage signing</strong> and select your developer team. For personal testing, try Personal Team. If you cannot register <code>app.wmind.mobile</code>, enter a unique Bundle Identifier you can register. Set the same value locally in <code>expo.ios.bundleIdentifier</code> in <code>mobile/app.json</code> if you regenerate the native project. Do not commit personal signing settings.</li>
+          <li>Choose your iPhone or iPad as the run destination. Under <strong>Product → Scheme → Edit Scheme → Run</strong>, set <strong>Build Configuration</strong> to <strong>Release</strong>, then click Run (⌘R). The build embeds its JavaScript so it can run without Metro or your Mac. Follow any developer-trust prompt on first launch. If the device is not listed, check that it is unlocked, trusts this Mac, has Developer Mode enabled, and runs an OS version supported by your Xcode installation.</li>
+        </ol>
+        <aside>Free Personal Team provisioning expires; sign and install again when it does. Keep the same team and Bundle Identifier and export local maps before upgrading or uninstalling. A different identifier installs a separate app. On iPad, check both orientations, the file picker, and export.</aside>
+        <p>See the <a href="https://docs.expo.dev/versions/v58.0.0/#support-for-android-and-ios-versions">Expo SDK 58 requirements</a>, <a href="https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices">Apple’s Xcode device guide</a>, and <a href="https://developer.apple.com/help/account/basics/about-your-developer-account">Personal Team signing limits</a>.</p>
+      </section>
+
+      <section id="files">
+        <h2>Transfer files between computer and phone</h2>
+        <p><strong>Computer to phone:</strong> Right-click a sheet tab, use Save sheet as to create a <code>.wmind</code> file, then transfer and import it on the phone. Repeat for each sheet you want to move.</p>
+        <p><strong>Phone to computer:</strong> Tap Share in the editor, choose the Wmind format, and open the exported file in the desktop app. Check that the new copy is complete before clearing older copies.</p>
+        <h3>Move from another mind-mapping app</h3>
+        <p>Desktop, web, and Android support importing XMind, FreeMind / Freeplane (.mm), MindManager (.mmap), MindMup (.mup), Baidu Mind Map (.km), Markdown, and OPML. Android can share or save Wmind, XMind, Markdown, OPML, SVG, PNG, JPEG, and PDF files. Keep the <code>.wmind</code> source to preserve editable sheets and embedded attachments.</p>
+        <p>On desktop, use Full screen for a read-only preview of an XMind or other external map. Convert to Wmind to make an editable copy without changing the original. Formats handle images, styles, and complex annotations differently; compare the converted map with the source.</p>
+        <details>
+          <summary>Mobile import limits and images</summary>
+          <p>The imported file and saved JSON are each limited to 12 MiB, with up to 5,000 topics, 64 sheets, 80 levels, and 2,000 characters per title. Imports from other formats allow up to 5 MiB of embedded bitmap data in total. Remote images and images above that budget show placeholders and are not fetched. Formula editing is not available on mobile. Editing an older rich-text note saves it as plain text.</p>
+        </details>
+      </section>
+
+      <section id="sync">
+        <h2>Desktop sync and sharing</h2>
+        <p>Do not have a server yet? See the <a href="./deploy.html">deployment guide</a>. This website does not store your maps.</p>
+        <ol>
+          <li>Open the account menu and sign in using your site's root URL (for example, <code>https://mind.example.com</code>) and credentials. Enter a verification code or recovery code if two-factor authentication is enabled.</li>
+          <li>Under Recent, find a local map and upload it. If local edits are pending, use the sync control next to that map. To sync all cloud maps for the account, use the sync control in the account menu.</li>
+          <li>To let others view a server map, open Share, choose an expiration time, access password, and download and note permissions, then create the link. You can revoke it in My shares. Do not use your account password as the share password.</li>
+        </ol>
+        <h3>What if there is a conflict?</h3>
+        <p>Pause editing on both devices and open the conflict action under Recent. To keep both versions, save a local copy and let the original take the cloud version. Compare the copies and merge manually. Replacing either version directly discards the edits on that side.</p>
+        <p>If an older release has no conflict action, do not repeatedly sync or clear data. Export your local version, check the cloud copy in the browser, and collect the changes you need in a new map.</p>
+      </section>
+
+      <section id="help">
+        <h2>Common questions</h2>
+        <details>
+          <summary>Why can't I see my desktop maps on my phone?</summary>
+          <p>Sign in to the same site and account, then download the uploaded map from Cloud maps. If you do not use a server, <a href="#files">transfer the file</a>. If you only need to view a server map, open its read-only share link in the phone's browser.</p>
+        </details>
+        <details>
+          <summary>No sign-up button, or forgot your password?</summary>
+          <p>Ask your site administrator to create an account or reset the password in User management. Sign in with the temporary password and change it in Personal settings.</p>
+        </details>
+        <p>For more shortcuts, AI settings, and site administration, see the <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">web manual (Chinese)</a>. For mobile format limits and development details, see the <a href="https://github.com/woliubang256/wmind/blob/main/mobile/README.md">mobile app notes (Chinese)</a>.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="wrap">
+    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT license</a>
+    <a href="./guide.html">Guide</a>
+    <a href="./deploy.html">Self-host</a>
+    <a href="https://github.com/woliubang256/wmind/issues">Report an issue</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>

@@ -3,8 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版与 Android 版通过 HTTPS 连接这台服务器。只想离线画图，可以跳过部署。">
-  <title>部署说明 · Wmind</title>
+  <title>Wmind 自托管部署指南 · Docker、Compose 与 systemd</title>
+  <meta name="description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://woliubang256.github.io/wmind/deploy.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://woliubang256.github.io/wmind/deploy.html">
+  <link rel="alternate" hreflang="en" href="https://woliubang256.github.io/wmind/en/deploy.html">
+  <link rel="alternate" hreflang="x-default" href="https://woliubang256.github.io/wmind/deploy.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wmind">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://woliubang256.github.io/wmind/deploy.html">
+  <meta property="og:title" content="Wmind 自托管部署指南 · Docker、Compose 与 systemd">
+  <meta property="og:description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
+  <meta property="og:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1000">
+  <meta property="og:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wmind 自托管部署指南 · Docker、Compose 与 systemd">
+  <meta name="twitter:description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
+  <meta name="twitter:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta name="twitter:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./manual.css">
@@ -14,131 +35,229 @@
   <header class="wrap">
     <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="主导航">
-      <a href="./index.html">首页</a>
+      <a href="./index.html#features">功能介绍</a>
       <a href="./guide.html">使用说明</a>
+      <a href="./deploy.html" aria-current="page">部署说明</a>
     </nav>
+    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="GitHub 源码">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+    <a class="language" lang="en" hreflang="en" href="./en/deploy.html">English</a>
     <a class="get" href="./index.html#download">下载</a>
   </header>
 
   <main class="wrap manual" id="main">
     <nav aria-label="本页目录">
       <a href="#top" class="chapter">部署说明</a>
-      <a href="#package">下载部署包</a>
-      <a href="#config">配置密钥</a>
-      <a href="#start">启动与验证</a>
-      <a href="#https">配置 HTTPS</a>
+      <a href="#package">下载并校验</a>
+      <a href="#config">密钥与配置</a>
+      <a href="#start">Docker Compose</a>
+      <a href="#docker">Docker CLI</a>
+      <a href="#binary">二进制与 systemd</a>
+      <a href="#https">HTTPS 与验证</a>
       <a href="#storage">备份与恢复</a>
       <a href="#upgrade">升级与排错</a>
     </nav>
     <article>
-      <h1>部署说明</h1>
-      <p class="lead">在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版与 Android 版通过 HTTPS 连接这台服务器。只想离线画图，可以跳过部署。</p>
-
+      <h1>部署 Wmind 服务端</h1>
+        <p class="lead">在一台 Linux 主机上部署自托管思维导图。推荐 Docker Compose；也可用 Docker CLI 单独运行两个容器，或直接用 systemd 管理服务端二进制。只想离线画图，可跳过部署。</p>
+      <aside>首次安装只选一种方式，先确认示例端口、路径、网段和服务名未被占用。随包 Compose 默认项目名是 <code>wmind</code>，先用 <code>docker compose ls -a</code> 检查，避免误用其他实例。已有部署请直接看<a href="#upgrade">升级步骤</a>。</aside>
       <section id="package">
-        <h2>下载服务端部署包</h2>
-        <p>准备好 Docker Engine、Docker Compose v2 和 OpenSSL。以下步骤对应<a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.1">服务端 v1.3.1</a>，不是桌面安装包。GitHub Pages 只能托管这份官网，不能运行 Wmind 服务。</p>
-        <div class="packages">
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-amd64.tar.gz">Linux x64</a>
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-arm64.tar.gz">Linux ARM64</a>
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/SHA256SUMS">SHA256SUMS</a>
-        </div>
-        <p>用 <code>uname -m</code> 确认架构：x86_64 选 x64，aarch64 选 ARM64。把对应的压缩包和校验文件放在同一空目录。下面以 x64 为例，ARM64 将第一行改为 <code>arch=arm64</code>。</p>
-        <pre><code>arch=amd64
-pkg="wmind-v1.3.1-linux-$arch"
-sha256sum -c --ignore-missing SHA256SUMS</code></pre>
-        <p>确认输出中<strong>所选压缩包</strong>校验成功后再解压。没有匹配记录或校验失败时，停止并重新下载。</p>
-        <pre><code>tar -xzf "$pkg.tar.gz"
-cd "$pkg/deploy"
-umask 077
-cp -n .env.example .env
-chmod 600 .env</code></pre>
-        <p>下文命令都在这个 <code>deploy/</code> 目录运行。已有部署请直接看<a href="#upgrade">升级步骤</a>，不要覆盖正在使用的配置。</p>
+        <h2>下载并校验</h2>
+        <p>以下步骤对应<a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.1">服务端 v1.3.1</a>。下载包含 Linux 二进制、Web 静态文件和部署配置；GitHub Pages 只能托管官网，不能运行服务端。</p>
+        <div class="packages"><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/SHA256SUMS">SHA256SUMS</a></div>
+        <p>把选定的压缩包和校验文件放在同一空目录。以下命令会按主机架构选择文件，校验失败时不解压。</p>
+        <pre><code>(
+  set -eu
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) printf '%s\n' 'Unsupported architecture' &gt;&amp;2; exit 1 ;;
+  esac
+  pkg="wmind-v1.3.1-linux-$arch"
+  grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
+  tar -xzf "$pkg.tar.gz"
+)</code></pre>
       </section>
-
       <section id="config">
-        <h2>配置密钥和管理员</h2>
-        <p>用文本编辑器打开 <code>.env</code>。每项密钥都单独运行一次 <code>openssl rand -hex 32</code> 生成随机值，不要复用或把密钥粘贴到公开仓库。</p>
-        <dl>
-          <dt>WMIND_VERSION</dt>
-          <dd>保留部署包指定的 <code>v1.3.1</code>，让 Web 和 API 使用同一版本。</dd>
-          <dt>WMIND_JWT_SECRET</dt>
-          <dd>替换示例值，至少 32 字节。用于签发会话令牌。</dd>
-          <dt>WMIND_2FA_ENCRYPTION_KEY</dt>
-          <dd>新部署建议单独生成至少 32 字节的稳定密钥；留空则使用 JWT 密钥。旧部署不要随意切换，否则两步验证和已加密配置可能无法读取。</dd>
-          <dt>WMIND_ADMIN_EMAIL / WMIND_ADMIN_PASSWORD</dt>
-          <dd>换成自己的邮箱和独立强密码。只有用户表为空时才创建管理员，之后编辑这里不会重置密码。</dd>
-          <dt>HTTP_PORT</dt>
-          <dd>若反向代理也运行在本机，设为 <code>127.0.0.1:8080</code>，Compose 会映射到 Web 容器的 80 端口。示例默认的 <code>80</code> 会监听所有接口。</dd>
-        </dl>
-        <p>如需 PostgreSQL，再将 <code>POSTGRES_PASSWORD</code> 换成独立随机密码，建议用十六进制避免连接串转义问题。仅使用 SQLite 时无需配置数据库密码。</p>
+        <h2>密钥与配置</h2>
+        <p>首次安装时，用 <code>openssl rand -hex 32</code> 为每个密钥单独生成随机值。限制环境文件权限，不要提交到公开仓库。升级保留原文件，不重复生成密钥。所有配置项只需填到所选安装方式的环境文件。</p>
+        <dl><dt>WMIND_JWT_SECRET</dt><dd>至少 32 字节，用于会话令牌。</dd><dt>WMIND_2FA_ENCRYPTION_KEY</dt><dd>至少 32 字节，建议新装独立生成。留空回退 JWT 密钥。不要更换已有部署实际使用的加密密钥，否则两步验证和加密配置可能无法读取。</dd><dt>WMIND_ADMIN_EMAIL / WMIND_ADMIN_PASSWORD</dt><dd>填写自己的邮箱和独立强密码，仅在用户表为空时创建管理员。此后改文件不会重置密码。</dd></dl>
       </section>
-
       <section id="start">
-        <h2>选一种数据库启动</h2>
-        <p>首次部署推荐 SQLite，只有 Web 和 API 两个容器。数据库放在持久卷中，不需要另装数据库服务。</p>
+        <h2>Docker Compose</h2>
+        <p>使用 Docker Engine 与 Compose v2。在解压出的 <code>wmind-v1.3.1-linux-…/deploy</code> 目录执行。以下复制配置仅用于首次部署。</p>
+        <pre><code>umask 077
+[ -e .env ] || cp .env.example .env
+chmod 600 .env
+${EDITOR:-vi} .env</code></pre>
+        <p>设置上面的密钥和管理员值，保留部署包指定的 <code>v1.3.1</code>：<code>WMIND_VERSION=v1.3.1</code>。设置 <code>HTTP_PORT=127.0.0.1:8080</code>，只在本机暴露 Web，供同机 HTTPS 代理使用。SQLite 默认仅两个容器，<code>data</code> 卷保存数据库及上传文件。配置完成后运行：</p>
         <pre><code>docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
 docker compose ps</code></pre>
-        <details>
-          <summary>想用 PostgreSQL？改用这组命令</summary>
-          <p>首次部署时二选一。此方案多启动一个 PostgreSQL 16 容器。切换 Compose 文件不会自动迁移另一种数据库的数据。</p>
-          <pre><code>docker compose -f docker-compose.postgres.yml config --quiet
+        <details><summary>改用 PostgreSQL</summary>
+        <p>首次部署时二选一。设置独立随机的 <code>POSTGRES_PASSWORD</code>（建议十六进制，免去 URL 转义）。该方案额外创建 PostgreSQL 16 容器，<code>pgdata</code> 和 <code>uploads</code> 分别保存数据库和上传文件。更换配置不会迁移已有数据。后续查看日志、升级也使用相同的 <code>-f</code> 参数和项目名。</p>
+        <pre><code>docker compose -f docker-compose.postgres.yml config --quiet
 docker compose -f docker-compose.postgres.yml pull
 docker compose -f docker-compose.postgres.yml up -d --no-build
-docker compose -f docker-compose.postgres.yml ps</code></pre>
-        </details>
-        <p>等待服务启动后，在服务器上检查就绪状态和版本。若你更改了端口，请相应替换 <code>8080</code>。</p>
-        <pre><code>curl -fsS http://127.0.0.1:8080/api/v1/health/ready
-curl -fsS http://127.0.0.1:8080/api/v1/site/config</code></pre>
-        <p>第一条应成功返回，第二条的 <code>version</code> 应是 <code>v1.3.1</code>。这里的 HTTP 仅用于本机检查。</p>
+docker compose -f docker-compose.postgres.yml ps</code></pre></details>
+        <p>网段与 VPN 或 LAN 冲突时，按同一子网一起调整 <code>WMIND_NETWORK_SUBNET</code>、<code>WMIND_API_IP</code>、<code>WMIND_WEB_IP</code> 和 <code>WMIND_DB_IP</code>。默认仅信任 Web 容器地址，不要将整个内网加入 <code>WMIND_TRUSTED_PROXIES</code>。</p>
       </section>
+      <section id="docker">
+        <h2>Docker CLI</h2>
+        <p>不装 Compose 时，用两个官方镜像单独运行容器。以下为全新 SQLite 安装，不要与 Compose 同时运行。API 不发布端口；Web 通过网络别名 <code>api</code> 找到后端。默认桥接网段如有冲突，在执行前一起改子网和两容器的 IP。</p>
+        <p>以下配置只在文件不存在时生成。先编辑 <code>api.env</code>，将管理员邮箱改成自己的；初始密码在同一文件内。</p>
+        <pre><code>(
+  set -eu
+  umask 077
+  set -C
+  {
+    printf '%s\n' 'WMIND_ADMIN_EMAIL=admin@example.com'
+    printf 'WMIND_JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
+    printf 'WMIND_2FA_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
+    printf 'WMIND_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  } &gt; api.env
+)
+${EDITOR:-vi} api.env</code></pre>
+        <pre><code>(
+  set -eu
+  api=ghcr.io/woliubang256/wmind-api:v1.3.1
+  web=ghcr.io/woliubang256/wmind-web:v1.3.1
+  docker pull "$api"
+  docker pull "$web"
+  if docker volume inspect wmind-run-data &gt;/dev/null 2&gt;&amp;1; then
+    printf '%s\n' 'Existing volume: use the upgrade instructions.' &gt;&amp;2
+    exit 1
+  fi
+  docker network create --subnet 172.31.253.0/29 wmind-run-net
+  docker volume create wmind-run-data
+  docker run -d --name wmind-run-api --restart unless-stopped \
+    --network wmind-run-net --ip 172.31.253.2 --network-alias api \
+    --security-opt no-new-privileges --stop-timeout 20 --env-file api.env \
+    -e WMIND_DB_DRIVER=sqlite -e WMIND_STORAGE_DRIVER=local \
+    -e WMIND_TRUSTED_PROXIES=172.31.253.3 \
+    -v wmind-run-data:/data "$api"
+  docker run -d --name wmind-run-web --restart unless-stopped \
+    --network wmind-run-net --ip 172.31.253.3 --security-opt no-new-privileges \
+    -p 127.0.0.1:8080:80 "$web"
+  docker ps --filter name=wmind-run-
+)</code></pre>
+        <p>镜像内已设置 API 端口 8080，SQLite 和上传文件分别位于 <code>/data/wmind.db</code> 和 <code>/data/uploads</code>。保留 <code>wmind-run-data</code>、<code>api.env</code> 与网络配置。查看日志用 <code>docker logs --tail 80 wmind-run-api</code>。</p>
+      </section>
+      <section id="binary">
+        <h2>二进制与 systemd</h2>
+        <p>此方案无需 Docker。需要 Linux、systemd、OpenSSL，以及能配置 HTTPS 的 Web 服务器。以下在解压目录执行，只用于新装；已占用 8080 时须使用空闲端口并同步改服务配置和代理。</p>
+        <pre><code>getent passwd wmind &gt;/dev/null || sudo useradd --system --user-group \
+  --home-dir /var/lib/wmind --shell "$(command -v nologin)" wmind
+sudo install -d -m 0755 /opt/wmind
+sudo install -d -m 0700 -o wmind -g wmind /var/lib/wmind
+sudo install -d -m 0700 /etc/wmind
+sudo install -m 0755 backend/wmind-server /opt/wmind/wmind-server
+sudo install -d -m 0755 /opt/wmind/web
+sudo cp -a web/dist/. /opt/wmind/web/
+sudo chmod -R a+rX /opt/wmind/web</code></pre>
+        <p>下面命令生成根权限可读的环境文件（若文件已存在则不覆盖）。使用 <code>sudoedit /etc/wmind/server.env</code> 改为自己的管理员邮箱，初始密码保存在该文件中。从此处读取密码时不要将文件内容发给别人。</p>
+        <pre><code>sudo sh -eu &lt;&lt;'SH'
+umask 077
+set -C
+{
+  cat &lt;&lt;'ENV'
+WMIND_ENV=production
+WMIND_ADDR=127.0.0.1:8080
+WMIND_DB_DRIVER=sqlite
+WMIND_SQLITE_PATH=/var/lib/wmind/wmind.db
+WMIND_STORAGE_DRIVER=local
+WMIND_STORAGE_DIR=/var/lib/wmind/uploads
+WMIND_AUTO_MIGRATE=true
+WMIND_TRUSTED_PROXIES=127.0.0.1
+WMIND_ADMIN_EMAIL=admin@example.com
+ENV
+  printf 'WMIND_JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
+  printf 'WMIND_2FA_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
+  printf 'WMIND_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+} &gt; /etc/wmind/server.env
+SH
+sudoedit /etc/wmind/server.env</code></pre>
+        <p>安装并检查 unit，随后启用服务：</p>
+        <pre><code>sudo tee /etc/systemd/system/wmind.service &gt;/dev/null &lt;&lt;'UNIT'
+[Unit]
+Description=Wmind server
+After=network.target
 
+[Service]
+Type=simple
+User=wmind
+Group=wmind
+WorkingDirectory=/var/lib/wmind
+EnvironmentFile=/etc/wmind/server.env
+ExecStart=/opt/wmind/wmind-server
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wmind
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemd-analyze verify /etc/systemd/system/wmind.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now wmind.service
+sudo systemctl status --no-pager wmind.service</code></pre>
+        <p>查看日志：<code>sudo journalctl -u wmind.service -n 80 --no-pager</code>。这个 unit 运行的是 API，不托管前端。接下来必须用同一域名提供静态前端和代理。</p>
+      </section>
       <section id="https">
-        <h2>配置 HTTPS 后再登录</h2>
-        <p>为站点分配独立域名，DNS 指向服务器。让同机反向代理在 443 端口提供有效 TLS 证书，把整站转发到 Web 容器的本机端口。以已安装的 Caddy 为例，把示例域名换成自己的，再加载配置：</p>
+        <h2>HTTPS 与验证</h2>
+        <p>推荐使用独立域名，DNS 指向服务器。只向外开放 Web 入口，不直接暴露数据库、API 或明文 Web 端口。以下以同机已安装的 Caddy 为例，替换域名后将所选段加入 <code>/etc/caddy/Caddyfile</code>。TLS 自动签发需相关端口可达。</p>
+        <p><strong>Docker Compose 或 Docker CLI：</strong>整站转发给 Web 容器。</p>
         <pre><code>mind.example.com {
     reverse_proxy 127.0.0.1:8080
 }</code></pre>
-        <p>保持 <code>/api/</code>、<code>/uploads/</code> 和 <code>/mcp</code> 路径不变。不要直接对外开放 API、数据库或未加密的 Web 端口。使用自动签发证书时，确保域名验证所需端口可达。</p>
-        <p>在浏览器打开你的 HTTPS 站点，用初始管理员账号登录，修改密码并检查注册设置。新建一张导图，刷新确认保存，再按<a href="./guide.html#sync">同步与分享</a>连接桌面版。首次测试建议使用非敏感内容。</p>
-        <details>
-          <summary>有多层代理或网段冲突？</summary>
-          <p>默认 API 信任 Web 容器的固定 IP。若确需配置 <code>WMIND_TRUSTED_PROXIES</code>，保留 Web IP，只添加自己控制的代理地址，不要信任整个内网或互联网。若默认网段与 VPN、局域网冲突，启动前一起调整 <code>WMIND_NETWORK_SUBNET</code>、<code>WMIND_API_IP</code>、<code>WMIND_WEB_IP</code> 和 <code>WMIND_DB_IP</code>。</p>
-        </details>
+        <p><strong>二进制：</strong>先在同机安装 Nginx。以下假定主配置的 <code>http</code> 块包含 <code>/etc/nginx/conf.d/*.conf</code>；否则按发行版调整。将部署包附带的配置改为只在本机 8081 监听并转发至 API 8080。沿用包内静态缓存、上传和恢复接口处理。</p>
+        <pre><code>sed -e 's@listen 80;@listen 127.0.0.1:8081;@' \
+    -e 's@/usr/share/nginx/html@/opt/wmind/web@g' \
+    -e 's@http://api:8080@http://127.0.0.1:8080@g' \
+    deploy/nginx.conf | sudo tee /etc/nginx/conf.d/wmind.conf &gt;/dev/null
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
+        <p>Caddy 的域名配置改为下面一段。若 Nginx 已安装默认站点并占用端口 80，先按发行版方法禁用空白默认站点；不要移除其它正在使用的服务配置。</p>
+        <pre><code>mind.example.com {
+    reverse_proxy 127.0.0.1:8081
+}</code></pre>
+        <pre><code>sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+curl -fsS http://127.0.0.1:8080/api/v1/health/ready
+curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
+        <p>本机就绪检查应成功，HTTPS 站点的 <code>version</code> 应是 <code>v1.3.1</code>。域名端请求需替换成你的真实域名。打开该 HTTPS 站点登录，修改初始密码、检查注册设置，用一张非敏感导图测试保存和刷新，再按<a href="./guide.html#sync">同步与分享</a>连接桌面或 Android。</p>
       </section>
-
       <section id="storage">
-        <h2>存储、备份与恢复</h2>
-        <p>SQLite 使用 <code>data</code> 卷，里面有 <code>/data/wmind.db</code> 和 <code>/data/uploads</code>；PostgreSQL 分别使用 <code>pgdata</code> 和 <code>uploads</code> 卷。不要在运行中只复制 SQLite 主文件，也不要用 <code>docker compose down -v</code> 做日常升级，它会删除数据卷。</p>
-        <ol>
-          <li>管理员打开「网站设置 → 备份与恢复」，配置独立的 S3 或 WebDAV 目标，测试连接并执行一次手动备份。确认远端有 ZIP，再启用定时任务。连接测试会写入并删除临时文件。</li>
-          <li>另行加密保存 <code>.env</code>，记录服务器版本及数据库类型。后台 ZIP 包含数据库与上传文件，<strong>不包含环境密钥</strong>。不要把备份放在对外的静态目录。</li>
-          <li>先在隔离环境演练恢复：取回远端 ZIP，在相同数据库类型、迁移版本和原有效加密密钥下上传预检。恢复会覆盖目标数据并撤销会话，确认无误再继续。用备份里的账号重新登录，抽查导图和图片。</li>
-        </ol>
-        <aside>独立挂载 <code>/data/uploads</code> 时，恢复过程中替换目录可能失败。PostgreSQL 方案尤其需要提前演练，并额外保留数据库和上传卷的独立备份。后台 ZIP 与命令行脚本产物不能混用。</aside>
-        <p>保留策略、去重和容量限制见<a href="https://github.com/woliubang256/wmind/blob/main/docs/admin-backup.md">后台备份与恢复手册</a>。</p>
+        <h2>备份与恢复</h2>
+        <p>Compose SQLite 用 <code>data</code> 卷，Docker CLI 用 <code>wmind-run-data</code>，二进制使用 <code>/var/lib/wmind</code>。PostgreSQL 使用 <code>pgdata</code> 和 <code>uploads</code>。不要在运行时直接复制 SQLite 主文件，不要用 <code>docker compose down -v</code> 升级。</p>
+        <ol><li>管理员在「网站设置 → 备份与恢复」执行并验证一次手动备份，再启用定时计划。可使用独立 S3 或 WebDAV 存储。</li><li>另行加密保存环境文件和实际使用的密钥，记录服务版本和数据库类型。后台 ZIP 不包含这些密钥。不要把备份放到静态站点。</li><li>在相同数据库类型、迁移版本和原有效加密密钥的隔离实例演练恢复。恢复会覆盖目标并撤销会话，务必预检；抽查导图和图片。</li></ol>
+        <aside>独立挂载 <code>/data/uploads</code> 时，恢复过程中替换目录可能失败。尤其是 PostgreSQL，另保留数据库和上传卷的独立备份。后台 ZIP 与命令行脚本产物不能混用。</aside>
+        <p>详见<a href="https://github.com/woliubang256/wmind/blob/main/docs/admin-backup.md">后台备份与恢复手册</a>。</p>
       </section>
-
       <section id="upgrade">
         <h2>升级与排错</h2>
-        <p>先暂停写入、验证备份并保留旧配置。选择<a href="https://github.com/woliubang256/wmind/releases">已发布的服务端版本</a>（标签形如 <code>vX.Y.Z</code>），不要使用桌面或手机标签。对照新包更新 Compose 和配置，保留原项目名、数据卷与密钥，只把 <code>WMIND_VERSION</code> 调为目标服务端标签。</p>
-        <p>按原数据库方案重新执行<a href="#start">拉取、启动与验证</a>。启动时自动迁移数据库。若升级失败，不要直接用旧程序连接已迁移的库；用旧配置和升级前备份在隔离环境恢复验证后再切回。</p>
-        <details>
-          <summary>拉取镜像或启动失败</summary>
-          <p>确认主机能访问 <code>ghcr.io</code>，并核对服务端版本。需要私有镜像权限时先用有读取权限的账号执行 <code>docker login ghcr.io</code>。运行 <code>docker compose logs --tail=80 api web</code> 查看日志；PostgreSQL 方案在 <code>compose</code> 后加 <code>-f docker-compose.postgres.yml</code>。分享日志前遮去敏感信息。</p>
-        </details>
-        <details>
-          <summary>能看到首页，但登录或上传失败</summary>
-          <p>确认使用有效 HTTPS，代理保留完整路径且 Web 与 API 版本一致。大文件恢复还要核对外层代理的上传限制和读写超时。目录绑定挂载需允许 API 进程（UID 10001）写入。</p>
-        </details>
+        <p>先暂停写入、验证升级前备份，保留原有环境文件、卷、数据库类型、项目名和稳定的密钥。1.3.1 默认自动应用 <code>0007_login_sessions</code> 迁移；API 和 Web 要一起更新，不要混跑旧 API 实例。失败时先在隔离环境恢复旧版本的备份，不能简单把旧程序接回已迁移的库。</p>
+        <ul><li>Compose：把原 <code>.env</code> 的 <code>WMIND_VERSION</code> 改为目标完整标签，再以原编排运行 <code>pull</code>、<code>up -d --no-build</code>。</li><li>Docker CLI：先拉取同标签的两份镜像，停止并移除旧容器（不要删卷或网络），复用原环境、网络和数据卷重建容器。</li><li>二进制：停止服务后替换可执行文件和完整静态目录，不覆盖 <code>/var/lib/wmind</code> 和 <code>/etc/wmind</code>；重启后做就绪和版本检查。</li></ul>
+        <p>镜像拉取失败时检查主机能否访问 <code>ghcr.io</code>，需要私有镜像权限时执行 <code>docker login ghcr.io</code>。登录或上传失败时，检查 HTTPS、路径代理、Web 与 API 版本和上传大小限制。分享日志前移除敏感信息。</p>
       </section>
     </article>
   </main>
 
   <footer class="wrap">
     <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT 许可证</a>
     <a href="./guide.html">使用说明</a>
+    <a href="./deploy.html">部署说明</a>
     <a href="https://github.com/woliubang256/wmind/issues">反馈问题</a>
     <a href="#top">回到顶部 ↑</a>
   </footer>

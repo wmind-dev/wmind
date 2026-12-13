@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
 const page = new URL('./public/index.html', import.meta.url)
@@ -36,25 +38,89 @@ test('各平台独立固定到已核对的发布记录，部署说明和下载�
   }
 })
 
+const base = 'https://woliubang256.github.io/wmind/'
+const pages = ['', 'en/'].flatMap(prefix => ['index.html', 'guide.html', 'deploy.html'].map(name => ({
+  name, prefix,
+  source: readFileSync(new URL(prefix + name, page), 'utf8'),
+  path: prefix + name,
+  url: base + prefix + (name === 'index.html' ? '' : name)
+})))
+
 test('所有锚点、资源和文档存在，项目子路径不会退到站点根目录', () => {
   const images = [...css.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1])
-  for (const [path, source] of [['index.html', html], ['guide.html', guide], ['deploy.html', deploy]]) {
+  for (const { path, source } of pages) {
     const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
     assert.equal(ids.length, new Set(ids).size)
     const hrefs = [...source.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])
-    for (const href of [...hrefs, ...images]) {
+    for (const href of [...hrefs, ...images.map(image => path.startsWith('en/') ? '../' + image : image)]) {
       if (href.startsWith(repo + '/blob/main/')) {
         if (existsSync(new URL('../../.git', page))) {
           assert.ok(existsSync(new URL('../../' + href.split('/blob/main/')[1], page)), href)
         }
+      } else if (href.startsWith(base)) {
+        assert.ok(pages.some(p => p.url === href), href)
       } else if (href !== repo && !href.startsWith(repo + '/')) {
-        assert.match(href, /^(?:\.\/|#)/)
+        if (/^https:\/\/(?:docs\.expo\.dev|developer\.apple\.com)\//.test(href)) continue
+        assert.match(href, /^(?:\.\.?\/|#)/)
         const file = new URL(href, new URL(path, page))
-        assert.ok(file.href.startsWith(new URL('.', page).href) && existsSync(file), href)
+        assert.ok(file.href.startsWith(new URL('.', page).href) && existsSync(file), path + ' → ' + href)
         if (file.hash) assert.ok(readFileSync(file, 'utf8').includes('id="' + file.hash.slice(1) + '"'), href)
       }
     }
   }
+})
+
+test('双语页面互联且 canonical、语言变体、分享信息和 sitemap 都采用正式项目地址', () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../refresh-pages.mjs', page)), '--check'])
+  const map = readFileSync(new URL('sitemap.xml', page), 'utf8')
+  assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(), pages.map(p => p.url).sort())
+  const titles = new Set()
+  for (const { name, source, prefix, url } of pages) {
+    const en = Boolean(prefix)
+    const suffix = name === 'index.html' ? '' : name
+    const title = source.match(/<title>([^<]+)<\/title>/)[1]
+    titles.add(title)
+    const description = source.match(/name="description" content="([^"]+)"/)[1]
+    assert.ok(source.includes('<html lang="' + (en ? 'en' : 'zh-CN') + '">'))
+    assert.ok(source.includes('rel="canonical" href="' + url + '"'))
+    assert.ok(source.includes('property="og:url" content="' + url + '"'))
+    for (const lang of ['zh-CN', 'en', 'x-default']) {
+      const target = base + (lang === 'en' ? 'en/' : '') + suffix
+      assert.ok(source.includes('rel="alternate" hreflang="' + lang + '" href="' + target + '"'), url)
+    }
+    assert.ok(source.includes('hreflang="' + (en ? 'zh-CN' : 'en') + '" href="' + (en ? '../' : './en/') + name + '"'))
+    for (const network of ['og', 'twitter']) {
+      for (const [key, value] of Object.entries({ title, description, image: base + 'assets/editor.webp' })) {
+        assert.ok(source.includes('"' + network + ':' + key + '" content="' + value + '"'))
+      }
+    }
+    if (en) assert.doesNotMatch(source.match(/<main\b[\s\S]*?<\/main>/)[0].replace(/<[^>]+>/g, ''), /[\u4e00-\u9fff]/)
+    if (suffix) {
+      assert.doesNotMatch(source, /<script\b/)
+    } else {
+      const app = JSON.parse(source.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
+      assert.equal(app['@type'], 'SoftwareApplication')
+      assert.equal(app.url, url)
+      assert.equal(app.offers.price, 0)
+      assert.equal(app.isAccessibleForFree, true)
+      assert.equal(app.license, repo + '/blob/main/LICENSE')
+      assert.ok(!('aggregateRating' in app) && !('review' in app))
+    }
+  }
+  assert.equal(titles.size, 6)
+})
+
+test('两种语言保持相同下载、锚点和可复制命令；自签不等同于官方 iOS 下载', () => {
+  for (const { name, source } of pages.filter(p => !p.prefix)) {
+    const english = pages.find(p => p.path === 'en/' + name).source
+    for (const pattern of [/\bid="([^"]+)"/g, /href="(https:\/\/github\.com\/woliubang256\/wmind\/releases[^"]*)"/g, /<pre><code>([\s\S]+?)<\/code><\/pre>/g]) {
+      const fields = html => [...html.matchAll(pattern)].map(m => m[1])
+      assert.deepEqual(fields(english), fields(source), name)
+    }
+    assert.doesNotMatch(english, /href="[^"]*\.ipa\b/)
+  }
+  for (const token of ['id="ios"', 'npm ci', 'npx expo prebuild --platform ios', 'pod install', 'Wmind.xcworkspace', 'Signing &amp; Capabilities', 'iPad']) assert.ok(guide.includes(token), token)
+  for (const token of ['docker run -d', '--network-alias api', '127.0.0.1:8080:80', 'docker compose up -d --no-build', 'EnvironmentFile=', 'ExecStart=', 'WantedBy=multi-user.target', 'systemd-analyze verify', '0007']) assert.ok(deploy.includes(token), token)
 })
 
 test('首屏三入口、两份离线文档与已发布服务端配套，iOS 无安装链接', () => {
@@ -114,8 +180,8 @@ function androidSnapshot(version) {
   }
 }
 
-async function simulate(fetch, protocol = 'https:') {
-  const label = { href: tag, textContent: '桌面版 v' + pinned }
+async function simulate(fetch, protocol = 'https:', name = '桌面版') {
+  const label = { href: tag, textContent: name + ' v' + pinned }
   const anchors = packages.map(href => ({ href }))
   const { apk, arm64, armv7, sha, mobile } = androidSnapshot(androidPinned)
   const document = {
@@ -221,4 +287,26 @@ test('三种 Android 安装包与 SHA256SUMS 必须同版齐全才切换下载�
     partial.assets.splice(i, 1)
     assert.deepEqual(await withList([partial]), snapshot(pinned))
   }
+})
+
+test('阅读指南和部署页时保留全部导航，下载和功能始终指向本语言首页', () => {
+  for (const prefix of ['', 'en/']) {
+    const pages = ['index.html', 'guide.html', 'deploy.html'].map(name => readFileSync(new URL(prefix + name, page), 'utf8'))
+    const headers = pages.map(source => source.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)[1])
+    for (const header of headers) {
+      assert.equal(header.match(/aria-current="page"/g)?.length, 1)
+      assert.ok(header.includes('href="./index.html#features"'))
+      assert.ok(header.includes('href="./index.html#download"'))
+      assert.ok(header.includes('href="./guide.html"'))
+      assert.ok(header.includes('href="./deploy.html"'))
+      assert.ok(header.includes('href="' + repo + '"'))
+    }
+    const normal = headers.map(h => h.replace(' aria-current="page"', '').replace(/(class="language"[^>]+href=")[^"]+"/, '$1"'))
+    assert.equal(new Set(normal).size, 1)
+  }
+})
+
+test('英文首页刷新桌面版本不会切回中文', async () => {
+  const result = await simulate(() => ({ ok: true, json: () => [release('90.0.0')] }), 'https:', 'Desktop')
+  assert.equal(result.label.textContent, 'Desktop v90.0.0')
 })
