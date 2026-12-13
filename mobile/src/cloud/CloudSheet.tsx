@@ -13,7 +13,7 @@ import {
   type ShareLink, type ShareSettings,
 } from './actions';
 
-type Page = 'account' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai';
+type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai';
 type Props = {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
 };
@@ -24,7 +24,7 @@ function Line({ icon, label, detail, action, danger, disabled }: {
 }) {
   const { s, colors } = useUI();
   return <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
-    accessibilityState={{ disabled }} onPress={action} style={({ pressed }) => [s.row, { padding: 14,
+    accessibilityState={{ disabled }} onPress={action} style={({ pressed }) => [s.row, { paddingHorizontal: 14, paddingVertical: 10,
       minHeight: 48, borderRadius: 18, gap: 12, backgroundColor: pressed ? colors.pressed : colors.field }]}>
     <Feather name={icon} size={20} color={danger ? colors.red : colors.accent} />
     <View style={{ flex: 1 }}>
@@ -224,9 +224,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
       <Line label={t.devices} icon="shield" action={showDevices} />
       <Line label={t.trash} icon="trash-2" action={() => loadMaps(1, true)} />
       <Line label={t.ai} icon="zap" action={() => navigate('ai')} />
-      {!!recent.length && <Text style={s.label}>{t.recent}</Text>}
-      {recent.map(item => <Line key={item.local} label={item.title} icon="clock" detail={'v' + item.version + ' · ' + date(item.syncedAt)}
-        action={() => run(async () => showMap(item.local))} />)}
+      {!!recent.length && <Line label={t.recent} icon="clock" action={() => navigate('recent')} />}
       <Line label={t.logout} icon="log-out" danger action={() => confirm(t.logout, t.logoutHint, () => run(async () => {
         const remote = await client.logout();
         setEntry(undefined); setShares([]); setSessions([]); setItems([]); setDeleted([]);
@@ -368,6 +366,9 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
     if (!user) return signIn();
     switch (page) {
       case 'maps': return mapList();
+      case 'recent': return sync.recent().map(item => <Line key={item.local} label={item.title}
+        icon="clock" detail={'v' + item.version + ' · ' + date(item.syncedAt)}
+        action={() => run(async () => showMap(item.local))} />);
       case 'trash': return binList();
       case 'devices': return deviceList();
       case 'sync': return entry ? mapPanel(entry) : account();
@@ -378,7 +379,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
     }
   }
   const back = page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
-  return <Panel title={!user ? t.connect : t[page]} close={leave}>
+  return <Panel compact={!!user && (page === 'account' || page === 'recent')} title={!user ? t.connect : t[page]} close={leave}>
     {user && <View style={[s.row, { gap: 8 }]}>
       {page !== 'account' && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>

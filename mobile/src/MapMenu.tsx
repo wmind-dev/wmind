@@ -40,7 +40,7 @@ export function MapMenu({ item, open, close, rename, shareCopy, remove }: Props)
       lang === 'zh' ? '删除「' + item.title + '」？' : 'Delete “' + item.title + '”?',
       t.removeText, () => remove(item), lang) },
   ];
-  return <Panel title={item.title} visible={visible} onDismiss={finish} close={() => { if (!queued.current) close(); }}>
+  return <Panel compact title={item.title} visible={visible} onDismiss={finish} close={() => { if (!queued.current) close(); }}>
     <View style={{ gap: 3 }}>
       {options.map(({ key, icon, title, action, detail, disabled }) =>
         <Pressable key={key} testID={'home-menu-' + key} accessibilityRole="button"

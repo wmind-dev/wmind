@@ -1,5 +1,5 @@
 import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
@@ -7,7 +7,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { layoutFor, languageFor, palette, savedLanguage, saveLanguage, type Language, type LanguageMode } from './appearance';
 import { strings } from './strings';
 
-import { GlassAlert } from './dialogs';
+import { GlassAlert, panelScrolls } from './dialogs';
 export { GlassAlert };
 export const useResponsive = () => layoutFor(useWindowDimensions());
 
@@ -109,11 +109,14 @@ export function BrandButton({ label, action, disabled, icon, testID }: Omit<Butt
   </Pressable>;
 }
 
-export function Panel({ title, close, children, visible = true, onDismiss }: {
-  title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void;
+export function Panel({ title, close, children, visible = true, onDismiss, compact = false }: {
+  title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void; compact?: boolean;
 }) {
   const inset = useSafeAreaInsets();
   const [host] = useState(() => Symbol());
+  const [viewport, setViewport] = useState(0);
+  const [content, setContent] = useState(0);
+  const scroll = !compact || panelScrolls(viewport, content, PixelRatio.get());
   const reduceMotion = useMotionPreference();
   const dismiss = () => { const front = GlassAlert.current(host); if (front && !front.toast) GlassAlert.choose(front); else close(); };
   const { s, colors, lang } = useUI();
@@ -124,11 +127,17 @@ export function Panel({ title, close, children, visible = true, onDismiss }: {
       <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal style={[s.glass, { alignSelf: 'center', width: '100%', maxWidth: 660, maxHeight: '90%',
         borderRadius: 28, paddingHorizontal: 18, paddingBottom: 10 }]}>
-        <View style={[s.row, { marginVertical: 8 }]}>
+        <View style={[s.row, { marginVertical: compact ? 4 : 8 }]}>
           <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
           <Button action={close} icon="x" label={strings[lang].close} />
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>{children}</ScrollView>
+        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={scroll} showsVerticalScrollIndicator={scroll}
+          style={compact && { flexGrow: 0, flexShrink: 1 }} alwaysBounceVertical={compact ? false : undefined}
+          onLayout={compact ? event => setViewport(event.nativeEvent.layout.height) : undefined}
+          onContentSizeChange={compact ? (_, height) => setContent(height) : undefined}
+          contentContainerStyle={{ gap: compact ? 6 : 10, paddingBottom: compact ? 4 : 8 }}>
+          {children}
+        </ScrollView>
       </View>
     </KeyboardAvoidingView>
     </DialogHost>

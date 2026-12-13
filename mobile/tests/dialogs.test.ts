@@ -53,3 +53,17 @@ test('folding, split screen, rotation and larger fonts use the available window'
   assert.equal(window(760, 880, 1.25).wide, false);
   assert.ok(window(1920, 1200).widthLimit <= 1200);
 });
+
+test('compact panels ignore pixel rounding but scroll genuine overflow after window or text-size changes', async () => {
+  const { panelScrolls } = await import('../src/dialogs');
+  assert.equal(panelScrolls(0, 0, 3), false);
+  assert.equal(panelScrolls(0, 510, 3), false);
+  assert.equal(panelScrolls(510, 0, 3), false);
+  assert.equal(panelScrolls(400, 399, 3), false);
+  assert.equal(panelScrolls(400, 400.28, 3), false);
+  assert.equal(panelScrolls(400, 401, 3), true);
+  assert.equal(panelScrolls(400, 400.99, 1), false);
+  assert.equal(panelScrolls(260, 400, 3), true);
+  assert.equal(panelScrolls(720, 400, 3), false);
+  assert.equal(panelScrolls(720, 850, 3), true);
+});
