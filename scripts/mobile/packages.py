@@ -21,19 +21,36 @@ MACH_HEADERS = {bytes.fromhex(x) for x in (
 
 
 def metadata(mobile, env):
-    version = json.loads((mobile / "package.json").read_text())["version"]
-    expo = json.loads((mobile / "app.json").read_text())["expo"]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII) or version != expo["version"]:
-        raise ValueError("Expected matching mobile versions in X.Y.Z format")
-    if not expo["ios"]["bundleIdentifier"] == expo["android"]["package"] == APPLICATION_ID:
-        raise ValueError("Unexpected mobile application ID")
+    # The existing release tool reads VERSION and checks both root and web manifests.
+    release = subprocess.check_output(
+        ["node", "scripts/release.mjs", "version"], cwd=mobile.parent, text=True,
+    ).strip()
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", release):
+        raise ValueError("Invalid repository VERSION")
+    version = release[1:]
     if env["GITHUB_REF"] not in (
-        "refs/heads/feat/mobile-native", "refs/heads/main", f"refs/tags/mobile-v{version}"
+        "refs/heads/feat/mobile-native", "refs/heads/main", f"refs/tags/mobile-{release}"
     ):
-        raise ValueError("Use a trusted branch or a mobile-vX.Y.Z tag matching the app")
+        raise ValueError("Use a trusted branch or a mobile-vX.Y.Z tag matching VERSION")
     build = env["WMIND_BUILD_NUMBER"]
     if not re.fullmatch(r"[1-9][0-9]*", build) or int(build) > 2_100_000_000:
         raise ValueError("Invalid native build number")
+
+    # Evaluate the dependency-free Expo config before installing any packages.
+    expo = json.loads(subprocess.check_output(
+        ["node", "-e", """
+const config = require('./app.json').expo;
+const app = require('./app.config.js')({config});
+process.stdout.write(JSON.stringify(app));
+"""],
+        cwd=mobile, env={"PATH": os.environ["PATH"], "WMIND_BUILD_NUMBER": build},
+    ))
+    if expo["version"] != version:
+        raise ValueError("Expo version must match repository VERSION")
+    if not expo["ios"]["bundleIdentifier"] == expo["android"]["package"] == APPLICATION_ID:
+        raise ValueError("Unexpected mobile application ID")
+    if expo["android"]["versionCode"] != int(build) or expo["ios"]["buildNumber"] != build:
+        raise ValueError("Native build numbers must match the workflow run number")
     return version, build
 
 

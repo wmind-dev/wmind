@@ -9,12 +9,13 @@
 | `Wmind-X.Y.Z-android-release.apk` | 正式证书签名的 Android 安装包，支持 arm64-v8a 和 armeabi-v7a |
 | `Wmind-X.Y.Z-ios-unsigned.ipa` | 仅手动选中 iOS 时生成的 iPhone/iPad 真机包，**未签名，不能直接安装**。须用自己的 Apple 签名身份、与应用 ID 匹配的描述文件和适用的设备授权重新签名，包含内嵌框架。 |
 
-`internal-unsigned-not-installable-*` 仅在 Android 构建和签名任务之间传递，保留 1 天，不是交付包。工作流不发布 GitHub Release，不调用 EAS 或应用商店。
+`internal-unsigned-not-installable-*` 仅在 Android 构建和签名任务之间传递，保留 1 天，不是交付包。工作流不直接发布 GitHub Release，不调用 EAS 或应用商店。公开发布前须另行核对签名和校验和。
 
 ## 触发与版本
 
 - 工作流只接受原仓库所有者发起或重新运行的构建，不响应 PR。集成期推送 `feat/mobile-native` 自动打包；稳定后可删除此分支触发及相应白名单，仅保留标签和手动触发。
-- `mobile-vX.Y.Z` 标签必须与 `mobile/package.json` 及 `mobile/app.json` 的版本完全匹配，例如 `mobile-v0.1.0`。两个平台使用相同的 `app.wmind.mobile` 和本次运行序号作为构建号。重新运行同一条记录不增加序号。
+- **版本跟随仓库根 `VERSION`。** `node scripts/release.mjs version` 核对主版本、根目录与 Web 的包元数据。标签须为 `mobile-v<根版本>`，Expo 动态配置、Android `versionName`、iOS `CFBundleShortVersionString` 和文件名中的版本均与主版本相同。移动打包不另存或回写版本。
+- 两个平台使用相同的应用标识 `app.wmind.mobile`。Android `versionCode` 和 iOS `CFBundleVersion` 使用本工作流的递增运行序号 `github.run_number`（`WMIND_BUILD_NUMBER`）。同一运行的重试沿用原号；需要更高构建号时请发起新运行。迁移或重建工作流前，先核对已发布的最大构建号，避免新安装包无法覆盖旧版本。
 - [手动运行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)要求工作流已存在于仓库默认分支，可选择 `main`、上述集成分支或匹配的移动标签。移动端不改根 `VERSION`、`v*` 或 `desktop-v*` 的发布逻辑。
 
 ## Android 正式签名
@@ -42,6 +43,6 @@ e72412c2630a4c1482e527e0c510085f27f9acdf7d3db538a9613e7ac8ae9dfa
 
 ## 验收
 
-本地从仓库根目录运行 `python3 -B scripts/mobile/test_packages.py`。测试使用模拟工具和临时文件，不需要密钥。安装 [actionlint](https://github.com/rhysd/actionlint) 后可执行 `actionlint .github/workflows/mobile-build.yml`。
+本地使用 Node.js 24、Python 3，从仓库根目录运行 `python3 -B scripts/mobile/test_packages.py`。测试使用模拟工具和临时文件，不需要密钥。安装 [actionlint](https://github.com/rhysd/actionlint) 后可执行 `actionlint .github/workflows/mobile-build.yml`。
 
 真实构建使用 Node.js 24 和 [Expo Prebuild](https://docs.expo.dev/workflow/continuous-native-generation/) 生成临时工程。Android 用 JDK 17、Gradle 和 Build Tools 37.0.0；iOS 使用 macOS 26、CocoaPods 和 Xcode，以 `Release`、`iphoneos` 和 `arm64` 构建并禁用签名。在副本中去除预编译框架残留签名，校验平台、可执行权限与 JS 包，按 `Payload/Wmind.app` 封装。最终仍需 Android 真机安装、旧版升级，以及 iOS 自签后真机启动验收。

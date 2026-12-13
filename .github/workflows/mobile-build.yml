@@ -1,6 +1,6 @@
 name: Mobile packages
 
-# mobile-vX.Y.Z is independent of the v* and desktop-v* release pipelines.
+# All platforms read VERSION. Only mobile-vX.Y.Z triggers mobile tag builds.
 # Keep this one integration branch while testing before merging to main.
 on:
   push:
@@ -23,11 +23,12 @@ concurrency:
 
 env:
   EXPO_NO_TELEMETRY: '1'
+  # Increases with each new run of this workflow, including same-version rebuilds.
   WMIND_BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
   check:
-    name: Check mobile version and tests
+    name: Check root VERSION, native config and tests
     if: >-
       github.repository == 'woliubang256/wmind' &&
       github.actor == github.repository_owner &&
@@ -51,7 +52,7 @@ jobs:
       - name: Validate version and packaging contracts
         id: info
         run: |
-          python3 scripts/mobile/test_packages.py
+          python3 -B scripts/mobile/test_packages.py
           python3 scripts/mobile/packages.py metadata >> "$GITHUB_OUTPUT"
       - name: Install and test app
         working-directory: mobile

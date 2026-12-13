@@ -22,24 +22,59 @@ class PackageTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def test_versions_and_trusted_refs(self):
-        (self.root / "package.json").write_text('{"version":"0.1.0"}')
-        app = dict(version="0.1.0", android=dict(package="app.wmind.mobile"),
-                   ios=dict(bundleIdentifier="app.wmind.mobile"))
-        config = self.root / "app.json"
-        config.write_text(json.dumps(dict(expo=app)))
-        env = dict(GITHUB_REF="refs/tags/mobile-v0.1.0", WMIND_BUILD_NUMBER="15")
-        self.assertEqual(packages.metadata(self.root, env), ("0.1.0", "15"))
-        for ref in ("refs/tags/mobile-v0.2.0", "refs/tags/v0.1.0", "refs/pull/2/merge"):
+    def version_fixture(self):
+        mobile = self.root / "mobile"
+        mobile.mkdir()
+        (self.root / "web").mkdir()
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts/release.mjs").write_bytes(Path("scripts/release.mjs").read_bytes())
+        (self.root / "VERSION").write_text("2.9.9\n")
+        for file in ("package.json", "web/package.json"):
+            (self.root / file).write_text('{"version":"2.9.9"}')
+        (mobile / "package.json").write_text('{"private":true}')
+        (mobile / "app.json").write_text(json.dumps({"expo": {
+            "ios": {"bundleIdentifier": "app.wmind.mobile"},
+            "android": {"package": "app.wmind.mobile"},
+        }}))
+        (mobile / "app.config.js").write_text("""
+module.exports = ({config}) => ({
+  version: require("node:fs").readFileSync("../VERSION", "utf8").trim(),
+  android: {...config.android, versionCode: Number(process.env.WMIND_BUILD_NUMBER)},
+  ios: {...config.ios, buildNumber: process.env.WMIND_BUILD_NUMBER},
+});
+""")
+        return mobile, dict(GITHUB_REF="refs/tags/mobile-v2.9.9", WMIND_BUILD_NUMBER="15")
+
+    def test_mobile_follows_root_version_without_a_separate_bump(self):
+        mobile, env = self.version_fixture()
+        self.assertEqual(packages.metadata(mobile, env), ("2.9.9", "15"))
+        subprocess.check_output(["node", "scripts/release.mjs", "bump"], cwd=self.root)
+        with self.assertRaises(ValueError):
+            packages.metadata(mobile, env)  # stale tag
+        env.update(GITHUB_REF="refs/tags/mobile-v3.0.0", WMIND_BUILD_NUMBER="16")
+        self.assertEqual(packages.metadata(mobile, env), ("3.0.0", "16"))
+        self.assertNotIn("version", json.loads((mobile / "package.json").read_text()))
+        self.assertNotIn("version", json.loads((mobile / "app.json").read_text())["expo"])
+
+    def test_reject_wrong_refs_config_and_build_numbers(self):
+        mobile, env = self.version_fixture()
+        for ref in ("refs/tags/mobile-v2.9.8", "refs/tags/v2.9.9", "refs/pull/2/merge"):
             with self.assertRaises(ValueError):
-                packages.metadata(self.root, dict(env, GITHUB_REF=ref))
+                packages.metadata(mobile, dict(env, GITHUB_REF=ref))
         for build in ("0", "2100000001", "5beta"):
             with self.assertRaises(ValueError):
-                packages.metadata(self.root, dict(env, WMIND_BUILD_NUMBER=build))
-        for field in (dict(version="0.1.1"), dict(android=dict(package="other"))):
-            config.write_text(json.dumps(dict(expo={**app, **field})))
+                packages.metadata(mobile, dict(env, WMIND_BUILD_NUMBER=build))
+        config = mobile / "app.config.js"
+        source = config.read_text()
+        for before, after in (
+            ("version:", "version: '2.9.8', ignored:"),
+            ("versionCode:", "versionCode: 1, ignored:"),
+            ("buildNumber:", "buildNumber: '9', ignored:"),
+            ("...config.android,", "package: 'other.app',"),
+        ):
+            config.write_text(source.replace(before, after))
             with self.assertRaises(ValueError):
-                packages.metadata(self.root, env)
+                packages.metadata(mobile, env)
 
     def test_expo_debug_signing_removed_only_for_release(self):
         debug = "debug {\n    signingConfig signingConfigs.debug\n}\n"
@@ -59,7 +94,7 @@ class PackageTests(unittest.TestCase):
         app.mkdir()
         (app / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleIdentifier="app.wmind.mobile", CFBundleExecutable="Wmind",
-            CFBundleShortVersionString="0.1.0", CFBundleVersion="15",
+            CFBundleShortVersionString="2.9.9", CFBundleVersion="15",
             DTPlatformName="iphoneos", CFBundleSupportedPlatforms=["iPhoneOS"],
         )))
         (app / "Wmind").write_bytes(bytes.fromhex("cffaedfe"))
@@ -82,7 +117,7 @@ class PackageTests(unittest.TestCase):
             return {"vtool": "  platform IOS\n", "lipo": "arm64", "otool": ""}[tool]
 
         xcrun.side_effect = apple_tool
-        ipa = packages.create_ipa(app, self.root / "out", "0.1.0", "15")
+        ipa = packages.create_ipa(app, self.root / "out", "2.9.9", "15")
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0][1], "--remove-signature")
         self.assertTrue((fw / "_CodeSignature" / "CodeResources").is_file())
@@ -100,14 +135,14 @@ class PackageTests(unittest.TestCase):
 
         def reject():
             with self.assertRaises(ValueError):
-                packages.create_ipa(app, self.root / "out", "0.1.0", "15")
+                packages.create_ipa(app, self.root / "out", "2.9.9", "15")
 
         for responses in (["platform IOSSIMULATOR"], ["platform IOS", "x86_64"],
                           ["platform IOS", "arm64", "LC_CODE_SIGNATURE", "LC_CODE_SIGNATURE"]):
             xcrun.side_effect = responses
             reject()
         with self.assertRaises(ValueError):
-            packages.create_ipa(app, self.root / "out", "0.1.0", "14")
+            packages.create_ipa(app, self.root / "out", "2.9.9", "14")
         (app / "asset").symlink_to(app / "Wmind")
         reject()
         (app / "asset").unlink()
@@ -179,8 +214,8 @@ fi"""),
                 apk.writestr("assets/index.android.bundle", b"bundled")
             env = dict(
                 PATH=f"{tools}:/usr/bin:/bin", ANDROID_HOME=tmp, RUNNER_TEMP=tmp,
-                VERSION="0.1.0", WMIND_BUILD_NUMBER="15", SIGNER="Wmind", SIGN_OK="yes",
-                BADGING="package: name='app.wmind.mobile' versionCode='15' versionName='0.1.0'",
+                VERSION="2.9.9", WMIND_BUILD_NUMBER="15", SIGNER="Wmind", SIGN_OK="yes",
+                BADGING="package: name='app.wmind.mobile' versionCode='15' versionName='2.9.9'",
                 CERT_SHA256=hashlib.sha256(b"fixture-cert").hexdigest(),
             )
             dummy = dict(KEYSTORE_BASE64=base64.b64encode(b"fixture").decode(),
@@ -195,6 +230,8 @@ fi"""),
                 return result.returncode == 0
 
             self.assertFalse(succeeds(self.validate, PRESIGNED="yes"))
+            self.assertFalse(succeeds(self.validate, VERSION="2.9.8"))
+            self.assertFalse(succeeds(self.validate, WMIND_BUILD_NUMBER="16"))
             self.assertFalse(succeeds(self.validate, BADGING=env["BADGING"] + "\napplication-debuggable"))
             self.assertTrue(succeeds(self.validate))
             for name in dummy:
@@ -205,7 +242,7 @@ fi"""),
             self.assertFalse(succeeds(self.verify, SIGNER="Android Debug"))
             self.assertTrue(succeeds(self.verify))
             files = {p.name for p in (root / "dist/android").iterdir()}
-            self.assertEqual(files, {"Wmind-0.1.0-android-release.apk", "SHA256SUMS"})
+            self.assertEqual(files, {"Wmind-2.9.9-android-release.apk", "SHA256SUMS"})
 
 
 if __name__ == "__main__":
