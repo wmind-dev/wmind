@@ -8,6 +8,7 @@ import { categoryName, newMap, templateName, templates } from './documents';
 import type { Entry } from './library';
 import { fit, sceneFor } from './geometry';
 import { record } from './render';
+import { Boundary } from './Boundary';
 import { Button, confirmRemoval, dim, ink, Prompt, s, teal, type Icon, type Request } from './ui';
 
 function Preview({ template }: { template: BuiltinTemplate }) {
@@ -93,7 +94,7 @@ export function LibraryScreen({ list, update, create, open, load, remove }: Prop
           <FlatList key={category} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}
             initialNumToRender={4} data={templates.filter(t => t.category === category)} keyExtractor={t => t.uid}
             renderItem={({ item }) => <Pressable accessibilityRole="button" style={styles.template} onPress={() => start(item)}>
-              <Preview template={item} />
+              <Boundary area="preview"><Preview template={item} /></Boundary>
               <Text numberOfLines={1} style={[s.small, { color: ink, fontWeight: '600' }]}>{templateName(item)}</Text>
             </Pressable>} />
         </>}

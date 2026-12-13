@@ -16,3 +16,6 @@ Native touch controls and on-device QA are separate from the web renderer. Web e
 
 ## Distribution boundary
 Use root VERSION as the sole marketing version. Prefer Android's native build number from CI over independent package versions. The Android updater inspects public repository releases for a newer non-draft, non-prerelease mobile tag with its exact uploaded APK, not the overall latest release, which may be desktop-only. Automatic checks are silent and bounded; the owner decides whether to open the system browser.
+
+## Android cold start: native drawing contracts
+The first template preview measures text through Skia. The 2.14.0 TypeScript declarations promise dispose() on builders but the JSI ParagraphBuilder installs no such method. Only dispose the built Paragraph; release the short-lived builder via the native object's lifetime. Test against methods installed in the pinned native package, not a permissive mock of its declarations. Isolate optional previews and identify database, library and editor errors separately. Diagnostics are local, contain only allow-listed codes and stack coordinates, and offer retry without recreating the library file. A blanket exception handler would keep the home page visible but hide an unusable editor, so it does not replace a real measurement and drawing test.

@@ -15,7 +15,8 @@ function paragraph(text: string, size: number, weight: number, color: string, it
   const p = builder.pushStyle({ fontSize: size, color: colorOf(color),
     fontStyle: { weight, slant: italic ? FontSlant.Italic : FontSlant.Upright } })
     .addText(text).build();
-  builder.dispose();
+  // Android Skia 2.14 registers dispose on Paragraph, not ParagraphBuilder.
+  // The short-lived builder is owned by JSI; calling its TS-only method breaks cold start.
   p.layout(100000);
   return p;
 }
