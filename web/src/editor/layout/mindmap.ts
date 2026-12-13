@@ -1,9 +1,11 @@
+import { isBubbleSheet } from '../model/bubble';
+import { bubbleSize, radialBubbles } from './bubble';
 import { isFlowchart } from '../model/flowchart';
 import { walkSheet } from '../model/traverse';
 /**
  * 结构布局：文档 + 主题 → 几何。
  *
- * 八种结构分成三族：
+ * 九种导图结构分成三族：
  *
  * - **横向树**（`mindmap` / `logic-right` / `logic-left` / `tree-right` / `brace`）：
  *   共用 `layoutHorizontal`，差别只在分侧与连线形状；
@@ -143,9 +145,10 @@ export function layoutMindmap(input: LayoutInput): LayoutResult {
   if (!input.measure) walkSheet(input.sheet, (topic) => { titles.set(topic.id, topic.title); });
   const originalMeasure: MeasureFn = input.measure
     ?? ((topic, style, options) => measureTopic(topic, style, defaultBackend(), titles.get(topic.href.slice(7)), options));
-  const measure: MeasureFn = isFlowchart(input.sheet)
-    ? (topic, style, options) => flowSize(originalMeasure(topic, style, options), style.shape)
-    : originalMeasure;
+  const bubble = isBubbleSheet(input.sheet);
+  let measure = originalMeasure;
+  if (bubble) measure = (topic, style, options) => bubbleSize(originalMeasure(topic, style, options));
+  else if (isFlowchart(input.sheet)) measure = (topic, style, options) => flowSize(originalMeasure(topic, style, options), style.shape);
   const structure = input.sheet.structure;
   const spacing = spacingFor(input.options?.compact ?? theme.layout.compact);
   const autoBalance = input.options?.autoBalance ?? theme.layout.autoBalance;
@@ -157,7 +160,7 @@ export function layoutMindmap(input: LayoutInput): LayoutResult {
     isRoot: true,
     isFloating: false,
     isSummary: false,
-  }, input.sheet.topicShape, input.editingTopic, input.imageOverride);
+  }, bubble ? 'circle' : input.sheet.topicShape, input.editingTopic, input.imageOverride);
 
   const out: Out = { boxes: new Map(), sizes: new Map(), styles: new Map(), edges: [] };
   const ctx: Ctx = {
@@ -170,7 +173,8 @@ export function layoutMindmap(input: LayoutInput): LayoutResult {
       ? buildColumns(root, spacing, structure === 'mindmap' ? spacing.rootGap : spacing.levelGap) : null,
   };
 
-  switch (structure) {
+  if (bubble) layoutBubbles(root, ctx);
+  else switch (structure) {
     case 'org-chart':
       layoutVertical(root, ctx);
       break;
@@ -856,6 +860,23 @@ function layoutTreeTable(root: MeasuredNode, ctx: Ctx): void {
 // ---------------------------------------------------------------------------
 // 摆放
 // ---------------------------------------------------------------------------
+
+function layoutBubbles(root: MeasuredNode, ctx: Ctx) {
+  for (const { node, parent, center } of radialBubbles(root, ctx.spacing)) {
+    const side = !parent ? 'none' : center.x < 0 ? 'left' : 'right';
+    const box = placeNodeAt(node, center.x - node.size.width / 2, center.y - (node.size.bodyHeight ?? node.size.height) / 2, side, ctx);
+    if (!parent) continue;
+    const source = ctx.out.boxes.get(parent.topic.id)!;
+    const dx = center.x - source.x - source.width / 2, dy = center.y - source.y - source.height / 2;
+    ctx.out.edges.push({
+      id: source.id + '->' + box.id, parentId: source.id, childId: box.id,
+      from: topicOutlinePoint(source, 'circle', { x: dx, y: dy }),
+      to: topicOutlinePoint(box, 'circle', { x: -dx, y: -dy }),
+      orientation: 'h', lineStyle: 'straight', lineEnd: node.style.lineEnd,
+      lineColor: node.style.lineColor, lineWidth: node.style.lineWidth,
+    });
+  }
+}
 
 function placeNodeAt(node: MeasuredNode, x: number, y: number, side: Side, ctx: Ctx): NodeBox {
   const box: NodeBox = {

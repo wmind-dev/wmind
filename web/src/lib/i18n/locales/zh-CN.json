@@ -149,6 +149,17 @@
     "languageHint": "只影响这台设备上的界面文字，不会改变导图内容。"
   },
   "editor": {
+    "bubble.title": "气泡图",
+    "bubble.new": "新建气泡图画布",
+    "bubble.add": "添加气泡",
+    "bubble.hint": "从中心向外描述一个主题。Tab 添加下一层，Enter 添加同层气泡。",
+    "bubble.center": "咖啡",
+    "bubble.body": "醇厚",
+    "bubble.taste": "微苦",
+    "bubble.acidity": "果酸",
+    "bubble.finish": "回甘",
+    "bubble.texture": "顺滑",
+    "bubble.aroma": "焦糖香",
     "flow.title": "流程图",
     "flow.new": "新建流程图画布",
     "flow.start": "开始",

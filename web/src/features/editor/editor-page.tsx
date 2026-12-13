@@ -1,3 +1,5 @@
+import { createBubbleSheet, isBubbleSheet } from '@/editor/model/bubble';
+import { Section } from './panel/controls';
 import { createFlowchartSheet, isFlowchart } from '@/editor/model/flowchart';
 import { addFlowNodeCommand } from '@/editor/commands/flowchart';
 import { FlowchartTools } from './panel/flowchart-tools';
@@ -913,6 +915,11 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     revise: t('editor.flow.revise'), end: t('editor.flow.end'), yes: t('editor.flow.yes'), no: t('editor.flow.no'),
   }));
 
+  const addBubble = () => addDiagram(createBubbleSheet(t('editor.bubble.title'), t('editor.bubble.center'), [
+    t('editor.bubble.body'), t('editor.bubble.taste'), t('editor.bubble.acidity'),
+    t('editor.bubble.finish'), t('editor.bubble.texture'), t('editor.bubble.aroma'),
+  ]));
+
   const [sheetClipboard, setSheetClipboard] = useState<Sheet | null>(null);
   const copySheet = (id: string) => {
     const source = store.getState().doc.sheets.find((item) => item.id === id);
@@ -1563,6 +1570,14 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                         onAdd={(shape, label) => store.getState().dispatch(addFlowNodeCommand(shape, label, selection[0]))}
                         onShape={(shape) => patchStyle({ shape })}
                         onConnect={addRelationship} />
+                    ) : isBubbleSheet(sheet) ? (
+                      <Section title={t('editor.bubble.title')}>
+                        <Button size="sm" variant="outline" disabled={selection.length > 1 || selection.length !== selectedTopics.length}
+                          onClick={() => store.getState().dispatch(addChildCommand(activeId))}>
+                          <Icon name="topic-child" className="size-4" />{t('editor.bubble.add')}
+                        </Button>
+                        <p className="text-xs leading-relaxed text-muted-foreground">{t('editor.bubble.hint')}</p>
+                      </Section>
                     ) : undefined}
                     targets={panelTargets}
                     targetTitle={selectedTopics[0]?.title ?? sheet.rootTopic.title}
@@ -1638,6 +1653,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
           onSwitch={(id) => store.getState().setSheet(id)}
           onAdd={addSheet}
           onAddFlowchart={addFlowchart}
+          onAddBubble={addBubble}
           onRename={renameSheet}
           onDelete={deleteSheet}
           onMove={moveSheet}

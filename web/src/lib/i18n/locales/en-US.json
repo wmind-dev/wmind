@@ -149,6 +149,17 @@
     "languageHint": "Only changes the interface on this device. Map content is untouched."
   },
   "editor": {
+    "bubble.title": "Bubble map",
+    "bubble.new": "New bubble map sheet",
+    "bubble.add": "Add bubble",
+    "bubble.hint": "Describe the central idea. Tab adds a child bubble; Enter adds one on the same ring.",
+    "bubble.center": "Coffee",
+    "bubble.body": "Rich",
+    "bubble.taste": "Bitter",
+    "bubble.acidity": "Fruity",
+    "bubble.finish": "Sweet",
+    "bubble.texture": "Silky",
+    "bubble.aroma": "Caramel",
     "flow.title": "Flowchart",
     "flow.new": "New flowchart sheet",
     "flow.start": "Start",

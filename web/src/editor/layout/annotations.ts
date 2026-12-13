@@ -1,3 +1,4 @@
+import { isBubbleSheet } from '../model/bubble';
 import { isFlowchart } from '../model/flowchart';
 import { topicOutlinePoint } from './branch-routing';
 import { topicBounds } from './types';
@@ -423,7 +424,8 @@ export function layoutAnnotations(sheet: Sheet, layout: LayoutResult, theme: The
     });
   }
 
-  const shapes = isFlowchart(sheet) ? layout.styles : undefined;
+  const flow = isFlowchart(sheet);
+  const shapes = flow || isBubbleSheet(sheet) ? layout.styles : undefined;
   const relationships: RelationshipAnnotation[] = [];
   for (const relationship of sheet.relationships) {
     const from = endpointRect(layout, summaries, relationship.end1Id);
@@ -435,7 +437,7 @@ export function layoutAnnotations(sheet: Sheet, layout: LayoutResult, theme: The
     // 用户设置过控制柄时优先采用手动路径。
     const dx = to.x + to.width / 2 - from.x - from.width / 2;
     const dy = to.y + to.height / 2 - from.y - from.height / 2;
-    const routing = relationship.routing ?? (shapes && style.lineStyle === 'elbow'
+    const routing = relationship.routing ?? (flow && style.lineStyle === 'elbow'
       && Math.abs(dx) > to.width / 2 && Math.abs(dy) > from.height / 2
       ? { start: { x: 0, y: dy }, end: { x: -dx, y: 0 } } : undefined);
     const arc = relationshipGeometry(from, to, style.lineStyle, routing,

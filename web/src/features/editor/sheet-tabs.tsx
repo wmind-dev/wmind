@@ -31,6 +31,7 @@ export interface SheetTabsProps {
   onSwitch: (id: string) => void;
   onAdd: () => void;
   onAddFlowchart?: () => void;
+  onAddBubble?: () => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onMove: (id: string, toIndex: number) => void;
@@ -47,6 +48,7 @@ export function SheetTabs({
   onSwitch,
   onAdd,
   onAddFlowchart,
+  onAddBubble,
   onRename,
   onDelete,
   onMove,
@@ -286,6 +288,18 @@ export function SheetTabs({
           onClick={onAddFlowchart} className="h-7 shrink-0 gap-1 px-1.5 text-xs">
           <Icon name="waypoints" className="size-3.5" />
           <span className="hidden sm:inline">{t('editor.flow.title')}</span>
+        </Button>
+      ) : null}
+
+      {onAddBubble ? (
+        <Button variant="ghost" size="sm" aria-label={t('editor.bubble.new')} title={t('editor.bubble.new')}
+          onClick={onAddBubble} className="h-7 shrink-0 gap-1 px-1.5 text-xs">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.5" r="2.5"/>
+            <circle cx="4" cy="17" r="2.5"/><circle cx="20" cy="17" r="2.5"/>
+            <path d="M12 6v2M6 16l3-2M18 16l-3-2" />
+          </svg>
+          <span className="hidden sm:inline">{t('editor.bubble.title')}</span>
         </Button>
       ) : null}
 
