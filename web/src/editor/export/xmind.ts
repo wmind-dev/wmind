@@ -37,6 +37,8 @@ import type {
   Topic,
   WmindDocument,
 } from '../model/types';
+import { isBubbleSheet } from '../model/bubble';
+import { isFlowchart } from '../model/flowchart';
 import { collectBoundaries, collectSummaries, walkSheet } from '../model/traverse';
 import { resolveStyle } from '../theme/resolve';
 import { relationshipStyle } from '../layout/annotations';
@@ -377,8 +379,11 @@ function sheetToXmind(
   // 遍历完了，`parentOf` 齐了，再算外框归属，然后补写进对应的主题节点。
   attachBoundaries(root, groupBoundaries(sheet, parentOf, sheet.rootTopic.id));
 
+  // 只写已识别的 v1 图形标记，不能转发导入文件携带的任意私有扩展。
+  const diagram = isFlowchart(sheet) ? 'wmind.flowchart' : isBubbleSheet(sheet) ? 'wmind.bubble' : null;
   return {
     id: sheet.id,
+    ...(diagram ? { extensions: [{ type: diagram, version: 1 }] } : {}),
     class: 'sheet',
     title: sheet.title,
     rootTopic: root,

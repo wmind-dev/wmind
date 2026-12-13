@@ -10,6 +10,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
+import { createBubbleSheet, isBubbleSheet } from '../model/bubble';
+import { createFlowchartSheet, isFlowchart } from '../model/flowchart';
 import { importRegistry } from '../import/builtins';
 import { createDocument, createSheet, createTopic } from '../model/create';
 import { collectBoundaries, collectSummaries } from '../model/traverse';
@@ -179,6 +181,52 @@ describe('往返：内容与层级', () => {
     }]);
     expect(sheet.structure).toBe('logic-right');
     expect(source.rootTopic.structure).toBe(original);
+  });
+});
+
+describe('图形画布与标准 XMind 字段', () => {
+  it('保存自由坐标、分支标签、箭头与回路，回读时恢复流程编辑模式', () => {
+    const doc = createDocument();
+    const flow = createFlowchartSheet('审核', {
+      start: '开始', process: '提交', decision: '通过？', revise: '修改', end: '结束', yes: '是', no: '否',
+    });
+    flow.relationships.at(-1)!.routing = { start: { x: 0, y: -148 }, end: { x: 264, y: 0 } };
+    flow.extensions = [{ type: 'wmind.flowchart', version: 1, private: 'omit' }, { type: 'unknown' }];
+    doc.sheets = [flow];
+    const { sheet, result } = exportThenImport(doc);
+    const [raw] = entry(result.bytes, 'content.json') as {
+      extensions: unknown[];
+      rootTopic: { children: { detached: { position: unknown }[] } };
+      relationships: { title?: string; end1Id: string; end2Id: string; style: { properties: Record<string, string> } }[];
+    }[];
+    expect(raw!.rootTopic.children.detached.map((node) => node.position)).toEqual(flow.floatingTopics.map((topic) => topic.position));
+    expect(raw!.relationships.map((edge) => edge.title ?? '')).toEqual(['', '', '是', '否', '']);
+    expect(raw!.relationships.every((edge) => edge.style.properties['arrow-end-class'] === 'org.xmind.arrowShape.triangle')).toBe(true);
+    expect(raw!.relationships.at(-1)).toMatchObject({ end1Id: flow.floatingTopics[2]!.id, end2Id: flow.floatingTopics[0]!.id });
+    expect(raw!.extensions).toEqual([{ type: 'wmind.flowchart', version: 1 }]);
+    expect(isFlowchart(sheet)).toBe(true);
+    expect(sheet.floatingTopics.map((topic) => topic.position)).toEqual(flow.floatingTopics.map((topic) => topic.position));
+    expect(sheet.relationships.map((edge) => edge.title)).toEqual(['', '', '是', '否', '']);
+    expect(sheet.relationships.every((edge) => edge.style?.lineEnd === 'arrow')).toBe(true);
+    expect(sheet.relationships.at(-1)).toMatchObject({
+      end1Id: sheet.floatingTopics[2]!.id, end2Id: sheet.floatingTopics[0]!.id,
+      routing: flow.relationships.at(-1)!.routing,
+    });
+  });
+
+  it('气泡保留标准树和版本标记，未知扩展及未知版本不外传', () => {
+    const doc = createDocument();
+    doc.sheets = [createBubbleSheet('气泡图', '咖啡', ['香气', '微苦'])];
+    const { sheet, result } = exportThenImport(doc);
+    expect(entry(result.bytes, 'content.json')).toMatchObject([{
+      extensions: [{ type: 'wmind.bubble', version: 1 }],
+      rootTopic: { children: { attached: [{ title: '香气' }, { title: '微苦' }] } },
+    }]);
+    expect(isBubbleSheet(sheet)).toBe(true);
+    doc.sheets[0]!.extensions = [{ type: 'wmind.bubble', version: 2 }, { type: 'other', token: 'omit' }];
+    const unknown = exportThenImport(doc);
+    expect((entry(unknown.result.bytes, 'content.json') as unknown[])[0]).not.toHaveProperty('extensions');
+    expect(isBubbleSheet(unknown.sheet)).toBe(false);
   });
 });
 
