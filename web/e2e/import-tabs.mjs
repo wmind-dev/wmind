@@ -33,7 +33,7 @@ run(async () => {
       await route.fulfill({ json: { data, pagination: { page: 1, pageSize: 24, total: 0, totalPages: 1 } } });
     });
     const openImport = async () => {
-      await page.getByRole('button', { name: '导入导图', exact: true }).click();
+      await page.getByRole('button', { name: '导入', exact: true }).click();
       await page.getByRole('dialog').waitFor();
     };
     const dialog = page.getByRole('dialog');
@@ -127,7 +127,7 @@ run(async () => {
     const locale = page.locator('header').getByRole('combobox');
     await locale.click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
-    await page.getByRole('button', { name: 'Import a mind map', exact: true }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     await dialog.getByRole('tab', { name: 'Text import', exact: true }).click();
     check('英文文本入口翻译完整', await dialog.getByRole('textbox', { name: 'Markdown text', exact: true }).count() === 1 && await dialog.getByRole('button', { name: 'Parse', exact: true }).isDisabled() && !(await dialog.innerText()).includes('import.dialog.'));
     check('页面没有未捕获异常', errors.length === 0, errors.join('\n'));

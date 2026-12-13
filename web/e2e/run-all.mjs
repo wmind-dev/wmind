@@ -33,6 +33,7 @@ const SUITE = [
   ['backup-timezone', '固定时区搜索 / 保存刷新 / 中英文与受限视口'],
   ['admin-settings-layout', '后台短字段桌面并排 / 手机单列 / 备份默认S3'],
   ['trash-retention', '回收站保留设置 / 剩余天数'],
+  ['recent-maps', '最近导图计数 / 宫格列表 / 操作菜单'],
   ['import-tabs', '文件与 Markdown 文本导入'],
   ['import-batch', '批量导入 / 原生 XMind 连线 / 最后成功项'],
   ['import-mindmaps', '第三方导图导入 / 桌面只读与转换'],

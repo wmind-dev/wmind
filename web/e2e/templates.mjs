@@ -55,8 +55,8 @@ const EXPECTED = [
 /** 打开模板选择对话框。 */
 async function openPicker(page) {
   await page.goto(`${BASE}/`);
-  await page.getByRole('button', { name: '新建导图' }).first().waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: '新建导图' }).first().click();
+  await page.getByRole('button', { name: '新建', exact: true }).first().waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: '新建', exact: true }).first().click();
   const dialog = page.locator('dialog[open]').filter({ hasText: '选择模板' });
   await dialog.waitFor({ timeout: 30000 });
   return dialog;

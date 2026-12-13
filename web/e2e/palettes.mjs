@@ -24,7 +24,7 @@ run(async () => {
     const { page, errors } = await newPage(browser);
     await uiLogin(page, user);
     await page.goto(`${BASE}/`);
-    await page.getByRole('button', { name: '新建导图', exact: true }).first().click();
+    await page.getByRole('button', { name: '新建', exact: true }).first().click();
     await page.locator('dialog[open]').getByRole('button', { name: /思维导图/ }).first().click();
     await page.waitForURL(url => url.pathname.startsWith('/maps/'));
     maps.push(page.url().split('/maps/')[1].split(/[?#]/)[0]);

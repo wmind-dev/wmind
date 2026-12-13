@@ -59,7 +59,7 @@ async function main() {
       );
     } else {
       // ── 断网提示 ───────────────────────────────────────────────────────
-      await page.getByRole('button', { name: '新建导图' }).waitFor({ timeout: 30000 });
+      await page.getByRole('button', { name: '新建', exact: true }).waitFor({ timeout: 30000 });
       const before = await page.evaluate(() => document.querySelectorAll('[role="status"]').length);
 
       await context.setOffline(true);

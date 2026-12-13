@@ -61,7 +61,7 @@ run(async () => {
     const dialog = page.getByRole('dialog');
     const open = async () => {
       await page.goto(BASE);
-      await page.getByRole('button', { name: '导入导图', exact: true }).click();
+      await page.getByRole('button', { name: '导入', exact: true }).click();
       await dialog.waitFor();
     };
     const ready = () => dialog.getByRole('heading', { name: '导入完成', exact: true }).waitFor();
@@ -175,7 +175,7 @@ run(async () => {
     });
     await dialog.locator('input[type=file]').setInputFiles([markdown('slow'), markdown('never-read')]);
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
-    await page.getByRole('button', { name: '导入导图', exact: true }).click();
+    await page.getByRole('button', { name: '导入', exact: true }).click();
     await page.waitForTimeout(650);
     assert.equal(await page.evaluate(() => window.batchReads.includes('never-read.md')), false);
     assert.equal(await dialog.locator('input[type=file]').count(), 1);
@@ -189,7 +189,7 @@ run(async () => {
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await page.locator('header').getByRole('combobox').click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
-    await page.getByRole('button', { name: 'Import a mind map', exact: true }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     await dialog.locator('input[type=file]').setInputFiles([markdown('long-filename-'.repeat(8)), markdown('English')]);
     await dialog.getByRole('button', { name: 'Create maps (2)', exact: true }).waitFor();
     await page.setViewportSize({ width: 375, height: 812 });

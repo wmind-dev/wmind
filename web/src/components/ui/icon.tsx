@@ -1,6 +1,8 @@
 import type { ReactNode, SVGProps } from 'react';
 
 export type IconName =
+  | 'grid'
+  | 'more'
   | 'arrow-right'
   | 'clock'
   | 'file-plus'
@@ -72,6 +74,8 @@ export type IconName =
   | 'image-right';
 
 const paths: Record<IconName, ReactNode> = {
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
+  more: <g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>,
   keyboard: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15.5h8"/></>,
   'topic-child': <><rect x="3" y="3" width="8" height="6" rx="1.5"/><path d="M7 9v8h6"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M17 15v4m-2-2h4"/></>,
   mindmap: <><rect x="8" y="9" width="8" height="6" rx="1.5"/><path d="M12 9V4H5m7 0h7M12 15v5H5m7 0h7"/><circle cx="3" cy="4" r="2"/><circle cx="21" cy="4" r="2"/><circle cx="3" cy="20" r="2"/><circle cx="21" cy="20" r="2"/></>,
