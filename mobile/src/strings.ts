@@ -1,8 +1,9 @@
 import type { Language } from './appearance';
 
 const zh = {
-  newMap: '新建导图', blank: '从空白画布开始', importFile: '导入文件', formats: 'Wmind、XMind 等', templates: '从模板开始',
-  mapName: '导图名称', untitled: '未命名导图', search: '搜索本地导图', clearSearch: '清空搜索', results: '搜索结果', recent: '最近修改',
+  newMap: '新建', importFile: '导入', templates: '从模板开始',
+  mapName: '导图名称', untitled: '未命名导图', search: '搜索本地导图', clearSearch: '清空搜索', results: '搜索结果', recent: '最近导图',
+  toGrid: '切换到宫格视图', toList: '切换到列表视图', temporaryView: '视图偏好无法保存，本次使用仍有效。',
   noMatch: '没有匹配的导图', otherSearch: '试试其他关键词。', empty: '你的第一张导图会出现在这里',
   emptyDetail: '更改自动保存在本机。换设备或卸载前，别忘了导出文件。', removeCopy: '删除本地副本', removeText: '本地副本将永久删除，原文件不受影响。',
   unsaved: '更改尚未保存', leaveText: '建议先导出文件，返回将丢失未保存的更改。', keepEditing: '继续编辑', exportFirst: '先导出', discard: '放弃更改',
@@ -23,8 +24,9 @@ const zh = {
   fileLimit: '文件超过 12 MB，请先在桌面版拆分。', unavailable: '本设备无法打开系统分享面板。', share: '导出 Wmind 文件',
 };
 const en: Record<keyof typeof zh, string> = {
-  newMap: 'New map', blank: 'Start from scratch', importFile: 'Import file', formats: 'Wmind, XMind & more', templates: 'From a template',
-  mapName: 'Map name', untitled: 'Untitled map', search: 'Search local maps', clearSearch: 'Clear search', results: 'Search results', recent: 'Recent',
+  newMap: 'New', importFile: 'Import', templates: 'From a template',
+  mapName: 'Map name', untitled: 'Untitled map', search: 'Search local maps', clearSearch: 'Clear search', results: 'Search results', recent: 'Recent maps',
+  toGrid: 'Switch to grid view', toList: 'Switch to list view', temporaryView: 'Could not save your layout. This choice applies for now.',
   noMatch: 'No matching maps', otherSearch: 'Try a different search.', empty: 'Your first map will appear here',
   emptyDetail: 'Changes are saved on this device. Export your files before switching devices or uninstalling.',
   removeCopy: 'Delete local copy', removeText: 'This permanently deletes the local copy. The original file stays unchanged.',

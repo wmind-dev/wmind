@@ -17,8 +17,8 @@ ERRORS = (
     "Action failed", "Could not save", "Not saved", "Tap to retry",
 )
 HOME = {
-    "en": ("New map", "Import file", "From a template"),
-    "zh": ("新建导图", "导入文件", "从模板开始"),
+    "en": ("New", "Import", "From a template"),
+    "zh": ("新建", "导入", "从模板开始"),
 }
 CHILD = "WmindSmoke"
 ADB = ["adb", "-s", "emulator-5554"]

@@ -57,7 +57,7 @@ class AndroidSmokeTests(unittest.TestCase):
         shell.side_effect = ["44", xml, "44", xml]
         smoke.home("44", "boot", "en", dark=False)
         with patch("android_smoke.time.monotonic", side_effect=[0, 1, 42]), patch("android_smoke.time.sleep"):
-            with self.assertRaisesRegex(RuntimeError, "新建导图"):
+            with self.assertRaisesRegex(RuntimeError, "新建"):
                 smoke.home("44", "reopen", "zh", dark=False)
         screenshot.assert_called_once()
 

@@ -1,0 +1,38 @@
+import { type Language } from './appearance';
+import { strings } from './strings';
+
+export type LibraryView = 'list' | 'grid';
+type Preferences = { getItemSync(key: string): string | null; setItemSync(key: string, value: string): void };
+const preference = 'wmind.ui.library-view';
+export function savedView(storage: Preferences): LibraryView {
+  try { if (storage.getItemSync(preference) === 'grid') return 'grid'; }
+  catch { /* An unavailable preference store must not block the local library. */ }
+  return 'list';
+}
+export function saveView(storage: Preferences, view: LibraryView) {
+  try { storage.setItemSync(preference, view); return true; }
+  catch { return false; }
+}
+
+export function visibleMaps<T extends { title: string }>(list: T[], query: string) {
+  const term = query.trim().toLowerCase();
+  return term ? list.filter(entry => entry.title.toLowerCase().includes(term)) : list;
+}
+export function mapHeading(language: Language, query: string, size: number) {
+  const t = strings[language];
+  return (query.trim() ? t.results : t.recent) + ' (' + size + ')';
+}
+
+export function homeLayout(view: LibraryView, width: number, fontScale: number) {
+  const scale = Math.max(1, fontScale);
+  const inset = width / scale >= 720 ? 24 : width / scale < 360 ? 12 : 16;
+  const available = width - 2 * inset;
+  const columns = view === 'grid' ? Math.max(1, Math.min(5, Math.floor((available + 10) / (140 * scale + 10)))) : 1;
+  return { inset, columns, stack: available < 465 * scale, narrow: available < 248 * scale };
+}
+// Keep the list, its search field and its header mounted across window and column changes.
+export function mapRows<T>(items: T[], columns: number) {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  return rows;
+}
