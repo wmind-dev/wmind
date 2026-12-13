@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 /**
  * 「样式」Tab：形状与布局作用于整个画布，其余字段改选中节点。
  *
@@ -65,6 +66,7 @@ const LINE_WIDTHS = [1, 2, 3, 4, 5, 6];
 export interface StyleTabProps {
   /** 作用对象：选中节点；未选中时是中心主题。 */
   targets: readonly string[];
+  diagramTools?: ReactNode;
   targetTitle: string;
   /** 第一个作用对象的解析后样式，用于回显。 */
   style: ComputedStyle;
@@ -79,6 +81,7 @@ export interface StyleTabProps {
 
 export function StyleTab({
   targets,
+  diagramTools,
   targetTitle,
   style,
   theme,
@@ -95,6 +98,7 @@ export function StyleTab({
 
   return (
     <div className="flex flex-col gap-3">
+      {diagramTools ?? (
       <Section title={t('editor.panel.style.shapeSectionCanvas')}>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('editor.panel.style.shape')}>
@@ -118,6 +122,7 @@ export function StyleTab({
           </Field>
         </div>
       </Section>
+      )}
 
       <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-2 py-1.5">
         <div className="min-w-0 text-xs">
@@ -266,6 +271,7 @@ export function StyleTab({
         </div>
       </Section>
 
+      {!diagramTools ? (
       <Section title={t('editor.panel.style.branchSection')}>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('editor.panel.style.lineStyle')}>
@@ -307,6 +313,7 @@ export function StyleTab({
           onInherit={() => onPatch({ lineColor: undefined })}
         />
       </Section>
+      ) : null}
 
       <Section title={t('editor.panel.style.widthSection')}>
         <ToggleField

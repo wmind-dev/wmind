@@ -1,3 +1,6 @@
+import { createFlowchartSheet, isFlowchart } from '@/editor/model/flowchart';
+import { addFlowNodeCommand } from '@/editor/commands/flowchart';
+import { FlowchartTools } from './panel/flowchart-tools';
 /**
  * 编辑器页面。
  *
@@ -575,9 +578,14 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
   const moveFloatingTopicsAt = useCallback(
     (updates: { id: string; position: TopicPosition }[]) => {
       captureRootAnchor();
+      const root = isFlowchart(sheet) && updates.find((item) => item.id === sheet.rootTopic.id);
+      if (root && pendingRootAnchorRef.current) {
+        pendingRootAnchorRef.current.x += root.position.x;
+        pendingRootAnchorRef.current.y += root.position.y;
+      }
       store.getState().dispatch(moveFloatingTopicsCommand(updates));
     },
-    [captureRootAnchor, store],
+    [captureRootAnchor, sheet, store],
   );
 
   const detachTopicsAt = useCallback(
@@ -893,6 +901,18 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     store.getState().setSheet(id);
   }, [store, t]);
 
+  const addDiagram = (diagram: Sheet) => {
+    store.getState().dispatch(copySheetCommand(diagram, diagram.id, diagram.title, sheet.id));
+    store.getState().setSheet(diagram.id);
+    setView('canvas');
+    setPanelOpen(true);
+    setPanelTab('style');
+  };
+  const addFlowchart = () => addDiagram(createFlowchartSheet(t('editor.flow.title'), {
+    start: t('editor.flow.start'), process: t('editor.flow.process'), decision: t('editor.flow.decision'),
+    revise: t('editor.flow.revise'), end: t('editor.flow.end'), yes: t('editor.flow.yes'), no: t('editor.flow.no'),
+  }));
+
   const [sheetClipboard, setSheetClipboard] = useState<Sheet | null>(null);
   const copySheet = (id: string) => {
     const source = store.getState().doc.sheets.find((item) => item.id === id);
@@ -956,7 +976,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     (id: string, title: string) => {
       const state = store.getState();
       const current = sheetById(state.doc, state.sheetId);
-      const isCoverTopic = id === current.rootTopic.id && current.id === state.doc.sheets[0]?.id;
+      const isCoverTopic = !isFlowchart(current) && id === current.rootTopic.id && current.id === state.doc.sheets[0]?.id;
       state.dispatch(collectSummaries(current).some((item) => item.id === id) ? renameAnnotationCommand('summary', id, title) : isCoverTopic ? changeTitleCommand(title) : renameTopicCommand(id, title));
     },
     [store],
@@ -1050,6 +1070,9 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
 
   const selectedTopics = selection.flatMap((id) => { const found = findTopicInSheet(sheet, id); return found ? [found.topic] : []; });
   const activeId = selection[0] ?? sheet.rootTopic.id;
+  const flow = isFlowchart(sheet);
+  const siblingLabel = flow ? t('editor.flow.separate') : t('editor.addSibling');
+  const childLabel = flow ? t('editor.flow.next') : t('editor.addChild');
   const closeContentPopover = useCallback((restoreFocus = true) => {
     if (restoreFocus && contentPopover?.anchor.isConnected) { const anchor = contentPopover.anchor as SVGElement; requestAnimationFrame(() => anchor.focus?.({ preventScroll: true })); }
     setContentPopover(null);
@@ -1190,12 +1213,12 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
 
             {!preview ? (
               <div className="flex items-center gap-0.5">
-                <ToolbarButton variant="ghost" size="icon" aria-label={t('editor.addSibling')} shortcut="Enter"
-                  hint={t('editor.addSibling')} disabled={selection.length !== 1 || selectedTopics.length !== 1 || activeId === sheet.rootTopic.id}
-                  disabledReason={activeId === sheet.rootTopic.id && selection.length === 1 ? t('editor.hint.rootSibling') : t('editor.hint.oneTopic')}
+                <ToolbarButton variant="ghost" size="icon" aria-label={siblingLabel} shortcut="Enter"
+                  hint={siblingLabel} disabled={selection.length !== 1 || selectedTopics.length !== 1 || (!flow && activeId === sheet.rootTopic.id)}
+                  disabledReason={!flow && activeId === sheet.rootTopic.id && selection.length === 1 ? t('editor.hint.rootSibling') : t('editor.hint.oneTopic')}
                   onClick={() => store.getState().dispatch(addSiblingCommand(activeId))}><Icon name="waypoints" className="size-4" /></ToolbarButton>
-                <ToolbarButton variant="ghost" size="icon" aria-label={t('editor.addChild')} shortcut="Tab"
-                  hint={t('editor.addChild')} disabled={selection.length !== 1 || selectedTopics.length !== 1} disabledReason={t('editor.hint.oneTopic')}
+                <ToolbarButton variant="ghost" size="icon" aria-label={childLabel} shortcut="Tab"
+                  hint={childLabel} disabled={selection.length !== 1 || selectedTopics.length !== 1} disabledReason={t('editor.hint.oneTopic')}
                   onClick={() => store.getState().dispatch(addChildCommand(activeId))}><Icon name="topic-child" className="size-4" /></ToolbarButton>
                 <InsertMenu topics={selectedTopics.length} selection={selection.length} onInsert={openInsert} />
                 <ToolbarButton
@@ -1535,6 +1558,12 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
               >
                 {panelTab === 'style' && panelStyle ? (
                   <StyleTab
+                    diagramTools={flow ? (
+                      <FlowchartTools selection={selection.length} shape={panelStyle.shape}
+                        onAdd={(shape, label) => store.getState().dispatch(addFlowNodeCommand(shape, label, selection[0]))}
+                        onShape={(shape) => patchStyle({ shape })}
+                        onConnect={addRelationship} />
+                    ) : undefined}
                     targets={panelTargets}
                     targetTitle={selectedTopics[0]?.title ?? sheet.rootTopic.title}
                     style={panelStyle}
@@ -1608,6 +1637,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
           activeId={sheet.id}
           onSwitch={(id) => store.getState().setSheet(id)}
           onAdd={addSheet}
+          onAddFlowchart={addFlowchart}
           onRename={renameSheet}
           onDelete={deleteSheet}
           onMove={moveSheet}

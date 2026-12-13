@@ -431,9 +431,20 @@ export function layoutAnnotations(sheet: Sheet, layout: LayoutResult, theme: The
     if (from === undefined || to === undefined) continue;
     const style = relationshipStyle(theme, relationship.style);
     if (style.lineStyle === 'none') continue;
-    const arc = relationshipGeometry(from, to, style.lineStyle, relationship.routing,
+    // 流程折线自动从起点纵向出线、横向进入终点；移动两端后仍避开主干。
+    // 用户设置过控制柄时优先采用手动路径。
+    const dx = to.x + to.width / 2 - from.x - from.width / 2;
+    const dy = to.y + to.height / 2 - from.y - from.height / 2;
+    const routing = relationship.routing ?? (shapes && style.lineStyle === 'elbow'
+      && Math.abs(dx) > to.width / 2 && Math.abs(dy) > from.height / 2
+      ? { start: { x: 0, y: dy }, end: { x: -dx, y: 0 } } : undefined);
+    const arc = relationshipGeometry(from, to, style.lineStyle, routing,
       shapes?.get(relationship.end1Id)?.shape, shapes?.get(relationship.end2Id)?.shape);
     const measured = measureText(relationship.title, { family: 'sans', size: 12, weight: 400, italic: false }, Infinity);
+    // 竖向连线的标题避开直线和它的两个控制柄，保证双击可命中。
+    if (shapes && relationship.title && style.lineStyle === 'straight' && Math.abs(dx) < Math.abs(dy) * 0.5) {
+      arc.label = { x: arc.label.x + measured.width / 2 + 10, y: arc.label.y + 10 };
+    }
     const xs = [arc.from.x, arc.to.x, arc.control.x, ...arc.controls.map((point) => point.x)];
     const ys = [arc.from.y, arc.to.y, arc.control.y, ...arc.controls.map((point) => point.y)];
     const minX = Math.min(...xs);

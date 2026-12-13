@@ -30,6 +30,7 @@ export interface SheetTabsProps {
   activeId: string;
   onSwitch: (id: string) => void;
   onAdd: () => void;
+  onAddFlowchart?: () => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onMove: (id: string, toIndex: number) => void;
@@ -45,6 +46,7 @@ export function SheetTabs({
   activeId,
   onSwitch,
   onAdd,
+  onAddFlowchart,
   onRename,
   onDelete,
   onMove,
@@ -278,6 +280,14 @@ export function SheetTabs({
       >
         <Icon name="plus" className="size-3.5" />
       </Button>
+
+      {onAddFlowchart ? (
+        <Button variant="ghost" size="sm" aria-label={t('editor.flow.new')} title={t('editor.flow.new')}
+          onClick={onAddFlowchart} className="h-7 shrink-0 gap-1 px-1.5 text-xs">
+          <Icon name="waypoints" className="size-3.5" />
+          <span className="hidden sm:inline">{t('editor.flow.title')}</span>
+        </Button>
+      ) : null}
 
       {menu ? <SheetMenu anchor={menu.anchor} canPaste={canPaste} canDelete={sheets.length > 1} onAction={menuAction} onClose={closeMenu} /> : null}
 

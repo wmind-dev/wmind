@@ -19,12 +19,12 @@ export function flowStyle(shape: FlowShape): Partial<Style> {
   }[shape] as [string, string, string];
   return {
     shape, fill, borderColor, textColor, fillPattern: 'solid', borderWidth: 2, borderStyle: 'solid',
-    fontSize: 15, fontWeight: 600, textAlign: 'center',
+    fontSize: 16, fontWeight: 600, textAlign: 'center',
   };
 }
 
 export function flowArrow(): Partial<Style> {
-  return { lineStyle: 'straight', lineStart: 'none', lineEnd: 'arrow', lineWidth: 2, lineColor: '#617694' };
+  return { lineStyle: 'straight', borderStyle: 'solid', lineStart: 'none', lineEnd: 'arrow', lineWidth: 2, lineColor: '#617694' };
 }
 
 /** 关系可构成有向图；children 保持无环，旧版仍可遍历每个主题。 */
@@ -54,7 +54,6 @@ export function createFlowchartSheet(title: string, labels: FlowchartLabels): Sh
   edge(decision, revise, labels.no);
   const loop = edge(revise, process);
   loop.style = { ...loop.style, lineStyle: 'elbow' };
-  loop.routing = { start: { x: 0, y: -148 }, end: { x: 264, y: 0 } };
   return sheet;
 }
 
