@@ -25,7 +25,7 @@ it('无升级时隐藏提示，保留「检查更新」操作', () => {
 it('升级按钮提供版本和对话框语义，稍后仍可查看，安装完成后提示重启', async () => {
   updates.setState({ update: { enabled: true, available: true, version: '1.0', newVersion: '1.1', notes: '<b>notes</b>' } });
   const markup = renderToStaticMarkup(<UpdateCenter />);
-  expect(markup).toContain('有新版本 1.1 可用');
+  expect(markup).toContain('aria-label="升级 · 有新版本 1.1 可用"');
   expect(markup).toContain('aria-haspopup="dialog"');
   expect(markup).toContain('升级');
   expect(markup).not.toContain('<b>notes</b>');

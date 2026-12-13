@@ -343,7 +343,6 @@ export function AppLayout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            {localDesktop && <UpdateCenter />}
             {user ? (
               <UserMenu
                 user={cloudAccount ?? user}
@@ -393,6 +392,7 @@ export function AppLayout() {
             >
               <Icon name="logout" className="size-4" />
             </Button>
+            {localDesktop && <UpdateCenter />}
             {titlebarInset('right')}
           </div>
         </div>

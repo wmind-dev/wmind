@@ -13,6 +13,7 @@ export function UpdateCenter() {
   const { update, open, ready, checking, show, close, markReady } = useStore(updates);
   useEffect(() => watchUpdates(updates, window, document), []);
   if (!update) return null;
+  const label = t(ready ? 'desktop.update.restartHint' : 'desktop.update.hint');
   const title = ready ? t('desktop.update.ready') : t('desktop.update.available', { version: update.newVersion });
   return (
     <>
@@ -20,13 +21,13 @@ export function UpdateCenter() {
         size="sm"
         className="mr-1 h-8 shrink-0 gap-1.5 rounded-full px-3 text-xs"
         title={title}
-        aria-label={title}
+        aria-label={`${label} · ${title}`}
         aria-haspopup="dialog"
         disabled={checking}
         onClick={show}
       >
         <Icon name={ready ? 'redo' : 'download'} className="size-3.5" />
-        {t(ready ? 'desktop.update.restartHint' : 'desktop.update.hint')}
+        {label}
       </Button>
       <UpdateDialog key={update.newVersion} update={update} open={open} onClose={close} onReady={markReady} />
     </>
