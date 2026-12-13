@@ -87,9 +87,16 @@ jobs:
           cd mobile/android
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
-            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
-            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a :app:assembleRelease
+          assemble() {
+            NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
+              '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
+              -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "$@" :app:assembleRelease
+          }
+          # Build the ARM-only fallback without splits so RN enables ndk.abiFilters.
+          assemble
+          mkdir "$RUNNER_TEMP/wmind-universal"
+          mv app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/wmind-universal/"
+          assemble -PwmindSplitApks=true
       - name: Stage all three unsigned APKs by native ABI
         run: python3 scripts/mobile/packages.py stage-android
       - name: Transfer only unsigned APKs to a clean runner

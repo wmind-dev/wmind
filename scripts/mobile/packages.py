@@ -55,7 +55,7 @@ process.stdout.write(JSON.stringify(app));
 
 
 def unsigned_android(gradle):
-    """Build both ARM slices and a compatible universal APK with one release task."""
+    """Keep normal ARM filters for the universal build; opt into splits separately."""
     source = gradle.read_text()
     release = re.compile(
         r"(^[ \t]*release[ \t]*\{[ \t]*\n(?:[ \t]*//[^\n]*\n)*)"
@@ -66,29 +66,27 @@ def unsigned_android(gradle):
         raise ValueError("Expo release signing template changed; inspect before building")
     if re.search(r"\b(?:abiFilters|versionCodeOverride|splits)\b", source):
         raise ValueError("Unexpected existing ABI or version overrides in Expo template")
-    # React Native suppresses its automatic ndk.abiFilters when ABI splits are enabled.
-    # Also exclude non-ARM binaries from bundled third-party AARs in the universal output.
+    # RN only applies -PreactNativeArchitectures to ndk.abiFilters without splits.
+    # AGP's universalApk would also package x86 libraries from dependency AARs.
     splits = """android {
-    splits {
-        abi {
-            enable true
-            reset()
-            include "arm64-v8a", "armeabi-v7a"
-            universalApk true
+    if (project.hasProperty("wmindSplitApks")) {
+        splits {
+            abi {
+                enable true
+                reset()
+                include "arm64-v8a", "armeabi-v7a"
+                universalApk false
+            }
         }
     }
 """
     patched, android = re.subn(r"^android \{\n", splits, patched, flags=re.M)
-    patched, jni = re.subn(
-        r"^( +jniLibs \{\n)", r"""\1            excludes += ["**/x86/*.so", "**/x86_64/*.so", "**/riscv64/*.so"]
-""", patched, flags=re.M,
-    )
-    if android != 1 or jni != 1:
+    if android != 1 or len(re.findall(r"^ +jniLibs \{\n", patched, re.M)) != 1:
         raise ValueError("Expo native packaging template changed")
     gradle.write_text(patched)
 
 
-def stage_android(source, output):
+def stage_android(source, universal, output):
     """Name outputs by their real native libraries, not Gradle's filename convention."""
     variants = {
         frozenset(["arm64-v8a"]): "arm64-v8a",
@@ -96,14 +94,17 @@ def stage_android(source, output):
         frozenset(["arm64-v8a", "armeabi-v7a"]): "release",
     }
     files = {}
-    for apk in source.glob("*.apk"):
+    for apk in (*universal.glob("*.apk"), *source.glob("*.apk")):
         if apk.is_symlink() or not apk.name.endswith("-unsigned.apk"):
             raise ValueError("Expected only unsigned Gradle outputs")
         with zipfile.ZipFile(apk) as archive:
             abis = frozenset(name.split("/")[1] for name in archive.namelist()
                              if name.startswith("lib/") and name.endswith(".so"))
+            print(f"{apk.name}: {sorted(abis)}")
             if abis not in variants or variants[abis] in files:
                 raise ValueError(f"Unexpected or duplicate APK ABI set: {sorted(abis)}")
+            if (variants[abis] == "release") != (apk.parent == universal):
+                raise ValueError("Unexpected APK in the universal or split build directory")
             files[variants[abis]] = apk
     if len(files) != len(variants):
         raise ValueError("Missing ARM or universal release APK")
@@ -200,7 +201,8 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["unsigned-android"]:
         unsigned_android(mobile / "android/app/build.gradle")
     elif sys.argv[1:] == ["stage-android"]:
-        stage_android(mobile / "android/app/build/outputs/apk/release", Path("dist/unsigned"))
+        stage_android(mobile / "android/app/build/outputs/apk/release",
+                      Path(os.environ["RUNNER_TEMP"]) / "wmind-universal", Path("dist/unsigned"))
     elif len(sys.argv) == 3 and sys.argv[1] == "ios":
         print(create_ipa(Path(sys.argv[2]), Path("dist/ios"), version, build))
     else:

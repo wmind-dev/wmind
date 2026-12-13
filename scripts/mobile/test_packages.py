@@ -89,7 +89,9 @@ module.exports = ({config}) => ({
         self.assertIn(debug, actual)
         self.assertEqual(actual.count("signingConfig signingConfigs.debug"), 1)
         self.assertIn('include "arm64-v8a", "armeabi-v7a"', actual)
-        self.assertIn("universalApk true", actual)
+        self.assertIn('if (project.hasProperty("wmindSplitApks"))', actual)
+        self.assertIn("universalApk false", actual)
+        self.assertNotIn("universalApk true", actual)
         self.assertIn("versionCode 15", actual)
         self.assertNotIn("versionCodeOverride", actual)
         for drift in (source.replace(release, ""), source + release, source.replace(".debug", ".other"),
@@ -99,27 +101,60 @@ module.exports = ({config}) => ({
                 packages.unsigned_android(gradle)
             self.assertEqual(gradle.read_text(), drift)
 
+    def test_keep_ordinary_arm_apk_outside_split_build(self):
+        workflow = Path(".github/workflows/mobile-build.yml").read_text()
+        step = workflow.split("- name: Remove Expo debug signing")[1].split("- name:")[0]
+        script = "cd mobile/android\n" + textwrap.dedent(step.split("cd mobile/android\n")[1])
+        project = self.root / "mobile/android"
+        project.mkdir(parents=True)
+        wrapper = project / "gradlew"
+        wrapper.write_text("""#!/bin/bash
+set -eu
+[[ "$*" == *"-PreactNativeArchitectures=arm64-v8a,armeabi-v7a"* ]] || exit 1
+out=app/build/outputs/apk/release
+mkdir -p "$out"
+if [[ "$*" == *"-PwmindSplitApks=true"* ]]; then
+  [[ -s "$RUNNER_TEMP/wmind-universal/app-release-unsigned.apk" ]] || exit 1
+  [[ ! -e "$out/app-release-unsigned.apk" ]] || exit 1
+  for abi in arm64-v8a armeabi-v7a; do echo "$abi" > "$out/$abi-unsigned.apk"; done
+else
+  echo both > "$out/app-release-unsigned.apk"
+fi
+""")
+        wrapper.chmod(0o755)
+        subprocess.run(["bash", "-e", "-c", script], cwd=self.root, check=True,
+                       env={"JAVA_HOME_17_X64": "/usr", "RUNNER_TEMP": str(self.root), "PATH": "/usr/bin:/bin"})
+        self.assertEqual((self.root / "wmind-universal/app-release-unsigned.apk").read_text(), "both\n")
+        self.assertEqual(len(list((project / "app/build/outputs/apk/release").glob("*.apk"))), 2)
+
     def test_stage_uses_native_libraries_not_filenames(self):
         source = self.root / "release"
         source.mkdir()
+        universal = self.root / "universal"
+        universal.mkdir()
         output = self.root / "staged"
 
         def build(name, *abis):
-            with zipfile.ZipFile(source / f"{name}-unsigned.apk", "w") as apk:
+            directory = universal if name == "c" else source
+            with zipfile.ZipFile(directory / f"{name}-unsigned.apk", "w") as apk:
                 for abi in abis:
                     apk.writestr(f"lib/{abi}/libhermesvm.so", b"test")
 
         build("a", "arm64-v8a")
         build("b", "armeabi-v7a")
-        for third in ((), ("arm64-v8a",), ("arm64-v8a", "armeabi-v7a", "x86_64")):
+        for third in ((), ("arm64-v8a",), ("arm64-v8a", "armeabi-v7a", "x86_64"),
+                      ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")):
             build("c", *third)
             with self.assertRaises(ValueError):
-                packages.stage_android(source, output)
+                packages.stage_android(source, universal, output)
             self.assertFalse(output.exists())
         build("c", "arm64-v8a", "armeabi-v7a")
-        packages.stage_android(source, output)
+        with self.assertRaises(ValueError):
+            packages.stage_android(universal, source, output)
+        packages.stage_android(source, universal, output)
         for before, after in (("a", "arm64-v8a"), ("b", "armeabi-v7a"), ("c", "release")):
-            self.assertEqual((source / f"{before}-unsigned.apk").read_bytes(),
+            directory = universal if before == "c" else source
+            self.assertEqual((directory / f"{before}-unsigned.apk").read_bytes(),
                              (output / f"{after}.apk").read_bytes())
 
     def device_app(self):
