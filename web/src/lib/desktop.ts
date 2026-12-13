@@ -223,10 +223,27 @@ export function uploadMapToCloud(mapUid: string): Promise<{ mapUid: string; remo
   return desktopRequest(`/desktop/maps/${encodeURIComponent(mapUid)}/upload`, { method: 'POST' });
 }
 
-export function resolveMapConflict(mapUid: string, keepLocal: boolean): Promise<{ resolved: boolean }> {
+export interface ConflictSide {
+  title: string;
+  version: number;
+  nodeCount: number;
+  updatedAt: string;
+}
+
+export interface MapConflictPreview {
+  local: ConflictSide;
+  remote: ConflictSide;
+  token: string;
+}
+
+export function fetchMapConflict(mapUid: string): Promise<MapConflictPreview> {
+  return desktopRequest(`/desktop/maps/${encodeURIComponent(mapUid)}/conflict`);
+}
+
+export function resolveMapConflict(mapUid: string, keepLocal: boolean, token: string): Promise<{ mapUid: string; resolved: boolean }> {
   return desktopRequest(`/desktop/maps/${encodeURIComponent(mapUid)}/resolve`, {
     method: 'POST',
-    body: JSON.stringify({ keepLocal }),
+    body: JSON.stringify({ keepLocal, token }),
   });
 }
 
@@ -299,7 +316,8 @@ export function deleteAllMapSources(): Promise<{ deleted: boolean }> {
 export async function fetchMapSources(): Promise<Map<string, DesktopMapSource>> {
   const items = await desktopRequest<DesktopMapSource[]>('/desktop/maps/sources');
   const map = new Map<string, DesktopMapSource>();
-  for (const item of items ?? []) map.set(item.mapUid, item);
+  if (!Array.isArray(items)) throw new Error('无法读取同步状态');
+  for (const item of items) map.set(item.mapUid, item);
   return map;
 }
 

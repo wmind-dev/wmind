@@ -562,7 +562,11 @@ func TestResolveConflictKeepLocalAndKeepRemote(t *testing.T) {
 	}
 
 	// 保留云端：本地被云端内容覆盖。
-	if err := engine.ResolveConflict(t.Context(), "map-1", false); err != nil {
+	preview, err := engine.PreviewConflict(t.Context(), "map-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.ResolveConflict(t.Context(), "map-1", false, preview.Token); err != nil {
 		t.Fatalf("保留云端失败: %v", err)
 	}
 	got, _ := local.GetByUID(t.Context(), "map-1", local.owner)
@@ -590,7 +594,11 @@ func TestResolveConflictKeepLocalAndKeepRemote(t *testing.T) {
 	if _, err := engine.Sync(t.Context()); err != nil {
 		t.Fatalf("同步失败: %v", err)
 	}
-	if err := engine.ResolveConflict(t.Context(), "map-1", true); err != nil {
+	preview, err = engine.PreviewConflict(t.Context(), "map-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.ResolveConflict(t.Context(), "map-1", true, preview.Token); err != nil {
 		t.Fatalf("保留本地失败: %v", err)
 	}
 	if string(remote.docs["map-1"]) != string(doc("本地第三版")) {
@@ -727,5 +735,142 @@ func TestFirstSyncUsesEpochCursor(t *testing.T) {
 	}
 	if remote.lastSince.IsZero() {
 		t.Fatal("首次同步不应把零值时间发给服务端")
+	}
+}
+
+func TestManualPushOnlyTouchesSelectedMap(t *testing.T) {
+	engine, local, remote, store := newEngine(t)
+	ctx := t.Context()
+	for _, uid := range []string{"wanted", "other", "trash"} {
+		createLocal(t, local, uid, "first")
+		if _, err := engine.Upload(ctx, uid); err != nil {
+			t.Fatal(err)
+		}
+		local.maps[uid].Document = doc("edited")
+		local.maps[uid].Version++
+		if err := engine.MarkLocalDirty(ctx, uid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := local.SoftDelete(ctx, "trash", local.owner, local.tick()); err != nil {
+		t.Fatal(err)
+	}
+	remote.unavailable = true
+	if _, err := engine.Upload(ctx, "wanted"); !errors.Is(err, cloud.ErrUnavailable) {
+		t.Fatalf("offline: %v", err)
+	}
+	if rec, err := store.Get(ctx, "wanted"); err != nil || rec.State != syncstate.StateLocalDirty {
+		t.Fatalf("offline lost pending record: %+v %v", rec, err)
+	}
+	remote.unavailable = false
+	if rec, err := engine.Upload(ctx, "wanted"); err != nil || rec.State != syncstate.StateSynced {
+		t.Fatalf("retry: %+v %v", rec, err)
+	}
+	if !remote.lastSince.IsZero() || remote.saves != 1 || remote.deletes != 0 ||
+		string(remote.docs["other"]) != string(doc("first")) || string(remote.docs["wanted"]) != string(doc("edited")) {
+		t.Fatalf("unexpected full sync: since=%v saves=%d deletes=%d", remote.lastSince, remote.saves, remote.deletes)
+	}
+}
+
+func TestManualPushPreservesExistingConflictAcrossRestartAndServerSwitch(t *testing.T) {
+	engine, local, remote, store := newEngine(t)
+	ctx := t.Context()
+	createLocal(t, local, "m", "mine")
+	record, err := engine.Upload(ctx, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A retried initial upload can produce a conflict with the current local hash
+	// as its baseline. Pulling a later cloud edit must not replace this copy.
+	record.State = syncstate.StateConflict
+	if err := store.Put(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.Save(ctx, "m", 1, "theirs", doc("theirs")); err != nil {
+		t.Fatal(err)
+	}
+	engine = New(local, store, local.owner, nil, nil)
+	other := newFakeRemote()
+	engine.Connect("https://other.example", other)
+	if _, err := engine.Upload(ctx, "m"); err == nil || other.uploads != 0 {
+		t.Fatalf("cross-server transfer: %v", err)
+	}
+	engine.Connect("https://cloud.example", remote)
+	if rec, err := engine.Upload(ctx, "m"); err != nil || rec.State != syncstate.StateConflict {
+		t.Fatalf("pending conflict lost: %+v %v", rec, err)
+	}
+	if result, err := engine.Sync(ctx); err != nil || len(result.Conflicts) != 1 || result.Pulled != 0 {
+		t.Fatalf("full sync should report unresolved conflict: %+v %v", result, err)
+	}
+	if local.maps["m"].Title != "mine" || remote.maps["m"].Title != "theirs" {
+		t.Fatal("conflict overwritten")
+	}
+}
+
+func TestManualPushVerifiesMetadataOnlyChange(t *testing.T) {
+	engine, local, remote, _ := newEngine(t)
+	ctx := t.Context()
+	createLocal(t, local, "m", "initial")
+	if _, err := engine.Upload(ctx, "m"); err != nil {
+		t.Fatal(err)
+	}
+	local.maps["m"].Title = "renamed"
+	if rec, err := engine.Upload(ctx, "m"); err != nil || rec.State != syncstate.StateConflict || remote.saves != 0 {
+		t.Fatalf("cannot silently choose a title without a title baseline: %+v %v", rec, err)
+	}
+	preview, err := engine.PreviewConflict(ctx, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.ResolveConflict(ctx, "m", true, preview.Token); err != nil {
+		t.Fatal(err)
+	}
+	if remote.maps["m"].Title != "renamed" {
+		t.Fatal("confirmed title not applied")
+	}
+	remote.maps["m"].Deleted = true
+	if _, err := engine.Upload(ctx, "m"); !errors.Is(err, cloud.ErrMapNotFound) {
+		t.Fatalf("missing map must not be reported as synced or resolvable: %v", err)
+	}
+}
+
+type savingRemote struct {
+	*fakeRemote
+	beforeResponse func()
+}
+
+func (f savingRemote) Save(ctx context.Context, uid string, version int, title string, document json.RawMessage) (*cloud.Map, error) {
+	saved, err := f.fakeRemote.Save(ctx, uid, version, title, document)
+	f.beforeResponse()
+	return saved, err
+}
+
+func TestManualPushDoesNotAcknowledgeNewerLocalRevision(t *testing.T) {
+	engine, local, remote, store := newEngine(t)
+	ctx := t.Context()
+	createLocal(t, local, "m", "first")
+	if _, err := engine.Upload(ctx, "m"); err != nil {
+		t.Fatal(err)
+	}
+	local.maps["m"].Document = doc("second")
+	local.maps["m"].Version++
+	engine.Connect("https://cloud.example", savingRemote{remote, func() {
+		local.maps["m"].Document = doc("third")
+		local.maps["m"].Version++
+		if err := engine.MarkLocalDirty(ctx, "m"); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	got, err := engine.Upload(ctx, "m")
+	if err != nil || got.State != syncstate.StateLocalDirty {
+		t.Fatalf("newer local edit reported as synced: %+v %v", got, err)
+	}
+	pending, err := store.Get(ctx, "m")
+	if err != nil || pending.State != syncstate.StateLocalDirty || pending.BaseLocalHash != hashBytes(doc("second")) {
+		t.Fatalf("lost pending revision or pushed baseline: %+v %v", pending, err)
+	}
+	engine.Connect("https://cloud.example", remote)
+	if _, err := engine.Upload(ctx, "m"); err != nil || string(remote.docs["m"]) != string(doc("third")) {
+		t.Fatalf("retry lost the latest edit: %v", err)
 	}
 }

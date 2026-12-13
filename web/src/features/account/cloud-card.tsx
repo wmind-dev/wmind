@@ -14,6 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/input';
+import { notifySyncResult } from './sync-result';
+import { mapKeys } from '@/features/maps/queries';
 import { Panel } from '@/components/ui/panel';
 import { formatRelative } from '@/lib/format';
 import {
@@ -63,13 +65,8 @@ export function CloudCard() {
   const sync = useMutation({
     mutationFn: syncNow,
     onSuccess: (result) => {
-      toast.success(
-        t('desktop.sync.done', {
-          pulled: result.Pulled,
-          pushed: result.Pushed,
-          deleted: result.Deleted,
-        }),
-      );
+      notifySyncResult(result);
+      void queryClient.invalidateQueries({ queryKey: mapKeys.lists() });
       refreshAll();
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : t('desktop.sync.error')),

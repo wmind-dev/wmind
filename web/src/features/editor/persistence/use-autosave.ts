@@ -10,8 +10,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate } from 'react-router';
 import i18n from '@/lib/i18n';
+import { mapKeys } from '@/features/maps/queries';
 import { mapApi } from '@/lib/api/maps';
 import { isDesktop, touchMapSyncState } from '@/lib/desktop';
 import type { WmindDocument } from '@/editor/model/types';
@@ -73,6 +75,7 @@ export interface UseAutosaveOptions {
 
 export function useAutosave({ uid, store, enabled = true }: UseAutosaveOptions): UseAutosaveResult {
   const navigate = useNavigate();
+  const client = useQueryClient();
   const [conflict, setConflict] = useState<AutosaveConflict | null>(null);
   const [resolving, setResolving] = useState(false);
 
@@ -97,7 +100,12 @@ export function useAutosave({ uid, store, enabled = true }: UseAutosaveOptions):
         clearDraft(uid);
         // 桌面端：把同步状态标成「有本地改动」，列表上的徽标才会立刻变。
         // 失败不影响保存——它只是状态提示，下一次全量同步会按内容摘要纠正。
-        if (changedContent && isDesktop()) void touchMapSyncState(uid).catch(() => undefined);
+        if (changedContent && isDesktop()) {
+          void touchMapSyncState(uid).catch(() => undefined).finally(() => {
+            void client.invalidateQueries({ queryKey: ['desktop', 'map-sources'] });
+            void client.invalidateQueries({ queryKey: mapKeys.lists() });
+          });
+        }
       },
       onConflict: (found) => {
         store.getState().markConflict(found.version, found.updatedAt);

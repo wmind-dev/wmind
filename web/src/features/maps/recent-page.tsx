@@ -29,19 +29,15 @@ import { formatBytes, formatNumber } from '@/lib/format';
 import { IMPORT_LIMITS } from '@/editor/import/limits';
 import { createStarterDocument } from '@/features/editor/demo-document';
 import { useSiteConfig } from '@/features/site/use-site-config';
-import { useQuery } from '@tanstack/react-query';
 import { useSharesEnabled } from '@/features/site/use-remote-base';
 import {
-  fetchMapSources,
   isDesktop,
   revealMapSource,
-  sourceLabelKey,
-  uploadMapToCloud,
   type DesktopMapSource,
 } from '@/lib/desktop';
 import { mapKeys } from './queries';
 import { MapCard } from './map-card';
-import { SourceBadge } from './source-badge';
+import { useMapSync } from './map-sync';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ShareDialog } from '@/features/share/share-dialog';
@@ -86,13 +82,8 @@ export function RecentPage() {
   // 分享：Web 端一直可用；桌面端登录云端后可用（分享归服务器管）。
   const sharesEnabled = useSharesEnabled();
   const [sourceFilter, setSourceFilter] = useState<'all' | 'local' | 'cloud'>('all');
-  const sources = useQuery({
-    queryKey: ['desktop', 'map-sources'],
-    queryFn: fetchMapSources,
-    enabled: desktop,
-    staleTime: 5_000,
-    refetchInterval: 10_000,
-  });
+  const sync = useMapSync();
+  const { sources } = sync;
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(keyword.trim()), SEARCH_DEBOUNCE_MS);
@@ -128,15 +119,6 @@ export function RecentPage() {
       return sourceFilter === 'cloud' ? isCloud : !isCloud;
     });
   }, [desktop, items, sourceFilter, sources.data]);
-
-  const upload = useMutation({
-    mutationFn: (uid: string) => uploadMapToCloud(uid),
-    onSuccess: () => {
-      toast.success(t('desktop.upload.success'));
-      void queryClient.invalidateQueries({ queryKey: ['desktop', 'map-sources'] });
-    },
-    onError: (error) => toast.error(error instanceof Error ? error.message : t('desktop.upload.error')),
-  });
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: mapKeys.lists() });
@@ -188,7 +170,7 @@ export function RecentPage() {
     onError: () => toast.error(t('maps.error')),
   });
 
-  const busy = duplicate.isPending || remove.isPending || rename.isPending;
+  const busy = duplicate.isPending || remove.isPending || rename.isPending || sync.busy;
 
   /**
    * 只有真的拖了**文件**才接管事件。
@@ -317,6 +299,7 @@ export function RecentPage() {
             ]}
           />
         ) : null}
+        {sync.retry}
         <span className="ml-auto text-sm text-muted-foreground">
           {maps.isPending ? null : t('maps.count', { count: formatNumber(total) })}
         </span>
@@ -352,7 +335,6 @@ export function RecentPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visibleItems.map((map) => {
               const source = sourceOf(map.uid);
-              const labelKey = desktop ? sourceLabelKey(source, map.updatedAt) : null;
               return (
               <MapCard
                 key={map.uid}
@@ -360,7 +342,7 @@ export function RecentPage() {
                 busy={busy}
                 href={search ? `/maps/${map.uid}?find=${encodeURIComponent(search)}` : undefined}
                 highlightKeyword={search}
-                badge={labelKey ? <SourceBadge kind={labelKey} /> : undefined}
+                badge={sync.badge(map.uid, map.updatedAt, busy)}
                 onContextMenu={desktop && source?.sourceExists ? (event) => {
                   event.preventDefault();
                   void revealMapSource(map.uid).catch(() => toast.error(t('desktop.openFile.sourceRevealFailed')));
@@ -386,11 +368,11 @@ export function RecentPage() {
                         onClick: () => setSharing(map),
                       }]
                     : []),
-                  ...(desktop && (!source || source.state === 'local-only')
+                  ...(desktop && sources.data && (!source || source.state === 'local-only')
                     ? [{
                         label: t('desktop.actions.upload'),
                         icon: 'globe' as const,
-                        onClick: () => upload.mutate(map.uid),
+                        onClick: () => sync.start(map.uid, 'local'),
                       }]
                     : []),
                   ...(desktop && source?.sourceExists
@@ -424,6 +406,7 @@ export function RecentPage() {
         </>
       )}
 
+      {sync.dialog}
       <Modal
         open={renaming !== null}
         title={t('maps.rename.title')}

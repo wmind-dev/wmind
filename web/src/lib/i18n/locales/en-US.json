@@ -1541,7 +1541,14 @@
     "sync": {
       "now": "Sync now",
       "done": "Sync finished: pulled {{pulled}} · pushed {{pushed}} · deleted {{deleted}}",
-      "error": "Sync failed"
+      "error": "Sync failed",
+      "pending": "Syncing…",
+      "saved": "Local changes synced",
+      "newerEdits": "New local edits arrived during sync. Sync again to include them.",
+      "unconfirmed": "Sync not confirmed. Refresh and try again.",
+      "retryStatus": "Retry sync status",
+      "conflicts": "Some maps have conflicts. Choose “Resolve conflict” in Recent.",
+      "failed": "Some maps could not sync. Check your connection and try again."
     },
     "cloud": {
       "title": "Cloud connection",
@@ -1565,10 +1572,20 @@
     },
     "conflict": {
       "title": "This map changed on both sides",
-      "body": "Choose which side to keep. Changes on the other side are discarded.",
+      "body": "Choose what to keep. Overwriting a version discards its changes.",
       "keepLocal": "Overwrite cloud with local version",
       "keepRemote": "Discard local changes and use the cloud version",
-      "resolved": "Conflict resolved"
+      "resolved": "Conflict resolved",
+      "cloud": "Cloud",
+      "copy": "Keep a local copy and use the cloud version for the original",
+      "confirmCopy": "Save copy and use cloud",
+      "confirmLocal": "Overwrite cloud version",
+      "confirmRemote": "Discard local changes",
+      "copyKept": "Local copy “{{title}}” was saved.",
+      "copyFailed": "Could not verify the copy. The original was not replaced.",
+      "copied": "Local copy saved. The original now uses the cloud version.",
+      "reopen": "This map has changed. Save your edits and reopen the map first.",
+      "draft": "This map has an unsaved draft. Open the map and review the draft first."
     },
     "update": {
       "hint": "Update",

@@ -116,6 +116,7 @@ import { createDemoDocument, createStressDocument } from './demo-document';
 import { useAutosave, pickDraftToRestore } from './persistence/use-autosave';
 import { clearDraft, pruneDrafts, type LocalDraft } from './persistence/local-draft';
 import { ConflictDialog, LeaveDialog } from './persistence/dialogs';
+import { EditorMapSync } from '@/features/maps/map-sync';
 import { SaveIndicator } from './persistence/save-indicator';
 import { useFontsReady } from './use-fonts-ready';
 import { useThumbnailUpload } from './use-thumbnail-upload';
@@ -241,6 +242,7 @@ function LoadedEditor({ detail }: { detail: MapDetail }) {
         enabled
         initialDraft={draft}
         initialThumbnailUrl={detail.thumbnailUrl}
+        initialUpdatedAt={detail.updatedAt}
       />
     </EditorProvider>
   );
@@ -281,9 +283,10 @@ interface WorkspaceProps {
   initialDraft: LocalDraft | null;
   /** 打开时服务端的缩略图地址；空串表示还没有，需要在首帧后生成。 */
   initialThumbnailUrl: string;
+  initialUpdatedAt?: string;
 }
 
-function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl }: WorkspaceProps) {
+function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpdatedAt }: WorkspaceProps) {
   const { t } = useTranslation();
   const store = useEditorStoreApi();
   const doc = useEditor((state) => state.doc);
@@ -1623,6 +1626,12 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl }: Workspac
           disabled={view !== 'canvas' || !fonts.ready} onClick={centerTopic}>
           <Icon name="locate" className="size-3.5" />
         </Button>
+        {enabled && isDesktop() && <EditorMapSync uid={uid} updatedAt={initialUpdatedAt}
+          saved={saveState.status === 'saved' && !draft}
+          canReplace={(expectedVersion) => {
+            const state = store.getState();
+            return state.save.status === 'saved' && state.version === expectedVersion;
+          }} />}
         {enabled ? (
           <SaveIndicator
             save={saveState}

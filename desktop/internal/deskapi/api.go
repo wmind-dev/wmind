@@ -167,6 +167,7 @@ func New(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /desktop/maps/sources", a.deleteAllMapSources)
 	mux.HandleFunc("GET /desktop/maps/sources", a.sources)
 	mux.HandleFunc("POST /desktop/maps/{uid}/upload", a.upload)
+	mux.HandleFunc("GET /desktop/maps/{uid}/conflict", a.conflict)
 	mux.HandleFunc("POST /desktop/maps/{uid}/resolve", a.resolve)
 	mux.HandleFunc("POST /desktop/maps/{uid}/touch", a.touch)
 	if deps.Updater != nil {
@@ -754,14 +755,7 @@ func (a *api) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := a.deps.Engine.Upload(r.Context(), uid)
 	if err != nil {
-		switch {
-		case errors.Is(err, syncengine.ErrNotConnected):
-			fail(w, http.StatusConflict, "尚未连接云端")
-		case errors.Is(err, cloud.ErrUIDConflict):
-			fail(w, http.StatusConflict, "云端已有同标识的导图（可能仍在回收站），请先处理")
-		default:
-			fail(w, http.StatusBadGateway, "上传失败："+errorText(err))
-		}
+		mapSyncError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, envelope{Data: map[string]any{
@@ -770,23 +764,49 @@ func (a *api) upload(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
+func mapSyncError(w http.ResponseWriter, err error) {
+	var conflict *cloud.ConflictError
+	switch {
+	case errors.Is(err, syncengine.ErrNotConnected), errors.Is(err, cloud.ErrUnauthorized):
+		fail(w, http.StatusConflict, "请先登录原云端账号，再重试同步")
+	case errors.Is(err, syncengine.ErrDifferentServer):
+		fail(w, http.StatusConflict, "请先连接这张导图原来的云端服务器")
+	case errors.Is(err, cloud.ErrUIDConflict):
+		fail(w, http.StatusConflict, "云端已有同标识的导图（可能仍在回收站），请先处理")
+	case errors.Is(err, cloud.ErrMapNotFound):
+		fail(w, http.StatusNotFound, "云端找不到这张导图，请检查账号或云端回收站")
+	case errors.Is(err, syncengine.ErrConflictChanged), errors.As(err, &conflict):
+		fail(w, http.StatusConflict, "导图或同步状态已变化，请刷新后重新选择")
+	case errors.Is(err, cloud.ErrUnavailable):
+		fail(w, http.StatusBadGateway, "无法连接云端，请检查网络后重试")
+	default:
+		fail(w, http.StatusBadGateway, "同步失败："+errorText(err))
+	}
+}
+
+func (a *api) conflict(w http.ResponseWriter, r *http.Request) {
+	preview, err := a.deps.Engine.PreviewConflict(r.Context(), r.PathValue("uid"))
+	if err != nil {
+		mapSyncError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, envelope{Data: preview})
+}
+
 type resolveRequest struct {
-	KeepLocal bool `json:"keepLocal"`
+	KeepLocal *bool  `json:"keepLocal"`
+	Token     string `json:"token"`
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) {
 	uid := r.PathValue("uid")
 	var req resolveRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
-		fail(w, http.StatusBadRequest, "请求格式不正确")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil || req.KeepLocal == nil || req.Token == "" {
+		fail(w, http.StatusBadRequest, "请预览冲突并选择保留的版本")
 		return
 	}
-	if err := a.deps.Engine.ResolveConflict(r.Context(), uid, req.KeepLocal); err != nil {
-		if errors.Is(err, syncengine.ErrNotConnected) {
-			fail(w, http.StatusConflict, "尚未连接云端")
-			return
-		}
-		fail(w, http.StatusBadGateway, "处理冲突失败："+errorText(err))
+	if err := a.deps.Engine.ResolveConflict(r.Context(), uid, *req.KeepLocal, req.Token); err != nil {
+		mapSyncError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, envelope{Data: map[string]any{"mapUid": uid, "resolved": true}})

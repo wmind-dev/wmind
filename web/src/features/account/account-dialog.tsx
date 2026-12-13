@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifySyncResult } from './sync-result';
 import { mapKeys } from '@/features/maps/queries';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -71,7 +72,7 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
   const syncAfterConnect = () => {
     void syncNow()
       .then((result) => {
-        toast.success(t('desktop.sync.done', { pulled: result.Pulled, pushed: result.Pushed, deleted: result.Deleted }));
+        notifySyncResult(result);
       })
       .catch((error) => {
         toast.error(error instanceof Error ? error.message : t('desktop.sync.error'));
@@ -130,7 +131,7 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
   const sync = useMutation({
     mutationFn: syncNow,
     onSuccess: (result) => {
-      toast.success(t('desktop.sync.done', { pulled: result.Pulled, pushed: result.Pushed, deleted: result.Deleted }));
+      notifySyncResult(result);
       void queryClient.invalidateQueries({ queryKey: mapKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ['desktop', 'map-sources'] });
       refresh();

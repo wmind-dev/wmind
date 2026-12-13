@@ -18,7 +18,6 @@
 package syncengine
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -202,7 +201,7 @@ func (e *Engine) sync(ctx context.Context, remote Remote, serverURL string) (*Re
 	return result, nil
 }
 
-// Upload 把一张本地导图上传到云端（首次绑定）。
+// Upload 将一张本机导图首次上传，或单独推送已绑定导图的本地修改。
 //
 // 与 Sync 分开是因为「上传到云端」是用户显式动作：它必须立刻给出结果，也
 // 不需要先拉一遍全量变化。
@@ -228,16 +227,24 @@ func (e *Engine) Upload(ctx context.Context, mapUID string) (*syncstate.Record, 
 	if err != nil && !errors.Is(err, syncstate.ErrNotFound) {
 		return nil, err
 	}
-	if record != nil && record.RemoteUID != "" && record.RemoteURL == serverURL {
-		// 已经绑定过：走一次普通同步更合适（可能本地还有改动要推）。
-		result, err := e.sync(ctx, remote, serverURL)
-		if err != nil {
+	if record != nil && record.RemoteUID != "" {
+		if record.RemoteURL != serverURL {
+			return nil, ErrDifferentServer
+		}
+		if record.State == syncstate.StateConflict {
+			return record, nil // 必须由用户预览并确认，不用新版本号自动重推。
+		}
+		if matchesLocalBaseline(local.Document, record.BaseLocalHash) {
+			// 仅重命名、撤销回原内容也可能被列表标作已修改。向云端核实，
+			// 而不是只看摘要直接报成功；基线不含标题，差异交给用户选。
+			if err := e.checkBoundContent(ctx, remote, local, record); err != nil {
+				return nil, err
+			}
+		} else if err := e.pushOne(ctx, remote, serverURL, local, record, &Result{}); err != nil {
+			// 不调用全库 Sync：不能借一次单图操作拉取、推送或删除其他导图。
 			return nil, err
 		}
-		if slices.Contains(result.Failed, mapUID) {
-			return nil, errors.New("导图同步失败，请稍后重试")
-		}
-		return e.store.Get(ctx, mapUID)
+		return e.uploadStatus(ctx, local, record)
 	}
 
 	uploaded, state, err := e.uploadMap(ctx, remote, local)
@@ -257,6 +264,25 @@ func (e *Engine) Upload(ctx context.Context, mapUID string) (*syncstate.Record, 
 	if err := e.store.Put(ctx, record); err != nil {
 		return nil, err
 	}
+	return e.uploadStatus(ctx, local, record)
+}
+
+// 手动同步期间编辑器仍然可以保存。刚落库的基线只对应发出去的快照，
+// 若新修改的 touch 早于云端回包，重新标记待同步，不能显示整张图已同步。
+func (e *Engine) uploadStatus(ctx context.Context, sent *domain.Map, record *syncstate.Record) (*syncstate.Record, error) {
+	if record.State != syncstate.StateSynced {
+		return record, nil
+	}
+	current, err := e.local.GetByUID(ctx, record.MapUID, e.ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if current.Version != sent.Version || current.Title != sent.Title {
+		if err := e.MarkLocalDirty(ctx, record.MapUID); err != nil {
+			return nil, err
+		}
+		record.State = syncstate.StateLocalDirty
+	}
 	return record, nil
 }
 
@@ -269,17 +295,12 @@ func (e *Engine) uploadMap(ctx context.Context, remote Remote, local *domain.Map
 	if err != nil {
 		return nil, "", err
 	}
-	if len(uploaded.Document) > 0 {
-		// A previous create may have succeeded even though its reply was lost.
-		// The server returns the original map on retry. Preserve both versions
-		// if someone edited either copy before the retry.
-		sent, err := json.Marshal(json.RawMessage(document))
-		if err != nil {
-			return nil, "", err
-		}
-		if !bytes.Equal(sent, uploaded.Document) {
-			return uploaded, syncstate.StateConflict, nil
-		}
+	if !validCloudMap(uploaded, local.UID) {
+		return nil, "", cloud.ErrUnavailable
+	}
+	// 首次创建响应丢失时，重试可能返回已被改过的同名导图；沿用同步的内容摘要。
+	if len(uploaded.Document) > 0 && (uploaded.Title != local.Title || hashBytes(document) != hashBytes(uploaded.Document)) {
+		return uploaded, syncstate.StateConflict, nil
 	}
 	return uploaded, syncstate.StateSynced, nil
 }
@@ -358,6 +379,10 @@ func (e *Engine) applyRemoteChange(ctx context.Context, remote Remote, serverURL
 		return e.store.Delete(ctx, record.MapUID)
 	}
 
+	if record.State == syncstate.StateConflict {
+		// 首次上传的重试冲突也可能恰好匹配本地基线。不能再按单边变化处理。
+		return nil
+	}
 	if item.Deleted {
 		if local.IsTrashed() {
 			record.Deleted = true
@@ -418,7 +443,15 @@ func (e *Engine) applyRemoteChange(ctx context.Context, remote Remote, serverURL
 	return e.recordSynced(ctx, record, detail, updated.Document)
 }
 
+// 不能把空响应或其他导图的元信息当成这张导图的同步基线。
+func validCloudMap(m *cloud.Map, uid string) bool {
+	return m != nil && uid != "" && m.UID == uid && m.Version > 0 && !m.Deleted && m.DocumentHash != ""
+}
+
 func (e *Engine) recordSynced(ctx context.Context, record *syncstate.Record, detail *cloud.Map, localDocument []byte) error {
+	if !validCloudMap(detail, record.RemoteUID) {
+		return cloud.ErrUnavailable
+	}
 	synced := e.now()
 	record.BaseVersion = detail.Version
 	record.BaseHash = detail.DocumentHash
@@ -517,13 +550,16 @@ func (e *Engine) push(ctx context.Context, remote Remote, serverURL string, snap
 		}
 		if record.State == syncstate.StateConflict {
 			if local := snapshot[record.MapUID]; checkConflicts && local != nil && !local.IsTrashed() && record.RemoteUID != "" {
-				if err := e.confirmMatchingConflict(ctx, remote, local, record); err != nil {
+				if err := e.checkBoundContent(ctx, remote, local, record); err != nil && !errors.Is(err, cloud.ErrMapNotFound) {
 					return err
+				}
+				if record.State == syncstate.StateConflict && !slices.Contains(result.Conflicts, record.MapUID) {
+					result.Conflicts = append(result.Conflicts, record.MapUID)
 				}
 			}
 			continue // 等用户处理
 		}
-		if err := e.pushOne(ctx, remote, serverURL, snapshot, record, result); err != nil {
+		if err := e.pushOne(ctx, remote, serverURL, snapshot[record.MapUID], record, result); err != nil {
 			e.log.Warn("sync: push failed", "uid", record.MapUID, "err", err)
 			result.Failed = append(result.Failed, record.MapUID)
 			if errors.Is(err, cloud.ErrUnauthorized) || errors.Is(err, cloud.ErrUnavailable) {
@@ -534,13 +570,13 @@ func (e *Engine) push(ctx context.Context, remote Remote, serverURL string, snap
 	return nil
 }
 
-func (e *Engine) confirmMatchingConflict(ctx context.Context, remote Remote, local *domain.Map, record *syncstate.Record) error {
+func (e *Engine) checkBoundContent(ctx context.Context, remote Remote, local *domain.Map, record *syncstate.Record) error {
 	current, err := remote.GetMap(ctx, record.RemoteUID)
-	if errors.Is(err, cloud.ErrMapNotFound) {
-		return nil
-	}
 	if err != nil {
 		return err
+	}
+	if !validCloudMap(current, record.RemoteUID) || !json.Valid(current.Document) {
+		return cloud.ErrUnavailable
 	}
 	document, err := e.transferImages(ctx, remote, current.Document, false)
 	if err != nil {
@@ -549,12 +585,16 @@ func (e *Engine) confirmMatchingConflict(ctx context.Context, remote Remote, loc
 	if current.Title == local.Title && hashBytes(document) == hashBytes(local.Document) {
 		return e.recordSynced(ctx, record, current, local.Document)
 	}
+	if record.State != syncstate.StateConflict {
+		record.State = syncstate.StateConflict
+		record.UpdatedAt = e.now()
+		return e.store.Put(ctx, record)
+	}
 	return nil
 }
 
-func (e *Engine) pushOne(ctx context.Context, remote Remote, serverURL string, snapshot map[string]*domain.Map, record *syncstate.Record, result *Result) error {
-	local, ok := snapshot[record.MapUID]
-	if !ok {
+func (e *Engine) pushOne(ctx context.Context, remote Remote, serverURL string, local *domain.Map, record *syncstate.Record, result *Result) error {
+	if local == nil {
 		return e.store.Delete(ctx, record.MapUID)
 	}
 
@@ -641,71 +681,6 @@ func (e *Engine) pushOne(ctx context.Context, remote Remote, serverURL string, s
 		return e.store.Put(ctx, record)
 	}
 	return fmt.Errorf("syncengine: save kept conflicting for %s", record.MapUID)
-}
-
-// ResolveConflict 按用户的决定处理一次冲突。
-//
-// keepLocal 为 true 表示用本地内容覆盖云端，否则用云端内容覆盖本地。
-// 「另存为副本」不需要走这里：它是一次普通的本地新建 + 上传。
-func (e *Engine) ResolveConflict(ctx context.Context, mapUID string, keepLocal bool) error {
-	e.operations.Lock()
-	defer e.operations.Unlock()
-	e.mu.Lock()
-	remote := e.remote
-	e.mu.Unlock()
-	if remote == nil {
-		return ErrNotConnected
-	}
-
-	record, err := e.store.Get(ctx, mapUID)
-	if err != nil {
-		return err
-	}
-	local, err := e.local.GetByUID(ctx, mapUID, e.ownerID)
-	if err != nil {
-		return err
-	}
-
-	if keepLocal {
-		// 拿云端当前版本号做基线，再推一次本地内容。
-		remoteMap, err := remote.GetMap(ctx, record.RemoteUID)
-		if err != nil {
-			return err
-		}
-		document, err := e.transferImages(ctx, remote, local.Document, true)
-		if err != nil {
-			return err
-		}
-		saved, err := remote.Save(ctx, record.RemoteUID, remoteMap.Version, local.Title, document)
-		if err != nil {
-			return err
-		}
-		synced := e.now()
-		record.BaseVersion = saved.Version
-		record.BaseHash = saved.DocumentHash
-		record.BaseLocalHash = hashBytes(local.Document)
-		record.LastSyncedAt = &synced
-		record.State = syncstate.StateSynced
-		record.UpdatedAt = synced
-		return e.store.Put(ctx, record)
-	}
-
-	remoteMap, err := remote.GetMap(ctx, record.RemoteUID)
-	if err != nil {
-		return err
-	}
-	updated, err := e.savePulledMap(ctx, remote, remoteMap, local, e.now())
-	if err != nil {
-		return err
-	}
-	synced := e.now()
-	record.BaseVersion = remoteMap.Version
-	record.BaseHash = remoteMap.DocumentHash
-	record.BaseLocalHash = hashBytes(updated.Document)
-	record.LastSyncedAt = &synced
-	record.State = syncstate.StateSynced
-	record.UpdatedAt = synced
-	return e.store.Put(ctx, record)
 }
 
 // MarkLocalDirty 在本地保存之后调用，把记录标成「有本地改动」。

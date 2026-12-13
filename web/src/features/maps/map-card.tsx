@@ -116,7 +116,6 @@ export function MapCard({ map, actions, busy = false, meta, href, badge, highlig
   const body = (
     <>
       <div className="relative grid aspect-[16/10] place-items-center overflow-hidden border-b border-border/60 bg-secondary/30">
-        {badge ? <div className="absolute left-2 top-2 z-10">{badge}</div> : null}
         {map.thumbnailUrl === '' ? (
           // 还没有缩略图：给一个淡图标而不是空白。空白会让人以为加载失败。
           <Icon name="waypoints" className="size-10 text-muted-foreground/40" strokeWidth={1.2} />
@@ -161,6 +160,7 @@ export function MapCard({ map, actions, busy = false, meta, href, badge, highlig
 
   return (
     <article onContextMenu={onContextMenu} className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card transition hover:border-border hover:shadow-sm focus-within:border-ring">
+      {badge ? <div className="pointer-events-none absolute left-2 top-2 z-10">{badge}</div> : null}
       {target === null ? (
         <div>{body}</div>
       ) : (
@@ -173,7 +173,7 @@ export function MapCard({ map, actions, busy = false, meta, href, badge, highlig
         悬浮才显形，但 focus-within 时也要显形——只写 group-hover 的话，键盘
         用户 Tab 到按钮上时按钮仍然 opacity-0，等于对着空气按回车。
       */}
-      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+      <div className={cn("absolute right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100", badge ? "top-10" : "top-2")}>
         {actions.map((action) => (
           <CardAction key={action.label} {...action} disabled={busy} />
         ))}

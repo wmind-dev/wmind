@@ -20,16 +20,22 @@ const TONES: Record<SourceLabel, string> = {
   offline: 'border-destructive/30 bg-destructive/10 text-destructive',
 };
 
-export function SourceBadge({ kind }: { kind: SourceLabel }) {
+export function SourceBadge({ kind, disabled, pending, onAction }: {
+  kind: SourceLabel; disabled?: boolean; pending?: boolean; onAction?: () => void;
+}) {
   const { t } = useTranslation();
+  const className = cn(
+    'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 shadow-sm backdrop-blur',
+    TONES[kind],
+  );
+  const status = t(`desktop.source.${kind}`);
+  if (!onAction && !pending) return <span className={className}>{status}</span>;
+  const action = kind === 'conflict' ? 'desktop.actions.resolve'
+    : kind === 'local' ? 'desktop.actions.upload' : 'desktop.sync.now';
   return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 shadow-sm backdrop-blur',
-        TONES[kind],
-      )}
-    >
-      {t(`desktop.source.${kind}`)}
-    </span>
+    <button type="button" disabled={disabled || pending} aria-busy={pending || undefined} onClick={onAction}
+      className={cn(className, 'pointer-events-auto transition hover:ring-1 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70')}>
+      {pending ? t('desktop.sync.pending') : <>{status}<span className="underline underline-offset-2">{t(action)}</span></>}
+    </button>
   );
 }
