@@ -4,7 +4,7 @@
     "slug": "wmind-mobile",
     "platforms": ["android", "ios"],
     "experiments": { "tsconfigPaths": false },
-    "icon": "../desktop/resources/icon.png",
+    "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "app.wmind.mobile",
       "supportsTablet": true,
@@ -29,6 +29,12 @@
     "android": {
       "package": "app.wmind.mobile",
       "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/foreground.png",
+        "backgroundImage": "./assets/background.png",
+        "backgroundColor": "#FB4B10",
+        "monochromeImage": "./assets/monochrome.png"
+      },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
       "intentFilters": [{
         "action": "VIEW",
