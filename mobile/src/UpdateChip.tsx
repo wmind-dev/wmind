@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, AppState, Linking, Platform, Pressable, Text } from 'react-native';
+import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
 import { updateChecker, type Update } from './updates';
 import { dim, s, teal } from './ui';
 
 const version = nativeApplicationVersion;
-const check = Platform.OS === 'android' && version ? updateChecker(version) : null;
+const check = Platform.OS === 'android' && version ? updateChecker(version, fetch, Date.now, 8500, supportedCpuArchitectures) : null;
 
 export function useUpdateChip() {
   const [update, show] = useState<Update | null>(null);

@@ -78,3 +78,32 @@ test('offline and timeout leave the last result alone, allowing manual retry', a
   assert.equal((await check())?.version, '1.4.0');
   await assert.rejects(check(true), /timeout/);
 });
+
+test('Android release chooses the exact uploaded split for the device, else a compatible universal APK', async () => {
+  const row = release('1.6.0');
+  const universal = row.assets[0];
+  const split = (abi: string) => ({ ...universal, name: universal.name.replace('release.apk', abi + '.apk'),
+    browser_download_url: universal.browser_download_url.replace('release.apk', abi + '.apk') });
+  const arm64 = split('arm64-v8a'), arm = split('armeabi-v7a');
+  row.assets = [universal, arm, arm64];
+  const chosen = (abis: string[] | null) => findUpdate([row], '1.3.0', abis)?.url;
+  assert.equal(chosen(['arm64-v8a', 'armeabi-v7a']), arm64.browser_download_url);
+  assert.equal(chosen(['armeabi-v7a']), arm.browser_download_url);
+  assert.equal(chosen(['x86_64', 'x86']), universal.browser_download_url);
+  assert.equal(chosen(null), universal.browser_download_url);
+  assert.equal(chosen([]), universal.browser_download_url);
+  row.assets = [arm64];
+  assert.equal(chosen(['armeabi-v7a']), undefined);
+  assert.equal(chosen(null), undefined);
+  row.assets = [{ ...arm64, state: 'starter' }, arm, universal];
+  assert.equal(chosen(['arm64-v8a', 'armeabi-v7a']), universal.browser_download_url);
+  row.assets = [{ ...arm64, browser_download_url: 'https://invalid.example/arm64-v8a.apk' }, universal];
+  assert.equal(chosen(['arm64-v8a']), universal.browser_download_url);
+  row.assets = [universal, arm64];
+  const check = updateChecker('1.3.0', async (url, opts) => {
+    assert.equal(url, 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=100');
+    assert.ok(!JSON.stringify(opts).includes('arm64'));
+    return { ok: true, json: async () => [row, release('1.5.0')] };
+  }, Date.now, 1000, ['arm64-v8a']);
+  assert.equal((await check())?.url, arm64.browser_download_url);
+});
