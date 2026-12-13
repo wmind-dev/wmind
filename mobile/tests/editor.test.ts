@@ -179,3 +179,34 @@ test('1000-node mixed text and image workload: parse, layout, hit-test, edit, re
   t.diagnostic('Node only, not device frame times: parse/layout ' + Math.round(laidOut - start) + 'ms; edit/reflow ' +
     Math.round(performance.now() - beforeEdit) + 'ms');
 });
+
+test('library actions use the selected local revision, never a duplicate title or a changed row', () => {
+  const { library, close } = database(':memory:');
+  try {
+    const doc = newMap('Same');
+    doc.sheets[0].rootTopic.content = { attachments: [{ id: 'f', name: 'notes.txt', data: 'YQ==', kind: 'file', bytes: 1 }] };
+    const first = library.insert(doc);
+    const second = library.insert(doc);
+    const entry = library.list().find(row => row.key === first)!;
+    library.rename(entry, '   ');
+    library.rename(entry, ' Same ');
+    assert.equal(library.snapshot(entry).title, 'Same');
+    library.rename(entry, ' Revised ');
+    const updated = library.list().find(row => row.key === first)!;
+    assert.equal(updated.rev, entry.rev + 1);
+    const snapshot = library.snapshot(updated);
+    assert.equal(snapshot.title, 'Revised');
+    assert.equal(snapshot.sheets[0].rootTopic.title, 'Revised');
+    assert.deepEqual(snapshot.sheets[0].rootTopic.content, doc.sheets[0].rootTopic.content);
+    assert.equal(library.list().find(row => row.key === second)!.title, 'Same');
+    assert.throws(() => library.rename(entry, 'stale'), /conflict/);
+    assert.throws(() => library.snapshot(entry), /conflict/);
+    assert.throws(() => library.remove(entry), /conflict/);
+    const flow = newMap('Plan', templates.find(v => v.uid === 'flowchart'));
+    const key = library.insert(flow);
+    library.rename(library.list().find(row => row.key === key)!, 'Flow');
+    const next = library.snapshot(library.list().find(row => row.key === key)!);
+    assert.equal(next.title, 'Flow');
+    assert.equal(next.sheets[0].rootTopic.title, flow.sheets[0].rootTopic.title);
+  } finally { close(); }
+});

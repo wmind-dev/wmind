@@ -56,13 +56,16 @@ export function AccountButton() {
 const icons: Record<Status, Icon> = {
   unbound: 'cloud', other: 'lock', synced: 'check-circle', pending: 'upload-cloud', modified: 'refresh-cw', conflict: 'alert-triangle',
 };
-export function SynchronizationButton({ entry }: { entry: Entry }) {
+export function useMapSync(entry: Entry) {
   const { open, sync, ready, signedIn } = useContext(Context);
   const { lang, colors } = useUI();
   const t = cloudStrings[lang];
   let state: Status = 'unbound';
   try { if (signedIn && sync) state = sync.status(entry); } catch { /* Local files still work. */ }
   const color = state === 'conflict' ? colors.red : state === 'unbound' || state === 'other' ? colors.dim : colors.accent;
-  return <Button label={t.sync + ' · ' + entry.title + ' · ' + t[state]} testID={'cloud-sync-' + entry.key}
-    icon={icons[state]} color={color} disabled={!ready} action={() => open(entry)} />;
+  return { label: t.sync, status: t[state], icon: icons[state], color, disabled: !ready, action: () => open(entry) };
+}
+export function SynchronizationButton({ entry }: { entry: Entry }) {
+  const { label, status, ...button } = useMapSync(entry);
+  return <Button label={label + ' · ' + entry.title + ' · ' + status} testID={'cloud-sync-' + entry.key} {...button} />;
 }

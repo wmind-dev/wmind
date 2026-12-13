@@ -17,8 +17,8 @@ ERRORS = (
     "Action failed", "Could not save", "Not saved", "Tap to retry",
 )
 HOME = {
-    "en": ("New map", "Import file", "From a template"),
-    "zh": ("新建导图", "导入文件", "从模板开始"),
+    "en": ("New", "Import", "From a template"),
+    "zh": ("新建", "导入", "从模板开始"),
 }
 CHILD = "WmindSmoke"
 ADB = ["adb", "-s", "emulator-5554"]
@@ -132,6 +132,18 @@ def tap(pid, *expected):
     shell("input", "tap", str(x), str(y))
 
 
+def open_after_menu(pid):
+    # The first run chose grid. After restart verify both the persisted mode and the actual map count.
+    x, y = wait_for(pid, "#home-open-0", "#home-more-0", "#home-count", "最近导图 (1)", "#home-view", "切换到列表视图")
+    shell("input", "swipe", str(x), str(y), str(x), str(y), "750")
+    wait_for(pid, "#home-menu-open", "#home-menu-rename", "#home-menu-sync", "#home-menu-share", "#home-menu-delete")
+    screenshot("08-zh-grid-menu")
+    shell("input", "keyevent", "KEYCODE_BACK")
+    # No leaked press or destructive action; both views still open the original map.
+    tap(pid, "#home-view", "#home-open-0", "切换到列表视图")
+    tap(pid, "#home-open-0", "切换到宫格视图", "未命名导图")
+
+
 def diagnostics(pid):
     # Do not retain a raw logcat, UI dump, source map or test APK.
     scope = [f"--pid={pid}"] if pid else ["-b", "crash"]
@@ -200,10 +212,11 @@ def exercise(reopen):
             # System is still English; do not choose Chinese again after restart.
             home(pid, "07-zh-after-restart", "zh", dark=False)
             # The fresh AVD has one map. Its sync button also contains the title.
-            tap(pid, "#home-open-0", "未命名导图")
+            open_after_menu(pid)
         else:
             appearance(pid)
-            tap(pid, "#home-new")
+            tap(pid, "#home-view", "切换到宫格视图")
+            tap(pid, "#home-new", "切换到列表视图")
             tap(pid, "#prompt-done", "#prompt-input", "导图名称", "未命名导图", "完成")
             tap(pid, "#editor-add-child", "#editor-back", "#editor-fit")
             tap(pid, "#prompt-input", "添加子主题")

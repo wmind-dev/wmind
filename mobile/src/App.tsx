@@ -103,6 +103,14 @@ function Workspace() {
             update={update} list={list} load={() => void load()}
             create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
             open={open}
+            rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}
+            shareCopy={entry => protect(() => {
+              if (loading.current) return;
+              const doc = library.snapshot(entry);
+              loading.current = true;
+              void share(doc, lang).catch(e => Alert.alert(t.exportFailed, message(e, lang)))
+                .finally(() => { loading.current = false; });
+            })}
             remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
       {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
         <View style={[s.glass, { padding: 22 }]}><BrandingLoader label={t[busy]} /></View>

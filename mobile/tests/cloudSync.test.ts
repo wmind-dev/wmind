@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { ulid } from '@/editor/model/ids';
 import { newMap } from '../src/documents';
-import { openLibrary, columns, type Storage } from '../src/library';
+import { openLibrary, type Storage } from '../src/library';
 import { CloudClient, type Runtime } from '../src/cloud/client';
 import { openSync } from '../src/cloud/sync';
 import { disposable, origin, memoryVault, serverBinary } from './cloud/server';
@@ -25,8 +25,7 @@ function device(t: TestContext, client: CloudClient) {
     try { return edit.store.getState().doc; } finally { edit.close(); }
   }
   function rename(key: string, title: string) {
-    storage.runSync('UPDATE maps SET rev=rev+1,title=?,updated=?,nodes=?,sheets=?,body=? WHERE key=?',
-      ...columns({ ...read(key), title }), key);
+    lib.rename(lib.list().find(row => row.key === key)!, title);
   }
   return { lib, read, rename, sync, client };
 }

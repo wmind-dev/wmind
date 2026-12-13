@@ -44,3 +44,8 @@ export function createDialogQueue() {
 }
 
 export const GlassAlert = createDialogQueue();
+
+// RN reports content and layout in logical points, sometimes rounded independently.
+export function panelScrolls(viewport: number, content: number, scale: number) {
+  return viewport > 0 && (content - viewport) * Math.max(1, scale) >= 1;
+}
