@@ -36,3 +36,25 @@ export function rebaseFlowNodes(sheet: Sheet, origin: TopicPosition): void {
     topic.position = { x: topic.position.x - origin.x, y: topic.position.y - origin.y };
   }
 }
+
+/** 剪贴板的树不能直接接入流程锚点。展开为自由节点并把树分支转成有向边。 */
+export function pasteFlowNodes(sheet: Sheet, ctx: CommandContext, anchor: Topic, topics: Topic[]) {
+  const select: string[] = [];
+  function append(topic: Topic, parent?: Topic) {
+    const { attached, detached } = topic.children;
+    topic.children = { attached: [], detached: [] };
+    const shape = topic.style?.shape;
+    const supported = shape === 'capsule' || shape === 'diamond' || shape === 'parallelogram' ? shape : 'rect';
+    topic.style = { ...flowStyle(supported), ...topic.style, shape: supported };
+    topic.position = nextFlowPosition(sheet, parent ?? anchor);
+    sheet.floatingTopics.push(topic);
+    if (parent) {
+      sheet.relationships.push({ id: ctx.nextId(), end1Id: parent.id, end2Id: topic.id, title: '', style: flowArrow() });
+    }
+    select.push(topic.id);
+    for (const child of attached) append(child, topic);
+    for (const child of detached) append(child);
+  }
+  for (const topic of topics) append(topic);
+  return { select };
+}

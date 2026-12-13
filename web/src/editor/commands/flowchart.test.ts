@@ -12,7 +12,7 @@ import { addRelationshipCommand, removeAnnotationCommand, renameAnnotationComman
 import { changeTitleCommand } from './document';
 import { addFlowNodeCommand } from './flowchart';
 import { copySheetCommand } from './sheet';
-import { addChildCommand, addSiblingCommand, moveFloatingTopicsCommand, removeTopicsCommand } from './topic';
+import { addChildCommand, addSiblingCommand, moveFloatingTopicsCommand, pasteTopicsCommand, removeTopicsCommand } from './topic';
 
 function fixture() {
   const doc = createDocument();
@@ -110,6 +110,20 @@ describe('流程图', () => {
     expect(current().relationships).toHaveLength(8);
     dispatch(removeTopicsCommand([check.id]));
     expect(current().relationships).toHaveLength(5);
+  });
+
+  it('粘贴到流程起点和后继时不混入子树，导图的父子关系转成有向边', () => {
+    const { sheet, current, dispatch } = fixture();
+    const sample = createDocument().sheets[0]!.rootTopic;
+    sample.children.attached.push(createDocument().sheets[0]!.rootTopic);
+    dispatch(pasteTopicsCommand(sheet.rootTopic.id, [sample]));
+    expect(current().rootTopic.children.attached).toHaveLength(0);
+    expect(current().floatingTopics).toHaveLength(6);
+    const [parent, child] = current().floatingTopics.slice(-2);
+    expect(current().relationships.at(-1)).toMatchObject({ end1Id: parent!.id, end2Id: child!.id });
+    dispatch(pasteTopicsCommand(parent!.id, [sheet.floatingTopics[1]!]));
+    expect(current().floatingTopics.at(-1)!.style?.shape).toBe('diamond');
+    expect(current().floatingTopics).toHaveLength(7);
   });
 
   it('文档标题与流程起点独立，复制时保留模式、重建端点 id；不识别未来版本', () => {

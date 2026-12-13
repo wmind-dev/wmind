@@ -1,5 +1,5 @@
 import { isFlowchart } from '../model/flowchart';
-import { insertFlowNode, rebaseFlowNodes } from './flowchart';
+import { insertFlowNode, pasteFlowNodes, rebaseFlowNodes } from './flowchart';
 /**
  * 主题（节点）相关命令。
  *
@@ -399,11 +399,12 @@ export function pasteTopicsCommand(parentId: string, topics: readonly Topic[]): 
     label: topics.length > 1 ? `粘贴 ${topics.length} 个主题` : '粘贴主题',
     apply(draft, ctx): CommandResult | void {
       const found = findTopic(draft, parentId);
-      if (!found || found.isFloating || topics.length === 0) return;
+      if (!found || topics.length === 0 || (found.isFloating && !isFlowchart(found.sheet))) return;
 
       const pasted = topics.map((topic) =>
         cloneTopic(topic, { nextId: ctx.nextId, keepCollapsed: false }),
       );
+      if (isFlowchart(found.sheet)) return pasteFlowNodes(found.sheet, ctx, found.topic, pasted);
       found.topic.collapsed = false;
       found.topic.children.attached.push(...pasted);
       return { select: pasted.map((t) => t.id) };
