@@ -26,3 +26,6 @@ Host-side file provider doubles exercise cancellation, preexisting data, short w
 
 ## Rich topic parity
 The [touch editor](2026-12-13-wmind-native-touch-editor.md) and static exports share marker symbols and colors, attachment display names, line spacing and built-in artwork positions. Only exact local artwork assets qualify for nested SVGs. Formula source may contain arbitrary SVG, so static exports use a symbol and request confirmation rather than interpreting it. Keep a Wmind source copy for editable math and original attachments.
+
+## Unsaved recovery
+The failed-save exit action also strips temporary share proofs, uses the same filename rules and checks byte counts before handing a copy to the system. Reusing the regular export limits would be simpler, but it can block the last route to rescue changes after a size-limit save failure. Only this in-memory rescue copy may exceed the normal 12 MiB file budget; split such a file on desktop before bringing it back to mobile. A chooser dismissal is not consent to discard edits.

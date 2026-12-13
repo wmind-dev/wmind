@@ -14,7 +14,8 @@ import { addSheetCommand } from '@/editor/commands/sheet';
 import { addChildCommand, addSiblingCommand, removeTopicsCommand, toggleCollapseCommand, renameTopicCommand } from '@/editor/commands/topic';
 import { addFlowNodeCommand } from '@/editor/commands/flowchart';
 import { createEditorStore } from '@/editor/store/editor-store';
-import { decodeMap, importMap, exportName, maxBytes, newMap, templates, templateName } from '../src/documents';
+import { fileName } from '../src/export/file';
+import { decodeMap, importMap, maxBytes, newMap, templates, templateName } from '../src/documents';
 import { openLibrary, type Storage } from '../src/library';
 import { fit, hit, pinch, sceneFor, world } from '../src/geometry';
 
@@ -143,7 +144,7 @@ test('invalid or oversized native files fail before library writes', async () =>
   await assert.rejects(importMap('corrupt.wmind', strToU8('{"format":"wmind","sheets":[]}')));
   assert.throws(() => decodeMap(JSON.stringify({ ...newMap('a'), formatVersion: '77.0' })));
   assert.throws(() => decodeMap('['.repeat(500) + ']'.repeat(500)));
-  assert.equal(exportName('../../中文/标题'), '______中文_标题.wmind');
+  assert.equal(fileName('../../中文/标题', 'wmind'), '______中文_标题.wmind');
 });
 
 test('zoom keeps the point beneath the moving fingers fixed', () => {

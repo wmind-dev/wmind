@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'node:module';
-import { newMap } from '../src/documents';
+import { maxBytes, newMap } from '../src/documents';
 import { documentFile, ExportError } from '../src/export/file';
 import { exportStrings } from '../src/export/strings';
 
@@ -15,12 +15,13 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     uri: string;
     constructor(dir: Directory, name: string) { this.uri = dir.uri + '/' + name; }
     get size() { return saved.get(this.uri)?.length ?? 0; }
-    create(options: { overwrite: boolean }) {
+    create(options = { overwrite: false }) {
       assert.equal(options.overwrite, false);
       assert.equal(saved.has(this.uri), false);
       saved.set(this.uri, new Uint8Array());
     }
-    write(bytes: Uint8Array) {
+    write(data: Uint8Array | string) {
+      const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
       assert.equal(this.size, 0);
       saved.set(this.uri, mode === 'truncate' ? bytes.slice(0, 2) : bytes);
     }
@@ -28,7 +29,7 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
   class Directory {
     uri: string;
     constructor(path: string, name: string) { this.uri = path + '/' + name; }
-    create(options: { overwrite: boolean }) { assert.equal(options.overwrite, false); }
+    create(options = { overwrite: false }) { assert.equal(options.overwrite, false); }
     static async pickDirectoryAsync() {
       if (mode === 'cancel') throw { code: 'ERR_PICKER_CANCELLED' };
       if (mode === 'denied') throw { code: 'ERR_PERMISSION' };
@@ -43,6 +44,7 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     }
   }
   const overrides = {
+    'expo-document-picker': {},
     'expo-file-system': { File, Directory, Paths: { cache: 'file:///cache' } },
     'expo-sharing': {
       isAvailableAsync: async () => available,
@@ -76,6 +78,25 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     assert.match(sent[2].uri, /\.opml$/);
     assert.equal(sent[2].UTI, undefined);
     assert.equal(sent[2].mimeType, undefined);
+
+    // App → failed local save → Export first must remain available above the
+    // local size limit, but must never bypass share-proof removal or short-write checks.
+    const { share } = require('../src/files') as typeof import('../src/files');
+    const root = doc.sheets[0].rootTopic;
+    const path = '/uploads/file_1_0123456789abcdef0123456789abcdef.png';
+    root.image = { width: 24, height: 24, src: path + '?access=proof&share=secret&other=value' };
+    root.notes.plain = 'x'.repeat(maxBytes);
+    await share(doc, 'en');
+    const rescue = saved.get(sent[3].uri)!;
+    assert.ok(rescue.byteLength > maxBytes);
+    const recovered = JSON.parse(new TextDecoder().decode(rescue)).sheets[0].rootTopic;
+    assert.equal(recovered.image.src, path + '?other=value');
+    assert.equal(recovered.notes.plain.length, maxBytes);
+    assert.match(root.image.src, /proof/);
+    mode = 'truncate';
+    await assert.rejects(share(doc), ExportError);
+    assert.equal(sent.length, 4);
+
   } finally {
     for (const key of Object.keys(overrides)) delete require.cache[require.resolve(key)];
   }

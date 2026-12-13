@@ -115,7 +115,3 @@ export async function importMap(fileName: string, bytes: Uint8Array, lang: Langu
   if (Object.keys(result.unsupported).length) warnings.push(strings[lang].unsupported);
   return { document: result.document, warnings };
 }
-
-export function exportName(title: string) {
-  return (title.replace(/[^\p{L}\p{N} _-]/gu, '_').trim().slice(0, 64) || 'Wmind') + '.wmind';
-}

@@ -47,9 +47,12 @@ export function fileName(title: string, format: Format, suffix = '') {
   return base + suffix + '.' + (format === 'jpeg' ? 'jpg' : format);
 }
 
-export function packageFile(doc: WmindDocument, format: Format, bytes: Uint8Array, missingImages = 0) {
+function filePayload(doc: WmindDocument, format: Format, bytes: Uint8Array, missingImages = 0) {
   const [label, mimeType, UTI] = formats[format];
-  return { format, name: fileName(doc.title, format), label, mimeType, UTI, bytes: checked(bytes), missingImages };
+  return { format, name: fileName(doc.title, format), label, mimeType, UTI, bytes, missingImages };
+}
+export function packageFile(doc: WmindDocument, format: Format, bytes: Uint8Array, missingImages = 0) {
+  return filePayload(doc, format, checked(bytes), missingImages);
 }
 export type ExportFile = ReturnType<typeof packageFile>;
 
@@ -63,13 +66,19 @@ export function inlineImage(src: string) {
 // Temporary share proofs are transport details, not part of a portable map.
 // Leave all user text, third-party links and embedded files alone.
 function serialize(doc: WmindDocument) {
-  return encode(JSON.stringify(doc, (key, value) =>
-    (key === 'src' || key === 'href') && typeof value === 'string' ? withoutShareCredentials(value) : value));
+  return JSON.stringify(doc, (key, value) =>
+    (key === 'src' || key === 'href') && typeof value === 'string' ? withoutShareCredentials(value) : value);
+}
+
+// Save itself may have failed because the live document exceeds mobile limits.
+// The last-chance copy is for desktop recovery; never drop user content to make it fit.
+export function recoveryFile(doc: WmindDocument): ExportFile {
+  return filePayload(doc, 'wmind', encoder.encode(serialize(doc)));
 }
 
 export function documentFile(doc: WmindDocument, sheetId: string, format: DocumentFormat, lang: Language, scope: Scope) {
   checkDocument(doc);
-  const source = serialize(doc);
+  const source = encode(serialize(doc));
   if (format === 'wmind') return packageFile(doc, format, source);
 
   const copy: WmindDocument = JSON.parse(new TextDecoder().decode(source));

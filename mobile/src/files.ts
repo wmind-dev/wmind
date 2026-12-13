@@ -1,16 +1,18 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { getDocumentAsync } from 'expo-document-picker';
-import { isAvailableAsync, shareAsync } from 'expo-sharing';
+import { shareFile } from './export/native';
+import { ExportError, recoveryFile } from './export/file';
+import { exportStrings } from './export/strings';
 import type { WmindDocument } from '@/editor/model/types';
-import { ulid } from '@/editor/model/ids';
 import { DocumentParseError } from '@/editor/model/validate';
 import { isImportError } from '@/editor/import/errors';
-import { exportName, importMap, maxBytes, translations } from './documents';
+import { importMap, maxBytes, translations } from './documents';
 import { strings } from './strings';
 import type { Language } from './appearance';
 
 export function message(e: unknown, lang: Language = 'zh') {
   const t = strings[lang];
+  if (e instanceof ExportError) return exportStrings[lang][e.reason];
   if (isImportError(e)) return translations(lang)('import.error.' + e.code, { ...e.params, defaultValue: t.invalidMap });
   if (e instanceof DocumentParseError) return e.message.includes('formatVersion') || e.message.includes('高于') ? t.laterFormat : t.invalidMap;
   if (e instanceof SyntaxError) return t.invalidMap;
@@ -39,11 +41,6 @@ export async function loadFile(uri?: string, lang: Language = 'zh') {
 }
 
 export async function share(doc: WmindDocument, lang: Language = 'zh') {
-  if (!(await isAvailableAsync())) throw Error('unavailable');
-  const dir = new Directory(Paths.cache, 'share-' + ulid());
-  dir.create();
-  const file = new File(dir, exportName(doc.title));
-  file.create();
-  file.write(JSON.stringify(doc));
-  await shareAsync(file.uri, { UTI: 'app.wmind.document', mimeType: 'application/x-wmind', dialogTitle: strings[lang].share });
+  // Wmind keeps the same UTI and extension on both platforms.
+  await shareFile(recoveryFile(doc), strings[lang].share, false);
 }
