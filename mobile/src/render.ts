@@ -88,7 +88,7 @@ function shape(c: SkCanvas, box: Rect, style: ComputedStyle, p: SkPaint) {
 }
 
 // No fetching file://, content:// or network URLs embedded in a document.
-function imageBox(c: SkCanvas, x: number, y: number, w: number, h: number, src: string, budget: { pixels: number }) {
+function imageBox(c: SkCanvas, x: number, y: number, w: number, h: number, src: string, budget: ImageBudget) {
   const area = Skia.XYWHRect(x, y, w, h);
   const match = src.length < 7_000_000 && /^data:image\/(?:png|jpeg|webp|gif);base64,([a-zA-Z0-9+/=]+)$/.exec(src);
   if (match && budget.pixels > 0) {
@@ -101,12 +101,16 @@ function imageBox(c: SkCanvas, x: number, y: number, w: number, h: number, src: 
       }
     } catch { /* Corrupt image: retain its frame rather than failing the entire map. */ }
   }
+  budget.missing++;
   c.drawRRect(Skia.RRectXY(area, 6, 6), paint('#e6edf5'));
   label(c, '图片', x + w / 2, y + h / 2, '#576677', Math.min(w / 2, 12));
 }
 
+// Exports share the image budget across sheets and report every placeholder.
+type ImageBudget = { pixels: number; missing: number };
+
 // One display list per document change. Camera updates only move the Skia Group.
-export function record(scene: Scene) {
+export function record(scene: Scene, exportBudget?: ImageBudget) {
   const { layout, bounds, annotations } = scene;
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording(Skia.XYWHRect(bounds.x - 64, bounds.y - 64, bounds.width + 128, bounds.height + 128));
@@ -138,7 +142,7 @@ export function record(scene: Scene) {
     canvas.drawRRect(Skia.RRectXY(rect(b), 7, 7), paint(style.fill));
     label(canvas, lines.join('\n'), b.x + b.width / 2, b.y + b.height / 2, style.textColor, style.fontSize, style.fontWeight);
   }
-  const budget = { pixels: 8_000_000 };
+  const budget = exportBudget ?? { pixels: 8_000_000, missing: 0 };
   for (const [id, box] of layout.boxes) {
     const s = layout.styles.get(id)!, sz = layout.sizes.get(id)!;
     if (s.fill && s.fillPattern !== 'none' && s.shape !== 'underline') shape(canvas, box, s, paint(s.fill));
@@ -162,7 +166,7 @@ export function record(scene: Scene) {
       canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, badge.width, badge.height), 6, 6), paint('#e6edf5'));
       label(canvas, badge.lines.join('\n'), x + badge.width / 2, y + badge.height / 2, '#394b68', 11);
     }
-    if (box.hiddenChildren) {
+    if (!exportBudget && box.hiddenChildren) {
       const x = box.x + (box.side === 'left' ? -10 : box.width + 10), y = box.y + box.height / 2;
       canvas.drawCircle(x, y, 11, paint('#415c99'));
       label(canvas, String(box.hiddenChildren), x, y, '#ffffff', 9, 600);

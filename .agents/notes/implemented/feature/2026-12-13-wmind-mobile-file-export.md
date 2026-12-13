@@ -13,3 +13,8 @@ A forked serializer would eliminate browser initialization code but risks diverg
 
 ## Consequences
 Source formats may include embedded files and notes, even under collapsed branches. Other XMind clients need not recognize Wmind extensions. Retain the original when exporting a lossy format. Host tests inspect raw XMind styles/resources with browser atob disabled, re-import mixed Chinese and English sheets, and exercise filename and size boundaries.
+
+## Static rendering
+Use export content bounds and native measurements, not screen pixels. SVG serializes escaped vector shapes, paths and labels, with optional inline raster images, never external URLs, user-authored SVG or embedded attachment bytes. PDF uses the [desktop single-image encoding](../architecture/2026-10-21-wmind-pdf-export.md). PNG and JPEG replay the editor's actual Skia display list onto a bounded CPU surface, without the viewport, selection or collapse buttons. The shared export image budget reports corrupt, missing or oversized raster images rather than leaving unexplained placeholders. More than 6 million pixels or a side above 8192 pixels is rejected before surface allocation. SVG uses system fonts instead of desktop browser font embedding, so glyph fallback and spacing may differ.
+
+The locked Skia CanvasKit full build enables a CPU host test with actual PNG and JPEG codecs plus the native JSI source contract. It is not a substitute for a device test of the mobile OS, fonts or share picker. A screenshot would need less memory but clip to the viewport and include editor controls.
