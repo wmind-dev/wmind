@@ -1,0 +1,18 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "types": ["node", "react"],
+    "strict": true, "resolveJsonModule": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@/*": ["../web/src/*"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
+      "virtual:wmind-public-assets": ["./src/publicAssets.ts"],
+      "immer": ["./node_modules/immer"],
+      "i18next": ["./node_modules/i18next"],
+      "fflate": ["./node_modules/fflate"],
+      "zustand/*": ["./node_modules/zustand/*"]
+    }
+  },
+  "include": ["src", "index.ts", "tests"]
+}

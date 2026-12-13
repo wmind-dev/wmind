@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Wmind",
+    "slug": "wmind-mobile",
+    "platforms": ["android", "ios"],
+    "experiments": { "tsconfigPaths": false },
+    "icon": "../desktop/resources/icon.png",
+    "ios": {
+      "bundleIdentifier": "app.wmind.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleDocumentTypes": [{
+          "CFBundleTypeName": "Wmind",
+          "LSHandlerRank": "Owner",
+          "CFBundleTypeRole": "Viewer",
+          "LSItemContentTypes": ["app.wmind.document"]
+        }],
+        "UTExportedTypeDeclarations": [{
+          "UTTypeIdentifier": "app.wmind.document",
+          "UTTypeConformsTo": ["public.json"],
+          "UTTypeDescription": "Wmind",
+          "UTTypeTagSpecification": {
+            "public.filename-extension": ["wmind"],
+            "public.mime-type": ["application/x-wmind"]
+          }
+        }]
+      }
+    },
+    "android": {
+      "package": "app.wmind.mobile",
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "intentFilters": [{
+        "action": "VIEW",
+        "category": ["DEFAULT"],
+        "data": [{"scheme": "content", "mimeType": "application/x-wmind"}]
+      }]
+    },
+    "plugins": ["expo-sqlite", "expo-font", "expo-localization"]
+  }
+}

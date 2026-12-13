@@ -1,0 +1,14 @@
+.expo/
+node_modules/
+dist/
+ios/
+android/
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+*.pem
+*.ipa
+*.apk
+*.aab
+.env*
