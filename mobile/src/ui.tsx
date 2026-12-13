@@ -1,11 +1,15 @@
-import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
+import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
 import Feather from '@expo/vector-icons/Feather';
-import { languageFor, palette, savedLanguage, saveLanguage, type Language, type LanguageMode } from './appearance';
+import { layoutFor, languageFor, palette, savedLanguage, saveLanguage, type Language, type LanguageMode } from './appearance';
 import { strings } from './strings';
+
+import { GlassAlert } from './dialogs';
+export { GlassAlert };
+export const useResponsive = () => layoutFor(useWindowDimensions());
 
 export type Icon = ComponentProps<typeof Feather>['name'];
 function makeStyles(c: ReturnType<typeof palette>) {
@@ -57,13 +61,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
     change(value);
     if (!saveLanguage(Storage, value)) {
       const t = strings[languageFor(value, locales.map(l => l.languageCode))];
-      Alert.alert(t.language, t.temporary);
+      GlassAlert.alert(t.language, t.temporary);
     }
   }, [locales]);
   const colors = useMemo(() => palette(dark, solid), [dark, solid]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const value = useMemo(() => ({ colors, s: styles, lang, mode, setMode }), [colors, styles, lang, mode, setMode]);
-  return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
+  return <UIContext.Provider value={value}><DialogHost>{children}</DialogHost></UIContext.Provider>;
 }
 
 // Reuse the actual brand gradient as a native bitmap. No extra GPU canvas, blur or native module.
@@ -107,8 +111,12 @@ export function BrandButton({ label, action, disabled, icon, testID }: Omit<Butt
 
 export function Panel({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const inset = useSafeAreaInsets();
+  const [host] = useState(() => Symbol());
+  const reduceMotion = useMotionPreference();
+  const dismiss = () => { const front = GlassAlert.current(host); if (front && !front.toast) GlassAlert.choose(front); else close(); };
   const { s, colors, lang } = useUI();
-  return <Modal transparent animationType="slide" onRequestClose={close}>
+  return <Modal transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={dismiss}>
+    <DialogHost id={host}>
     <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.veil,
       paddingHorizontal: 9, paddingBottom: Math.max(10, inset.bottom) }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
@@ -121,6 +129,7 @@ export function Panel({ title, close, children }: { title: string; close: () => 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>{children}</ScrollView>
       </View>
     </KeyboardAvoidingView>
+    </DialogHost>
   </Modal>;
 }
 
@@ -128,8 +137,10 @@ export type Request = { label: string; initial?: string; multiline?: boolean; su
 export function Prompt({ request, close }: { request: Request; close: () => void }) {
   const { s, colors, lang } = useUI();
   const [value, set] = useState(request.initial ?? '');
+  const submitted = useRef(false);
   const confirm = () => {
-    if (!value.trim()) return;
+    if (!value.trim() || submitted.current) return;
+    submitted.current = true;
     close();
     request.submit(value.trim());
   };
@@ -143,5 +154,69 @@ export function Prompt({ request, close }: { request: Request; close: () => void
 }
 export function confirmRemoval(title: string, description: string, remove: () => void, lang: Language = 'zh') {
   const t = strings[lang];
-  Alert.alert(title, description, [{ text: t.cancel, style: 'cancel' }, { text: t.remove, style: 'destructive', onPress: remove }]);
+  GlassAlert.alert(title, description, [{ text: t.cancel, style: 'cancel' }, { text: t.remove, style: 'destructive', onPress: remove }]);
+}
+
+function useMotionPreference() {
+  const [reduced, set] = useState(true);
+  useEffect(() => {
+    let pending = true;
+    const handler = AccessibilityInfo.addEventListener('reduceMotionChanged', v => { pending = false; set(v); });
+    void AccessibilityInfo.isReduceMotionEnabled().then(v => { if (pending) set(v); }).catch(() => {});
+    return () => { pending = false; handler.remove(); };
+  }, []);
+  return reduced;
+}
+
+function DialogHost({ id, children }: { id?: symbol; children: ReactNode }) {
+  const { s, colors, lang } = useUI();
+  const inset = useSafeAreaInsets();
+  const title = useRef<React.ComponentRef<typeof Text>>(null);
+  useEffect(() => { if (id) return GlassAlert.attach(id); }, [id]);
+  const item = useSyncExternalStore(GlassAlert.subscribe, () => GlassAlert.current(id));
+  const blocking = !!item && !item.toast;
+  useEffect(() => {
+    if (!item) return;
+    if (item.toast) {
+      const timer = setTimeout(() => GlassAlert.choose(item), 3500);
+      return () => clearTimeout(timer);
+    }
+    Keyboard.dismiss();
+    const frame = requestAnimationFrame(() => {
+      if (title.current) AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
+    });
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { GlassAlert.choose(item); return true; });
+    return () => { cancelAnimationFrame(frame); back.remove(); };
+  }, [item]);
+  const dismiss = () => { if (item) GlassAlert.choose(item); };
+  return <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} accessibilityElementsHidden={blocking}
+      importantForAccessibility={blocking ? 'no-hide-descendants' : 'auto'}>{children}</View>
+    {item && (item.toast
+      ? <View pointerEvents="none" style={[s.glass, { position: 'absolute', bottom: inset.bottom + 24,
+          alignSelf: 'center', maxWidth: '90%', paddingVertical: 12, paddingHorizontal: 20 }]}>
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.body}>{item.title}</Text>
+        </View>
+      : <View accessibilityViewIsModal onAccessibilityEscape={dismiss}
+          style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.veil,
+            paddingTop: inset.top + 10, paddingBottom: inset.bottom + 10, paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
+          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
+          <View style={[s.glass, { width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28 }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 10 }}>
+              <Text ref={title} accessibilityRole="header" style={[s.h2, { textAlign: 'center' }]}>{item.title}</Text>
+              {item.message ? <Text style={[s.body, { textAlign: 'center', marginBottom: 8 }]}>{item.message}</Text> : null}
+              {(item.buttons.length ? item.buttons : [{ text: strings[lang].done }]).map((b, i) => {
+                const label = b.text ?? strings[lang].done;
+                const action = () => GlassAlert.choose(item, b);
+                if (!b.style || b.style === 'default') return <BrandButton key={i} label={label} action={action} />;
+                return <Pressable key={i} accessibilityRole="button" onPress={action}
+                  style={({ pressed }) => ({ minHeight: 48, padding: 12, borderRadius: 24, alignItems: 'center',
+                    justifyContent: 'center', backgroundColor: pressed ? colors.pressed : colors.field })}>
+                  <Text style={[s.body, { fontWeight: '700', color: b.style === 'destructive' ? colors.red : colors.ink }]}>{label}</Text>
+                </Pressable>;
+              })}
+            </ScrollView>
+          </View>
+        </View>)}
+  </View>;
 }

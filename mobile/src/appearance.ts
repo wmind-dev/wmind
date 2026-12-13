@@ -36,3 +36,9 @@ export function palette(dark: boolean, solid = false) {
   return { ...colors, dark, onAccent: '#ffffff', brand: '#bd2c09', shade: '#7600007d',
     glass: solid ? colors.card : dark ? '#282524f5' : '#fffffff5' };
 }
+
+// Based on the current window, not the device or orientation. Leave space for large text.
+export function layoutFor({ width, height, fontScale }: { width: number; height: number; fontScale: number }) {
+  const usable = width / Math.max(1, fontScale);
+  return { width, height, fontScale, compact: usable < 360, wide: usable >= 720, landscape: width > height, widthLimit: 1120 };
+}
