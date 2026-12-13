@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Wmind 是开源的思维导图工具。桌面版支持离线编辑和本地保存，可连接自托管服务器同步。下载 macOS、Windows、Linux 版或部署 Web 版。">
+  <meta name="theme-color" content="#ffffff">
+  <title>Wmind · 可以离线使用的开源思维导图</title>
+  <link rel="icon" type="image/webp" href="./assets/wmind.webp">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./downloads.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="wrap">
+    <a class="brand" href="#top"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <nav aria-label="主导航">
+      <a href="#features">功能介绍</a>
+      <a href="#sync">同步与分享</a>
+      <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">使用手册</a>
+    </nav>
+    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="GitHub 源码">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+    <a class="get" href="#download">下载</a>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="intro wrap">
+        <h1 id="headline">让想法<span>自然展开</span></h1>
+        <p>免费开源的思维导图，无会员限制。<br class="phone">离线也能编辑，数据保存在本机。</p>
+        <div class="actions">
+          <a class="primary" href="#download">下载 Wmind</a>
+          <a class="secondary" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">自托管 Web 版</a>
+        </div>
+      </div>
+      <a class="screenshot editor" href="./assets/editor.webp" aria-label="查看 Wmind 编辑器大图">
+        <img src="./assets/editor.webp" fetchpriority="high" width="1600" height="1000" alt="Wmind 编辑器中一张产品发布计划导图，六个分支连接研究、设计、研发等任务，配色面板在右侧">
+      </a>
+    </section>
+
+    <section class="wrap story playground" id="features" aria-labelledby="feature-title">
+      <div class="copy">
+        <h2 id="feature-title">同一个想法，<br>换个角度看。</h2>
+        <p>用思维导图发散想法，用逻辑图梳理细节。9 种布局、19 套配色可选，也可以把喜欢的样式存成自己的主题。</p>
+        <fieldset class="layouts">
+          <legend class="sr">切换布局示例</legend>
+          <label><input type="radio" name="layout" value="mind" checked>思维导图</label>
+          <label><input type="radio" name="layout" value="logic">逻辑图</label>
+          <label><input type="radio" name="layout" value="org">组织架构图</label>
+        </fieldset>
+      </div>
+      <div class="demo">
+        <svg viewBox="0 0 600 300" role="img" aria-label="示例：周末露营，包括行程、营地、装备和菜单">
+          <g class="paths mind">
+            <path class="a" d="M270 150C241 150 241 78 175 78H64"/>
+            <path class="b" d="M330 150C359 150 359 78 425 78H536"/>
+            <path class="c" d="M270 150C241 150 241 222 175 222H64"/>
+            <path class="d" d="M330 150C359 150 359 222 425 222H536"/>
+          </g>
+          <g class="paths logic">
+            <path class="a" d="M142 150C220 150 205 45 290 45H500"/>
+            <path class="b" d="M142 150C220 150 205 115 290 115H500"/>
+            <path class="c" d="M142 150C220 150 205 185 290 185H500"/>
+            <path class="d" d="M142 150C220 150 205 255 290 255H500"/>
+          </g>
+          <g class="paths org">
+            <path class="a" d="M300 45V80Q300 90 290 90H85Q75 90 75 100V240"/>
+            <path class="b" d="M300 45V80Q300 90 290 90H235Q225 90 225 100V240"/>
+            <path class="c" d="M300 45V80Q300 90 310 90H365Q375 90 375 100V240"/>
+            <path class="d" d="M300 45V80Q300 90 310 90H515Q525 90 525 100V240"/>
+          </g>
+          <defs>
+            <rect id="topic" x="-37" y="-23" width="74" height="46" rx="12"/>
+            <rect id="detail" x="-53" y="-21" width="106" height="42" rx="10" fill="white" stroke="#c8c9cf"/>
+          </defs>
+          <g class="node root"><rect x="-65" y="-27" width="130" height="54" rx="12" fill="white"/><text y="9">周末露营</text></g>
+          <g class="node a"><use href="#topic"/><text y="7">行程</text></g>
+          <g class="node b"><use href="#topic"/><text y="7">营地</text></g>
+          <g class="node c"><use href="#topic"/><text y="7">装备</text></g>
+          <g class="node d"><use href="#topic"/><text y="7">菜单</text></g>
+          <g class="node a leaf"><use href="#detail"/><text y="7">周六出发</text></g>
+          <g class="node b leaf"><use href="#detail"/><text y="7">湖边松林</text></g>
+          <g class="node c leaf"><use href="#detail"/><text y="7">帐篷睡袋</text></g>
+          <g class="node d leaf"><use href="#detail"/><text y="7">野餐烧烤</text></g>
+        </svg>
+        <fieldset class="palettes">
+          <legend class="sr">切换配色示例</legend>
+          <label class="dawn"><input type="radio" name="palette" value="dawn" checked>黎明</label>
+          <label class="rose"><input type="radio" name="palette" value="rose">玫瑰</label>
+          <label class="island"><input type="radio" name="palette" value="island">岛屿</label>
+        </fieldset>
+      </div>
+    </section>
+
+    <div class="wrap tools">
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3m10 0h3a2 2 0 0 1 2 2v3m0 10v3a2 2 0 0 1-2 2h-3m-10 0H6a2 2 0 0 1-2-2v-3M9 10h10M9 14h10M9 18h6"/></svg>
+        <h3>从大纲切回画布</h3>
+        <p>先在大纲里写下要点，再回到画布拖动分支。两种视图同步更新，一份文档还能放下多张画布。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 24H5a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h4m5 16h9a2 2 0 0 0 2-2V9l-6-6h-5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2ZM19 3v6h6m-9 5h5m-5 4h3"/></svg>
+        <h3>导入旧图，导出新稿</h3>
+        <p>导入或导出 XMind、Markdown 和 OPML 文件。做汇报时，把导图存为 PNG、JPEG、SVG 或 PDF。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12 4c1.5 7 3 9 10 10-7 1.5-8.5 3-10 10C10.5 17 9 15.5 2 14c7-1 8.5-3 10-10ZM22 2v6m-3-3h6m-2 15v5m-2.5-2.5h5"/></svg>
+        <h3>按需接入 AI 和 MCP</h3>
+        <p>启用 AI 后，所选素材会发给你配置的模型，生成可编辑的导图。也可通过 MCP 授权 AI 客户端读写导图。</p>
+      </article>
+    </div>
+
+    <section class="wrap story sharing" id="sync" aria-labelledby="sync-title">
+      <div class="copy">
+        <h2 id="sync-title">先存在本地，<br>需要时再同步。</h2>
+        <p>桌面版不用注册就能开始。连接自己的 Wmind 服务器后，导图和图片可以双向同步，换台电脑继续编辑。</p>
+        <p>想请别人看看？发一条只读链接，设置密码和有效期。访客能否下载、能否查看备注，都由你决定。</p>
+        <a class="text-link" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">查看自托管指南</a>
+      </div>
+      <div class="share-frame">
+        <a class="screenshot" href="./assets/share.webp" aria-label="查看只读分享页大图">
+          <img src="./assets/share.webp" width="1600" height="1000" fetchpriority="low" alt="产品发布计划的只读分享页，访客可切换画布、缩放查看分支">
+        </a>
+      </div>
+    </section>
+
+    <section class="downloads" id="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <h2 id="download-title">下载 Wmind</h2>
+        <p class="version">
+          <a id="release" href="https://github.com/woliubang256/wmind/releases/tag/desktop-v1.2.0">桌面版 v1.2.0</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/woliubang256/wmind/releases">所有版本</a>
+        </p>
+        <div class="platforms">
+          <article>
+            <h3>
+              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M15 8C14 4 19 0 22 0c0 4-3 8-7 8Zm11 3c-4-5-8-2-11-1-3 0-4-2-7-1-11 2-6 19 0 22 2 1 5-1 7-1s5 2 7 1c2-1 4-5 5-8-5-2-6-8-1-12Z"/></svg>
+              macOS
+            </h3>
+            <p>磁盘映像 · DMG</p>
+            <div>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/Wmind-1.2.0-arm64.dmg" aria-label="下载 macOS Apple Silicon">Apple Silicon</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/Wmind-1.2.0-amd64.dmg" aria-label="下载 macOS Intel">Intel</a>
+            </div>
+          </article>
+          <article>
+            <h3>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1 1h14v14H1zM17 1h14v14H17zM1 17h14v14H1zM17 17h14v14H17z"/></svg>
+              Windows
+            </h3>
+            <p>安装版 · EXE</p>
+            <div>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind-setup-1.2.0-amd64.exe" aria-label="下载 Windows 安装版 x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind-setup-1.2.0-arm64.exe" aria-label="下载 Windows 安装版 ARM64">ARM64</a>
+            </div>
+            <p>免安装版 · ZIP</p>
+            <div>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/Wmind-1.2.0-windows-amd64.zip" aria-label="下载 Windows 免安装版 x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/Wmind-1.2.0-windows-arm64.zip" aria-label="下载 Windows 免安装版 ARM64">ARM64</a>
+            </div>
+          </article>
+          <article>
+            <h3>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 22c-1-6 5-9 5-14 0-9 12-9 12 0 0 6 6 8 5 14m-11-9-4-3 4-2 4 2Zm-4 15q4 2 8 0M2 27l4-6q3-3 6 3t-2 6ZM30 27l-4-6q-3-3-6 3t2 6Z"/><circle cx="14" cy="6" r="1.2"/><circle cx="18" cy="6" r="1.2"/></svg>
+              Linux
+            </h3>
+            <p>Debian / Ubuntu · DEB</p>
+            <div>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind_1.2.0_amd64.deb" aria-label="下载 Linux DEB x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind_1.2.0_arm64.deb" aria-label="下载 Linux DEB ARM64">ARM64</a>
+            </div>
+            <p>通用压缩包 · TAR.GZ</p>
+            <div>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind-1.2.0-linux-amd64.tar.gz" aria-label="下载 Linux TAR.GZ x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.2.0/wmind-1.2.0-linux-arm64.tar.gz" aria-label="下载 Linux TAR.GZ ARM64">ARM64</a>
+            </div>
+          </article>
+        </div>
+        <div class="web">
+          <div><h3>在浏览器里使用 Wmind</h3>
+          <p>用 Docker Compose 部署 Web 版，支持 SQLite 和 PostgreSQL。</p></div>
+          <a class="secondary" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">部署指南</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT 许可证</a>
+    <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">使用手册</a>
+    <a href="https://github.com/woliubang256/wmind/issues">反馈问题</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 350" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+  <g stroke="#ffb291">
+    <path d="M-10 12H70Q96 12 96 38V95Q96 122 122 122H215C285 122 276 171 344 171H380"/>
+    <path d="M-10 76H65Q96 76 96 97"/>
+    <circle cx="380" cy="171" r="5" fill="#fff"/>
+  </g>
+  <g stroke="#8cd9c9">
+    <path d="M-10 263H110C186 263 210 230 278 230H322"/>
+    <path d="M-10 337H50Q81 337 81 306V291Q81 263 105 263"/>
+    <circle cx="322" cy="230" r="5" fill="#fff"/>
+  </g>
+  <g stroke="#e1b1f2">
+    <path d="M1060 171H1089C1170 171 1150 84 1240 84H1450"/>
+    <path d="M1293 84Q1320 84 1320 57V42Q1320 12 1350 12H1450"/>
+    <circle cx="1060" cy="171" r="5" fill="#fff"/>
+  </g>
+  <g stroke="#9ecdff">
+    <path d="M1115 232H1142C1210 232 1215 249 1294 249H1450"/>
+    <path d="M1312 249Q1344 249 1344 281V302Q1344 332 1374 332H1450"/>
+    <path d="M1312 249Q1344 249 1344 217V203Q1344 173 1374 173H1450"/>
+    <circle cx="1115" cy="232" r="5" fill="#fff"/>
+  </g>
+  <g transform="translate(214 117) rotate(-13)">
+    <path fill="#fff1c2" stroke="#ee9730" d="M-10 18c0-14-14-13-14-30a24 24 0 0 1 48 0c0 17-14 16-14 30Z"/>
+    <g stroke="#ee9730" stroke-width="3.5">
+      <path d="M-8 25H8m-13 7H5M0-47V-54M-32-33l-6-6M32-33l6-6M-36-6h-8M36-6h8"/>
+      <path d="M0 16V1l-7-7M0 1l7-7"/>
+    </g>
+  </g>
+  <g transform="translate(113 264) rotate(10)">
+    <rect x="-27" y="-25" width="54" height="50" rx="15" fill="#daf9ef" stroke="#41b899"/>
+    <path stroke="#28ac8b" stroke-width="4.5" d="m-12 0 9 9L13-9"/>
+  </g>
+  <g transform="translate(1243 88) rotate(11)">
+    <path fill="#f5e8ff" stroke="#bf80e5" d="M-18-29H10L24-15V21Q24 29 16 29H-18Q-26 29-26 21V-21Q-26-29-18-29Z"/>
+    <path stroke="#bf80e5" d="M10-29V-20Q10-15 15-15H24M-13-5H10M-13 5H10M-13 15H0"/>
+  </g>
+  <g transform="translate(1294 248) rotate(-9)">
+    <path fill="#e6f4ff" stroke="#6fa9fb" d="M-20-24H20Q31-24 31-13V10Q31 21 20 21H-3L-19 32V21Q-31 21-31 10V-13Q-31-24-20-24Z"/>
+    <path stroke="#629ef2" stroke-width="6" d="M-12-1h0M0-1h0M12-1h0"/>
+  </g>
+</svg>
