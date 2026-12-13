@@ -2,6 +2,7 @@
   "expo": {
     "name": "Wmind",
     "slug": "wmind-mobile",
+    "userInterfaceStyle": "automatic",
     "platforms": ["android", "ios"],
     "experiments": { "tsconfigPaths": false },
     "icon": "./assets/icon.png",

@@ -33,6 +33,8 @@ const styles = StyleSheet.create({
 
 type Props = {
   update: ReactNode;
+  account?: ReactNode;
+  sync?: (entry: Entry) => ReactNode;
   list: Entry[];
   create: (doc: WmindDocument) => void;
   open: (key: string) => void;
@@ -52,7 +54,7 @@ function Action({ label, detail, icon, action, primary }: { label: string; detai
   </Pressable>;
 }
 
-export function LibraryScreen({ list, update, create, open, load, remove }: Props) {
+export function LibraryScreen({ list, update, create, open, load, remove, account, sync }: Props) {
   const [query, search] = useState('');
   const [category, choose] = useState<string>('basic');
   const [request, ask] = useState<Request | null>(null);
@@ -68,6 +70,7 @@ export function LibraryScreen({ list, update, create, open, load, remove }: Prop
         <Text style={[s.h1, { flex: 1 }]}>Wmind</Text>
         <Text style={s.small}>本机 · {list.length} 份</Text>
         {update}
+        {account}
       </View>
       <View style={[s.row, { gap: 9, paddingHorizontal: 14, borderRadius: 15, backgroundColor: '#e9eef3' }]}>
         <Feather name="search" size={18} color={dim} />
@@ -112,6 +115,7 @@ export function LibraryScreen({ list, update, create, open, load, remove }: Prop
             <Text style={s.small}>{item.nodes} 主题 · {item.sheets} 画布 · {new Date(item.updated).toLocaleDateString()}</Text>
           </View>
         </Pressable>
+        {sync?.(item)}
         <Button label="删除本地副本" icon="trash-2" color={dim}
           action={() => confirmRemoval('删除「' + item.title + '」？', '本地副本将永久删除，原文件不受影响。', () => remove(item))} />
       </View>} />

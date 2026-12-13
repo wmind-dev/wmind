@@ -6,19 +6,22 @@ import { ulid } from '@/editor/model/ids';
 import { isImportError } from '@/editor/import/errors';
 import { exportName, importMap, maxBytes, translations } from './documents';
 
-const t = translations('zh');
-export function message(e: unknown) {
+import { strings } from './strings';
+import type { Language } from './appearance';
+
+export function message(e: unknown, lang: Language = 'zh') {
+  const t = translations(lang);
   if (isImportError(e)) return t('import.error.' + e.code, { ...e.params, defaultValue: e.message });
-  return e instanceof Error ? e.message : '操作未完成，请稍后重试。';
+  return e instanceof Error ? e.message : typeof e === 'string' ? e : strings[lang].tryAgain;
 }
 
-export async function loadFile(uri?: string) {
+export async function loadFile(uri?: string, lang: Language = 'zh') {
   let name: string, file: File;
   if (uri) {
     if (!/^(content|file):\/\//i.test(uri)) return;
     file = new File(uri);
     // For Android's content provider URI the ID is not necessarily the file name.
-    name = '打开的导图.wmind';
+    name = strings[lang].openFile;
   } else {
     const picked = await getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
     if (picked.canceled) return;
@@ -26,16 +29,16 @@ export async function loadFile(uri?: string) {
     name = asset.name;
     file = new File(asset.uri);
   }
-  if (file.size > maxBytes) throw Error('文件超过 12 MB，请先在桌面版拆分。');
+  if (file.size > maxBytes) throw Error(strings[lang].fileLimit);
   return importMap(name, await file.bytes());
 }
 
-export async function share(doc: WmindDocument) {
-  if (!(await isAvailableAsync())) throw Error('本设备无法打开系统分享面板。');
+export async function share(doc: WmindDocument, lang: Language = 'zh') {
+  if (!(await isAvailableAsync())) throw Error(strings[lang].unavailable);
   const dir = new Directory(Paths.cache, 'share-' + ulid());
   dir.create();
   const file = new File(dir, exportName(doc.title));
   file.create();
   file.write(JSON.stringify(doc));
-  await shareAsync(file.uri, { UTI: 'app.wmind.document', mimeType: 'application/x-wmind', dialogTitle: '导出 Wmind 文件' });
+  await shareAsync(file.uri, { UTI: 'app.wmind.document', mimeType: 'application/x-wmind', dialogTitle: strings[lang].share });
 }

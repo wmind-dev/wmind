@@ -9,12 +9,13 @@ import { useUpdateChip } from './UpdateChip';
 import { Editor } from './Editor';
 import { openLibrary, type Session } from './library';
 import { loadFile, message, share } from './files';
-import { s, teal } from './ui';
+import { UIProvider, useUI } from './ui';
 
 import { Boundary } from './Boundary';
 import { libraryStep } from './diagnostics';
 
 function Workspace() {
+  const { s, colors } = useUI();
   const update = useUpdateChip();
   const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
   const [list, refresh] = useState(() => libraryStep('db-read', library.list));
@@ -83,8 +84,8 @@ function Workspace() {
           create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
           open={key => protect(() => switchTo(library.edit(key)))}
           remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
-    {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', backgroundColor: '#ffffffa0' }}>
-      <ActivityIndicator size="large" color={teal} />
+    {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', backgroundColor: colors.glass }}>
+      <ActivityIndicator size="large" color={colors.accent} />
     </View>}
   </SafeAreaView>;
 }
@@ -92,8 +93,10 @@ function Workspace() {
 export default function App() {
   return <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <Boundary area="library"><Workspace /></Boundary>
+      <UIProvider>
+        <StatusBar style="auto" />
+        <Boundary area="library"><Workspace /></Boundary>
+      </UIProvider>
     </SafeAreaProvider>
   </GestureHandlerRootView>;
 }
