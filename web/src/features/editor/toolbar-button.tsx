@@ -69,7 +69,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(f
         className="pointer-events-none z-[100] max-w-[min(20rem,calc(100vw-1rem))] rounded-md border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-md">
         <div>{label}{shortcut ? <kbd className="ml-3 text-muted-foreground">{shortcut}</kbd> : null}</div>
         {disabled && disabledReason ? <div className="text-muted-foreground">{disabledReason}</div> : null}
-      </div>, document.body,
+      </div>, anchor.current?.closest('[data-overlay-root], dialog') ?? document.body,
     )}
   </>;
 });

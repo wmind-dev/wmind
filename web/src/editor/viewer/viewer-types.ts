@@ -51,6 +51,7 @@ export interface ViewerContextValue {
   /** 当前视口对应的画布可见区域（画布坐标）。 */
   visibleBounds(): { x: number; y: number; width: number; height: number };
   readOnly: boolean;
+  dragToPan?: boolean;
   selection: ReadonlySet<string>;
   setSelection(ids: string[]): void;
   toggleSelection(id: string): void;

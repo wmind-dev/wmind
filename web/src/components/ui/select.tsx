@@ -18,7 +18,7 @@
  * | 方向键 / Home / End | `nextEnabledIndex` / `edgeEnabledIndex` |
  * | 首字母跳转 | `typeaheadIndex`，500ms 内的连续按键拼成前缀 |
  * | 读屏念「第几项，共几项」 | `role=listbox` + `role=option` + `aria-activedescendant` |
- * | 弹层不被祖先裁剪 | portal 到最近的 `<dialog>`（没有就 body）+ `position: fixed` |
+ * | 弹层不被祖先裁剪 | portal 到最近的全屏浮层容器或 `<dialog>`（没有就 body）+ `position: fixed` |
  * | 空间不够时向上弹 | `placeMenu` 比较上下可用空间 |
  * | 焦点回到触发器 | `close()` 里显式 focus |
  *
@@ -266,8 +266,8 @@ export function Select<T extends string | number = string>({
   const openMenu = useCallback((startAt: number) => {
     const trigger = triggerRef.current;
     if (trigger === null) return;
-    // 挂在最近的 dialog 上，见文件头「为什么不是 body」。
-    setPortalTarget(trigger.closest('dialog') ?? document.body);
+    // 优先留在同一全屏阅读区或原生 dialog 内，否则弹层会被顶层遮挡。
+    setPortalTarget(trigger.closest<HTMLElement>('[data-overlay-root], dialog') ?? document.body);
     setActive(startAt);
     setOpen(true);
   }, []);

@@ -1927,7 +1927,9 @@
       "invalidWmind": "Wmind 文件无效或使用了不受支持的格式。",
       "failed": "无法打开这个文件。",
       "failedTitle": "无法打开文件",
-      "xmindViewDescription": "仅查看这个 XMind 文件，不会导入到导图库；也可以转换成可编辑的 Wmind 导图。",
+      "viewDescription": "仅预览，不会导入到导图库。",
+      "enterFullscreen": "全屏",
+      "exitFullscreen": "退出全屏",
       "convert": "转换成 Wmind 导图",
       "sourceRevealFailed": "无法在文件夹中显示来源文件",
       "completeFailed": "导图已创建，但文件打开确认未能保存；稍后重新打开文件可重试。"

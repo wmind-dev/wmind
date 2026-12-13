@@ -122,12 +122,14 @@ export function PanZoomPlugin() {
       const target = event.target instanceof Element ? event.target : null;
       const blank = !target?.closest('[data-topic-id], [data-summary-id], [data-relationship-id], [data-routing-relationship-id], [data-boundary-id], [data-collapse-toggle], [data-topic-content-kind], [data-image-resize-handle]');
       const readOnlySurface = latest.current.readOnly && !target?.closest('[data-collapse-toggle], [data-topic-content-kind]');
+      const dragToPan = latest.current.dragToPan && readOnlySurface && event.pointerType === 'mouse'
+        && !target?.closest('[data-topic-image], a[href]');
       apply(runtime.tracker.down({
         pointerId: event.pointerId,
         pointerType: event.pointerType,
         point: localPoint(event.clientX, event.clientY),
         canPan: blank || readOnlySurface,
-        forcePan: event.button === 1 || (event.button === 0 && spaceDown.current),
+        forcePan: event.button === 1 || (event.button === 0 && (spaceDown.current || dragToPan)),
       }), event);
     };
     const onPointerMove = (event: PointerEvent) => {

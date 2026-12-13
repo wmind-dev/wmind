@@ -1927,7 +1927,9 @@
       "invalidWmind": "This Wmind file is invalid or uses an unsupported format.",
       "failed": "The file could not be opened.",
       "failedTitle": "Could not open file",
-      "xmindViewDescription": "View this XMind file without importing it. You can convert it into an editable Wmind map.",
+      "viewDescription": "Preview only. This file has not been imported.",
+      "enterFullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen",
       "convert": "Convert to Wmind",
       "sourceRevealFailed": "Could not show the source file in its folder",
       "completeFailed": "The map was created, but the file-open confirmation could not be saved. Reopen the file later to retry."

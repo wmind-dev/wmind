@@ -15,6 +15,8 @@ function clampScale(value: number): number {
 export interface ImageLightboxProps {
   src: string;
   alt?: string;
+  /** 原生 dialog 会将外部内容置为 inert，预览图需挂在弹窗内。 */
+  portalTarget?: HTMLElement | null;
   onClose(): void;
 }
 
@@ -23,7 +25,7 @@ export interface ImageLightboxProps {
  *
  * 支持滚轮缩放、按钮缩放、适应窗口 / 1:1 切换、拖动平移和 Esc 关闭。
  */
-export function ImageLightbox({ src, alt = '', onClose }: ImageLightboxProps) {
+export function ImageLightbox({ src, alt = '', onClose, portalTarget }: ImageLightboxProps) {
   const { t } = useTranslation();
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -203,5 +205,5 @@ export function ImageLightbox({ src, alt = '', onClose }: ImageLightboxProps) {
     </div>
   );
 
-  return typeof document === 'undefined' ? content : createPortal(content, document.body);
+  return typeof document === 'undefined' ? content : createPortal(content, portalTarget ?? document.body);
 }

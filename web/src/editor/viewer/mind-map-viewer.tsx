@@ -44,6 +44,8 @@ export interface MindMapViewerProps {
   layout?: LayoutResult;
   plugins?: ViewerPlugin[];
   readOnly?: boolean;
+  /** 临时阅读窗口可直接用鼠标左键拖动；编辑器保留框选。 */
+  dragToPan?: boolean;
   /** 宿主接管内容点击时才提供键盘入口，导出/独立查看器不生成无效按钮。 */
   contentInteractive?: boolean;
   selection?: ReadonlySet<string>;
@@ -92,6 +94,7 @@ export function MindMapViewer({
   layout: providedLayout,
   plugins,
   readOnly = false,
+  dragToPan = false,
   contentInteractive = false,
   selection = EMPTY_SELECTION,
   editingId = null,
@@ -401,6 +404,7 @@ export function MindMapViewer({
       toWorld,
       visibleBounds,
       readOnly,
+      dragToPan,
       selection,
       setSelection,
       toggleSelection,
@@ -435,6 +439,7 @@ export function MindMapViewer({
       toWorld,
       visibleBounds,
       readOnly,
+      dragToPan,
       selection,
       setSelection,
       toggleSelection,
