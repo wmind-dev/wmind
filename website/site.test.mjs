@@ -63,7 +63,8 @@ test('首屏三入口、两份离线文档与已发布服务端配套，iOS 无�
   assert.ok(html.includes('iOS 暂未提供安装包'))
   assert.doesNotMatch(html + guide + deploy, /\.ipa\b/)
   assert.doesNotMatch(guide + deploy, /<script\b/)
-  assert.match(guide, /没有账号登录、云同步/)
+  assert.doesNotMatch(html + guide, /没有账号登录、云同步|Android 只导出|暂不支持云同步|暂不支持多选/)
+  assert.match(guide, /同步导图/)
   assert.match(guide, /6 小时/)
   const service = links.find(href => href.startsWith(repo + '/releases/tag/v'))
   const version = service.split('/').at(-1)
@@ -97,16 +98,18 @@ function release(version) {
 }
 
 function androidRelease(version) {
-  const name = 'Wmind-' + version + '-android-release.apk'
+  const names = ['release', 'arm64-v8a', 'armeabi-v7a'].map(abi => 'Wmind-' + version + '-android-' + abi + '.apk')
+  names.push('SHA256SUMS')
   return {
     tag_name: 'mobile-v' + version, draft: false, prerelease: false,
-    assets: [{ name, size: 100, state: 'uploaded', browser_download_url: repo + '/releases/download/mobile-v' + version + '/' + name }]
+    assets: names.map(name => ({ name, size: 100, state: 'uploaded', browser_download_url: repo + '/releases/download/mobile-v' + version + '/' + name }))
   }
 }
 
 function androidSnapshot(version) {
+  const [apk, arm64, armv7, sha] = androidRelease(version).assets.map(asset => ({ href: asset.browser_download_url }))
   return {
-    apk: { href: androidRelease(version).assets[0].browser_download_url, textContent: '下载 Android APK' },
+    apk, arm64, armv7, sha,
     mobile: { href: repo + '/releases/tag/mobile-v' + version, textContent: 'Android v' + version }
   }
 }
@@ -114,13 +117,13 @@ function androidSnapshot(version) {
 async function simulate(fetch, protocol = 'https:') {
   const label = { href: tag, textContent: '桌面版 v' + pinned }
   const anchors = packages.map(href => ({ href }))
-  const { apk, mobile } = androidSnapshot(androidPinned)
+  const { apk, arm64, armv7, sha, mobile } = androidSnapshot(androidPinned)
   const document = {
-    querySelector(selector) { return { '#release': label, '#android-apk': apk, '#android-version': mobile }[selector] },
+    querySelector(selector) { return { '#release': label, '#android-apk': apk, '#android-arm64': arm64, '#android-armv7': armv7, '#android-sha': sha, '#android-version': mobile }[selector] },
     querySelectorAll(selector) { assert.equal(selector, '.platforms a'); return anchors }
   }
   await runInNewContext(script, { location: { protocol }, fetch, AbortSignal, document })
-  return { label, apk, mobile, urls: anchors.map(a => a.href).sort() }
+  return { label, apk, arm64, armv7, sha, mobile, urls: anchors.map(a => a.href).sort() }
 }
 
 const snapshot = (version, android = androidPinned) => ({
@@ -166,7 +169,10 @@ test('外部地址、空文件、未完成上传、旧版本与异常响应均�
 test('无脚本也提供已发布的正式 Android APK，校验文件与版本匹配', async () => {
   assert.match(androidPinned, /^\d+\.\d+\.\d+$/)
   assert.equal(apkLink, androidRelease(androidPinned).assets[0].browser_download_url)
-  assert.ok(html.includes('id="android-apk" href="' + apkLink + '">下载 Android APK</a>'))
+  for (const [i, id] of ['apk', 'arm64', 'armv7', 'sha'].entries()) {
+    const url = androidRelease(androidPinned).assets[i].browser_download_url
+    assert.ok(html.includes('id="android-' + id + '" href="' + url + '"'), url)
+  }
   assert.ok(html.includes('id="android-version" href="' + androidTag + '">Android v' + androidPinned + '</a>'))
   assert.ok(guide.includes(androidTag))
   assert.ok(guide.includes(repo + '/releases/download/mobile-v' + androidPinned + '/SHA256SUMS'))
@@ -207,4 +213,12 @@ test('Android 不接受跨版本、异常、外站、非正式或未完成的附
     bad.push(item)
   }
   assert.deepEqual(await withList(bad), snapshot(pinned))
+})
+
+test('三种 Android 安装包与 SHA256SUMS 必须同版齐全才切换下载入口', async () => {
+  for (let i = 0; i < 4; i++) {
+    const partial = androidRelease('90.0.0')
+    partial.assets.splice(i, 1)
+    assert.deepEqual(await withList([partial]), snapshot(pinned))
+  }
 })

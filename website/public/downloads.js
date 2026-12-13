@@ -45,10 +45,14 @@ async function refreshDownloads() {
   }
 
   const tag = document.querySelector('#android-version')
-  const mobile = findRelease(list, 'mobile-v', tag.href.split('mobile-v').at(-1),
-    version => [`Wmind-${version}-android-release.apk`])
-  if (mobile) {
-    document.querySelector('#android-apk').href = mobile.urls[0]
+  // Never mix a new APK with an older ABI variant or checksum list.
+  const android = ['apk', 'arm64', 'armv7', 'sha'].map(id => document.querySelector('#android-' + id))
+  const mobile = findRelease(list, 'mobile-v', tag.href.split('mobile-v').at(-1), version => [
+    ...['release', 'arm64-v8a', 'armeabi-v7a'].map(abi => `Wmind-${version}-android-${abi}.apk`),
+    'SHA256SUMS'
+  ])
+  if (mobile && android.every(Boolean)) {
+    android.forEach((link, i) => { link.href = mobile.urls[i] })
     tag.href = mobile.href
     tag.textContent = 'Android v' + mobile.version
   }

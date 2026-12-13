@@ -63,33 +63,41 @@
 
       <section id="android">
         <h2>在手机上编辑</h2>
-        <p>从<a href="./index.html#mobile">移动端下载区</a>获取签名 APK，核对来源为本项目的 GitHub Release，再按系统提示安装。Android 1.3.0 适用于 Android 7.0（API 24）及以上的 ARM64 或 ARMv7 设备。iOS 暂未提供安装包。</p>
+        <p>从<a href="./index.html#mobile">移动端下载区</a>获取签名 APK，核对来源为本项目的 GitHub Release，再按系统提示安装。Android 1.3.1 适用于 Android 7.0（API 24）及以上的 ARM64 或 ARMv7 设备。iOS 暂未提供安装包。</p>
         <details>
-          <summary>核对 Android 1.3.0 安装包</summary>
-          <p><a href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.0">正式版 1.3.0</a> 的 APK 为 65.4 MiB，应用包名为 <code>app.wmind.mobile</code>。将文件的 SHA-256 与<a href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.0/SHA256SUMS">同版校验清单</a>对照，不一致时不要安装。若下载的是新版，请使用对应版本的校验文件。</p>
+          <summary>核对 Android 1.3.1 安装包</summary>
+          <p><a href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.1">正式版 1.3.1</a> 提供 ARM64 和 ARMv7 两种分包。如果不确定手机架构，选通用 APK。应用包名为 <code>app.wmind.mobile</code>。将文件的 SHA-256 与<a href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/SHA256SUMS">同版校验清单</a>对照，不一致时不要安装。若下载的是新版，请使用对应版本的校验文件。</p>
           <p>首次使用时，建议先新建一张测试图，退出后重开并试一次导出。不同机型的输入、触控和升级保留数据仍待真机验证。</p>
         </details>
         <ol>
           <li>首页新建空白导图、选择模板，或点「导入文件」。每次导入都会新建本机副本，不覆盖原件。</li>
-          <li>点选主题，双击改名。用底部工具添加子主题、同级主题，折叠分支、切换画布或查看大纲。单指平移，双指缩放，右下角可适应画布或全屏浏览。</li>
-          <li>画流程图时，选中步骤后添加流程框，点「连接」再点目标。除起点外，可以拖动选中的步骤；普通导图自动排版。</li>
+          <li>点选主题后拖动重排，双击改名，单指平移，双指缩放。用底栏添加子主题、同级主题，右下角可多选、适应画布或全屏浏览。</li>
+          <li>用「格式」调整文字和分支样式，用「插入」添加备注、任务、图片和附件。在「关系与分组」中添加概要、外框或联系线。</li>
+          <li>画流程图时，选中步骤后添加流程框，点「连线」再点目标。除起点外，可以拖动选中的步骤；普通导图自动排版。</li>
           <li>更改写入本机，撤销历史只在这次编辑中保留。写入失败时点提示重试，或从顶部分享导出 <code>.wmind</code> 副本。</li>
         </ol>
-        <aside><strong>卸载或清除数据前，请先导出。</strong> Android 版没有账号登录、云同步或自动上传。手机和电脑上的两份文件不会自动合并。</aside>
+        <aside><strong>卸载或清除数据前，请先导出。</strong> 未同步的修改只保存在本机。</aside>
+        <h3>同步到自己的服务器（可选）</h3>
+        <ol>
+          <li>点首页右上角的账号图标，用可信的 HTTPS 站点地址登录。若启用两步验证，再输入动态验证码或恢复码。</li>
+          <li>点本机导图右侧的云图标，确认上传这张图和其中的附件。也可从「云端导图」下载已有文件。之后按需逐图点「同步导图」，不会在后台自动上传。</li>
+          <li>两端都改过时，如需保留两份，选「另存本机副本」。原图采用云端版本，本机的修改保存在独立副本里。</li>
+        </ol>
+        <p>可为已同步的导图创建或撤销分享链接，从「云端回收站」恢复导图。在「登录设备与安全」里可以移除其他设备，不会删除其本地文件。</p>
         <h3>检查更新</h3>
-        <p>应用在启动、回到前台和使用期间自动检查，成功后 6 小时内不重复检查，失败后 15 分钟再试。也可点首页右上角手动检查。只查询 GitHub 的公开发布记录，不上传导图。发现正式新版后，由你确认打开浏览器并安装。</p>
+        <p>应用在启动、回到前台和使用期间自动检查，成功后 6 小时内不重复检查，失败后 15 分钟再试。也可点首页右上角手动检查。只查询 GitHub 的公开发布记录，不上传导图。发现正式新版后，优先选适合本机的分包，否则选通用包。由你确认打开浏览器并安装。</p>
       </section>
 
       <section id="files">
         <h2>在电脑和手机间传文件</h2>
         <p><strong>电脑到手机：</strong>右键单击底部的画布标签，选「画布另存为…」，将生成的 <code>.wmind</code> 传到手机，在首页导入。这种方式一次只保存选中的画布，多张画布请分别另存。</p>
-        <p><strong>手机到电脑：</strong>在手机顶部分享导出文件，传回电脑后用 Wmind 桌面版打开。确认新版内容完整后，再清理旧副本。</p>
+        <p><strong>手机到电脑：</strong>点编辑页右上角分享图标，选择 Wmind 格式，传回电脑后用 Wmind 桌面版打开。确认新版内容完整后，再清理旧副本。</p>
         <h3>从其他导图软件迁移</h3>
-        <p>桌面、Web 和 Android 都可以导入 XMind、FreeMind / Freeplane（.mm）、MindManager（.mmap）、MindMup（.mup）、百度脑图（.km）、Markdown 和 OPML。桌面和 Web 版可导出 XMind、Markdown 和 OPML，Android 只导出 <code>.wmind</code>。</p>
+        <p>桌面、Web 和 Android 都可以导入 XMind、FreeMind / Freeplane（.mm）、MindManager（.mmap）、MindMup（.mup）、百度脑图（.km）、Markdown 和 OPML。Android 可分享或保存为 Wmind、XMind、Markdown、OPML、SVG、PNG、JPEG 和 PDF。保留 <code>.wmind</code> 原件可继续编辑全部画布与内嵌附件。</p>
         <p>用桌面版打开 XMind 等外部导图时，点「全屏」可只读浏览。要继续编辑，选「转换成 Wmind 导图」创建副本，原文件不会被改写。不同软件对图片、样式和复杂注解的支持不同，转换后请与原件核对。</p>
         <details>
           <summary>手机导入限制与图片显示</summary>
-          <p>单文件和保存后的 JSON 均不超过 12 MiB。最多 5,000 个主题、64 张画布、80 层主题，标题最长 2,000 个字符。其他格式导入时，内嵌位图总预算为 5 MiB。外链和超出预算的图片显示占位框，不会主动访问外链。手机暂不支持多选或完整的桌面排版、复杂注解编辑。</p>
+          <p>单文件和保存后的 JSON 均不超过 12 MiB。最多 5,000 个主题、64 张画布、80 层主题，标题最长 2,000 个字符。其他格式导入时，内嵌位图总预算为 5 MiB。外链和超出预算的图片显示占位框，不会主动访问外链。手机暂不支持编辑公式，旧版富文本备注改动后按纯文本保存。</p>
         </details>
       </section>
 
@@ -110,7 +118,7 @@
         <h2>常见问题</h2>
         <details>
           <summary>为什么手机里找不到电脑上的导图？</summary>
-          <p>Android 使用独立的本机库。请按<a href="#files">文件互传</a>导入；若只想浏览一张云端导图，可在手机浏览器打开它的只读分享链接。</p>
+          <p>登录同一站点和账号，在「云端导图」中下载电脑已上传的导图。未使用服务器时，可按<a href="#files">文件互传</a>导入；若只想浏览一张云端导图，可在手机浏览器打开它的只读分享链接。</p>
         </details>
         <details>
           <summary>站点没有注册按钮，或忘记了密码？</summary>

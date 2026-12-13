@@ -1,27 +1,27 @@
 # Wmind
 
-可自托管的思维导图，带**桌面客户端**：断网也能完整编辑，数据留在自己机器上；需要多端协同时连接你自己的服务器，导图与图片在本地和云端之间双向同步。
+免费开源的思维导图工具。桌面版和 Android 版可离线编辑，也可以连接自己的服务器，在浏览器、电脑和手机间同步。
 
-[下载桌面版](#下载桌面版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
+[下载桌面版](#下载桌面版) · [下载 Android 版](#下载-android-版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
 
-## 两种形态
+## 选择版本
 
-| | Web 版 | 桌面版 |
-| --- | --- | --- |
-| 运行方式 | 浏览器访问自托管站点 | 独立应用，内置本地后端 |
-| 数据 | 服务器数据库 | 本机（`~/Library/Application Support/wmind`） |
-| 断网 | 不可用 | **完整可用**：编辑、导入导出、主题模板、AI 与备份配置 |
-| 多端同步 | 天然共享 | 连接自托管服务器后同步，导图带「本地 / 云端」标识 |
-| 账号 | 站点账号 | 默认单本地用户；登录云端后可用分享与网站设置 |
+| | Web 版 | 桌面版 | Android 版 |
+| --- | --- | --- | --- |
+| 运行方式 | 浏览器访问自托管站点 | 独立应用，内置本地后端 | 手机、平板及折叠屏原生应用 |
+| 数据 | 服务器数据库 | 本机 | 本机 |
+| 断网 | 不可用 | 编辑、导入导出、模板可用 | 编辑、导入导出、模板可用 |
+| 多端同步 | 直接访问服务器 | 登录后同步 | 登录后手动逐图同步 |
+| 账号 | 站点账号 | 本地使用不需登录 | 本地使用不需登录 |
 
-桌面端本地优先：先写本地，再按需同步。两端都改过同一张图时给出三种处理——保留我的 / 放弃我的 / 另存副本，任选其一都不丢数据。
+同一张图在本机和云端都改过时，保留一侧会覆盖另一侧。不确定时先另存本机副本，再对照合并。
 
 ## 主要功能
 
 - **导图编辑**：快捷键、拖拽、撤销重做与自动保存，支持概要、边界、联系线、备注、标签和附件。
-- **布局与外观**：9 种布局结构、19 套内置配色和自定义主题，支持浅色 / 深色模式与中英文切换。
+- **布局与外观**：9 种树布局、流程图和气泡图、19 套内置配色和自定义主题，支持浅色 / 深色模式与中英文切换。
 - **多画布与大纲**：一份文档管理多个画布，随时切换大纲视图，支持 ZEN 专注模式与模板复用。
-- **导入与导出**：导入 XMind / Markdown / OPML，导出 JPEG / PNG / SVG / PDF / XMind / Markdown / OPML，也可保存为 `.wmind` 文档。
+- **导入与导出**：导入 XMind / FreeMind / Freeplane / MindManager / MindMup / 百度脑图 / Markdown / OPML，导出 JPEG / PNG / SVG / PDF / XMind / Markdown / OPML，也可保存为 `.wmind` 文档。
 - **AI 生成**：组合文字、TXT/Markdown 等文本文件、Word、Excel、PDF 和图片生成可编辑导图，支持多文件拖拽上传；桌面端可离线配置本机 Provider。
 - **链接分享**：设置有效期、访问密码、下载与备注权限，访客可缩放画布、折叠和展开节点。桌面端登录云端后同样管理服务器上的分享。
 - **桌面端**：跟随系统语言、无系统标题栏、启动自动检查更新、快捷键速查；登录支持两步验证（动态码或恢复码），登录后「网站设置」直接读写服务器配置。
@@ -34,7 +34,7 @@ AI 功能默认关闭，在「网站设置 → AI」配置 OpenAI 兼容 Provide
 
 ## 下载桌面版
 
-在 [Releases](https://github.com/woliubang256/wmind/releases) 下载对应安装包：
+在 [桌面版 1.3.1](https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.1) 下载对应安装包：
 
 | 平台 | 安装包 |
 | --- | --- |
@@ -44,7 +44,13 @@ AI 功能默认关闭，在「网站设置 → AI」配置 OpenAI 兼容 Provide
 
 Linux 版依赖系统 WebView：`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0`（.deb 会自行声明依赖）。
 
-桌面端启动后自动检查更新，有新版本会弹窗提示并下载安装。首次打开若被系统拦截（未签名分发），在「系统设置 → 隐私与安全性」里允许一次即可。
+桌面端定期自动检查更新。有新版时，点右上角「升级」查看说明，确认后再下载安装。首次打开若被系统拦截（未签名分发），在「系统设置 → 隐私与安全性」里允许一次即可。
+
+## 下载 Android 版
+
+[Android 1.3.1](https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.1) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/Wmind-1.3.1-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/Wmind-1.3.1-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/Wmind-1.3.1-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.1/SHA256SUMS)。
+
+[移动端指南](./mobile/README.md)介绍触控编辑、八种格式导出及自托管 HTTPS 同步。本次不发布 iOS 安装包。
 
 ## 界面预览
 
@@ -62,12 +68,13 @@ Linux 版依赖系统 WebView：`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 | --- | --- |
 | 后端 | Go 1.26 + Gin，模块化单体 |
 | 桌面端 | Go 1.27 + [mygo](https://github.com/egoist/mygo)（系统 WebView 壳），内嵌同一套后端 |
+| 移动端 | Expo + React Native + Skia |
 | 前端 | React + TypeScript + Vite + Tailwind CSS v4，纯 SPA |
 | 编辑器 | 自研 SVG 渲染与布局引擎 |
 | 数据库 | SQLite（默认）/ PostgreSQL |
 | 部署 | Docker Compose，支持 amd64 / arm64 |
 
-目录结构：`backend/`（服务端）、`desktop/`（桌面客户端，嵌套 Go 模块）、`web/`（前端）。
+目录结构：`backend/`（服务端）、`desktop/`（桌面客户端，嵌套 Go 模块）、`web/`（前端）、`mobile/`（移动客户端）。
 
 ## 快速开始
 
@@ -126,9 +133,11 @@ node scripts/build-desktop.mjs --skip-frontend       # 只重新编译 Go 侧
 
 ### 部署
 
+从 [服务端 v1.3.1](https://github.com/woliubang256/wmind/releases/tag/v1.3.1) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级请保留原有配置和数据卷，不要重建 `.env`。
+
 ```bash
 cd deploy
-cp .env.example .env          # 填好 WMIND_JWT_SECRET
+cp .env.example .env          # 仅首次部署；编辑后确认 WMIND_VERSION=v1.3.1
 docker compose pull           # 拉取发布镜像（私有包需先 docker login ghcr.io）
 docker compose up -d --no-build # 默认 SQLite，两个容器
 ```

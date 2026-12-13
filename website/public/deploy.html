@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版连接这台服务器。只想离线画图，可以跳过部署。">
+  <meta name="description" content="在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版与 Android 版通过 HTTPS 连接这台服务器。只想离线画图，可以跳过部署。">
   <title>部署说明 · Wmind</title>
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
   <link rel="stylesheet" href="./style.css">
@@ -32,19 +32,19 @@
     </nav>
     <article>
       <h1>部署说明</h1>
-      <p class="lead">在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版连接这台服务器。只想离线画图，可以跳过部署。</p>
+      <p class="lead">在一台 Linux 主机上部署 Wmind。用浏览器访问自己的站点，或让桌面版与 Android 版通过 HTTPS 连接这台服务器。只想离线画图，可以跳过部署。</p>
 
       <section id="package">
         <h2>下载服务端部署包</h2>
-        <p>准备好 Docker Engine、Docker Compose v2 和 OpenSSL。以下步骤对应<a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.0">服务端 v1.3.0</a>，不是桌面安装包。GitHub Pages 只能托管这份官网，不能运行 Wmind 服务。</p>
+        <p>准备好 Docker Engine、Docker Compose v2 和 OpenSSL。以下步骤对应<a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.1">服务端 v1.3.1</a>，不是桌面安装包。GitHub Pages 只能托管这份官网，不能运行 Wmind 服务。</p>
         <div class="packages">
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.0/wmind-v1.3.0-linux-amd64.tar.gz">Linux x64</a>
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.0/wmind-v1.3.0-linux-arm64.tar.gz">Linux ARM64</a>
-          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.0/SHA256SUMS">SHA256SUMS</a>
+          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-amd64.tar.gz">Linux x64</a>
+          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/wmind-v1.3.1-linux-arm64.tar.gz">Linux ARM64</a>
+          <a href="https://github.com/woliubang256/wmind/releases/download/v1.3.1/SHA256SUMS">SHA256SUMS</a>
         </div>
         <p>用 <code>uname -m</code> 确认架构：x86_64 选 x64，aarch64 选 ARM64。把对应的压缩包和校验文件放在同一空目录。下面以 x64 为例，ARM64 将第一行改为 <code>arch=arm64</code>。</p>
         <pre><code>arch=amd64
-pkg="wmind-v1.3.0-linux-$arch"
+pkg="wmind-v1.3.1-linux-$arch"
 sha256sum -c --ignore-missing SHA256SUMS</code></pre>
         <p>确认输出中<strong>所选压缩包</strong>校验成功后再解压。没有匹配记录或校验失败时，停止并重新下载。</p>
         <pre><code>tar -xzf "$pkg.tar.gz"
@@ -60,7 +60,7 @@ chmod 600 .env</code></pre>
         <p>用文本编辑器打开 <code>.env</code>。每项密钥都单独运行一次 <code>openssl rand -hex 32</code> 生成随机值，不要复用或把密钥粘贴到公开仓库。</p>
         <dl>
           <dt>WMIND_VERSION</dt>
-          <dd>保留部署包指定的 <code>v1.3.0</code>，让 Web 和 API 使用同一版本。</dd>
+          <dd>保留部署包指定的 <code>v1.3.1</code>，让 Web 和 API 使用同一版本。</dd>
           <dt>WMIND_JWT_SECRET</dt>
           <dd>替换示例值，至少 32 字节。用于签发会话令牌。</dd>
           <dt>WMIND_2FA_ENCRYPTION_KEY</dt>
@@ -91,7 +91,7 @@ docker compose -f docker-compose.postgres.yml ps</code></pre>
         <p>等待服务启动后，在服务器上检查就绪状态和版本。若你更改了端口，请相应替换 <code>8080</code>。</p>
         <pre><code>curl -fsS http://127.0.0.1:8080/api/v1/health/ready
 curl -fsS http://127.0.0.1:8080/api/v1/site/config</code></pre>
-        <p>第一条应成功返回，第二条的 <code>version</code> 应是 <code>v1.3.0</code>。这里的 HTTP 仅用于本机检查。</p>
+        <p>第一条应成功返回，第二条的 <code>version</code> 应是 <code>v1.3.1</code>。这里的 HTTP 仅用于本机检查。</p>
       </section>
 
       <section id="https">
