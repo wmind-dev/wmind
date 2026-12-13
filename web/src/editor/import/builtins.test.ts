@@ -46,8 +46,8 @@ function errorOf(fn: () => unknown): ImportError {
 }
 
 describe('BUILTIN_ADAPTERS', () => {
-  it('三种格式都在清单里', () => {
-    expect(BUILTIN_ADAPTERS.map((adapter) => adapter.id)).toEqual(['xmind', 'opml', 'markdown']);
+  it('全部格式都在清单里', () => {
+    expect(BUILTIN_ADAPTERS.map((adapter) => adapter.id)).toEqual(['xmind', 'freemind', 'mindmanager', 'mindmup', 'kityminder', 'opml', 'markdown']);
   });
 
   it('扩展名不重复（否则 accept 里会出现两次）', () => {
@@ -56,7 +56,7 @@ describe('BUILTIN_ADAPTERS', () => {
   });
 
   it('accept 属性由扩展名拼出', () => {
-    expect(importAcceptAttribute()).toBe('.xmind,.opml,.xml,.md,.markdown');
+    expect(importAcceptAttribute()).toBe('.xmind,.mm,.mmap,.mup,.km,.opml,.xml,.md,.markdown');
   });
 });
 
@@ -104,7 +104,7 @@ describe('跨格式路由', () => {
 });
 
 describe('导入结果', () => {
-  it('三种格式都能通过归一化闸门', () => {
+  it('原有格式都能通过归一化闸门', () => {
     const results = [
       importRegistry.run({ fileName: 'a.xmind', bytes: xmindBytes() }),
       run('a.opml', OPML_TEXT),

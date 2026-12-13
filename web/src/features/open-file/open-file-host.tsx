@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { isImportError } from '@/editor/import/errors';
+import { importErrorMessage } from '@/features/dashboard/import-present';
 import { ApiError } from '@/lib/api/errors';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
@@ -22,7 +25,7 @@ import {
 } from '@/lib/desktop';
 import { XmindReadonlyDialog } from './xmind-readonly-dialog';
 
-interface XmindPending {
+interface ExternalPending {
   item: DesktopOpenFile;
   result: ImportResult;
   previewDocument: WmindDocument;
@@ -42,7 +45,7 @@ function eachPreviewTopic(document: WmindDocument, visit: (topic: Topic) => void
   }
 }
 
-function buildXmindPreview(result: ImportResult): { document: WmindDocument; urls: string[] } {
+function buildExternalPreview(result: ImportResult): { document: WmindDocument; urls: string[] } {
   const document = structuredClone(result.document);
   const byRef = new Map(result.assets.map((asset) => [asset.ref, asset]));
   const urls: string[] = [];
@@ -69,9 +72,11 @@ export function OpenFileHost() {
   const navigate = useNavigate();
   const desktop = isDesktop();
   const [items, setItems] = useState<DesktopOpenFile[]>([]);
-  const [xmind, setXmind] = useState<XmindPending | null>(null);
+  const [preview, setPreview] = useState<ExternalPending | null>(null);
   const [error, setError] = useState<{ item: DesktopOpenFile; message: string } | null>(null);
   const processing = useRef(false);
+  // setPreview 提交之前轮询响应也可能触发 effect；用同步标记保护这个窗口。
+  const previewing = useRef(false);
   const handled = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
@@ -129,8 +134,9 @@ export function OpenFileHost() {
   }, [finish, navigate, t]);
 
   useEffect(() => {
-    if (!desktop || processing.current || xmind || error || items.length === 0) return;
-    const item = items[0]!;
+    if (!desktop || processing.current || previewing.current || preview || error) return;
+    const item = items.find((candidate) => !handled.current.has(candidate.id));
+    if (!item) return;
     processing.current = true;
     void (async () => {
       try {
@@ -169,47 +175,58 @@ export function OpenFileHost() {
         }
 
         const parsed = importRegistry.run({ fileName: item.name, bytes });
-        const preview = buildXmindPreview(parsed);
-        setXmind({ item, result: parsed, previewDocument: preview.document, previewUrls: preview.urls });
+        const content = buildExternalPreview(parsed);
+        previewing.current = true;
+        setPreview({ item, result: parsed, previewDocument: content.document, previewUrls: content.urls });
       } catch (cause) {
-        await fail(item, cause instanceof Error ? cause.message : t('desktop.openFile.failed'));
+        await fail(item, isImportError(cause) ? importErrorMessage(cause, t)
+          : cause instanceof Error ? cause.message : t('desktop.openFile.failed'));
       } finally {
         processing.current = false;
       }
     })();
-  }, [createFromDocument, desktop, error, fail, finish, items, navigate, t, xmind]);
+  }, [createFromDocument, desktop, error, fail, finish, items, navigate, t, preview]);
 
   if (!desktop) return null;
 
-  const closeXmind = () => {
-    if (!xmind) return;
-    const current = xmind;
-    setXmind(null);
+  const closePreview = () => {
+    if (!preview || !previewing.current || processing.current) return;
+    previewing.current = false;
+    const current = preview;
+    setPreview(null);
     for (const url of current.previewUrls) URL.revokeObjectURL(url);
     void finish(current.item);
   };
-  const convertXmind = () => {
-    if (!xmind) return;
-    const current = xmind;
-    setXmind(null);
+  const convertPreview = () => {
+    if (!preview || !previewing.current || processing.current) return;
+    previewing.current = false;
+    const current = preview;
+    setPreview(null);
     for (const url of current.previewUrls) URL.revokeObjectURL(url);
+    // 关掉预览后仍须占住队列，直到保存和来源登记结束，避免轮询再次弹出同一文件。
+    processing.current = true;
+    if (current.result.warnings.some((warning) => warning.code === 'interchange-compatibility')) {
+      toast.warning(t('import.warning.interchange-compatibility'));
+    }
     void finalizeImport(current.result, { upload: fileApi.upload })
       .then((finalized) => createFromDocument(current.item, finalized.result.document))
-      .catch((cause) => {
+      .catch((cause) => fail(current.item, cause instanceof Error ? cause.message : t('desktop.openFile.failed')))
+      .finally(() => {
         processing.current = false;
-        setError({ item: current.item, message: cause instanceof Error ? cause.message : t('desktop.openFile.failed') });
+        void refresh();
       });
   };
 
   return (
     <>
-      {xmind ? (
+      {preview ? (
         <XmindReadonlyDialog
+          key={preview.item.id}
           open
-          title={xmind.item.name}
-          document={xmind.previewDocument}
-          onClose={closeXmind}
-          onConvert={convertXmind}
+          title={preview.item.name}
+          document={preview.previewDocument}
+          onClose={closePreview}
+          onConvert={convertPreview}
         />
       ) : null}
       <Modal

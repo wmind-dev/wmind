@@ -14,7 +14,7 @@ import type { WmindDocument } from '../model/types';
 import type { ImportLimits } from './limits';
 import type { ZipArchive } from './zip';
 
-export type ImportFormatId = 'xmind' | 'markdown' | 'opml';
+export type ImportFormatId = 'xmind' | 'markdown' | 'opml' | 'freemind' | 'mindmanager' | 'mindmup' | 'kityminder';
 
 /**
  * 降级警告：导入**成功了**，但有些东西没还原到位。
@@ -28,6 +28,8 @@ export type ImportFormatId = 'xmind' | 'markdown' | 'opml';
  * 露出 `import.warning.palette-fallback` 这种原始 key。
  */
 export const IMPORT_WARNING_CODES = [
+  /** 第三方格式只能保留部分样式和内容。 */
+  'interchange-compatibility',
   /** 主题调色板对不上内置及兼容配色，回退到默认。 */
   'palette-fallback',
   /** 原始字体名归一成了 `sans` / `serif` / `mono`。 */

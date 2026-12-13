@@ -14,8 +14,7 @@
  * 3. 只需要「元素 + 属性 + 文本」，OPML 与 XMind 8 的 `content.xml` 都是这个
  *    子集。通用解析器的命名空间、schema、类型推断在这里全是负担。
  *
- * 明确**不支持**：命名空间语义（`a:b` 原样当名字）、混合内容顺序保留
- * （文本与子元素会分开）、DTD 校验。这三样本项目都用不到。
+ * 不实现命名空间语义（`a:b` 原样当名字）或 DTD 校验。富文本提取可按需保留混合内容顺序。
  */
 
 export class XmlParseError extends Error {
@@ -30,6 +29,8 @@ export interface XmlElement {
   name: string;
   attrs: Record<string, string>;
   children: XmlElement[];
+  /** 仅富文本读取需要。子元素与 children 共享引用。 */
+  content?: (XmlElement | string)[];
   /**
    * 直接文本内容（**不含**子元素的文本），已做实体解码。
    *
@@ -40,6 +41,7 @@ export interface XmlElement {
 }
 
 export interface XmlParseOptions {
+  preserveOrder?: boolean;
   /** 最大嵌套深度。防「两万个 `<a>`」把递归打爆栈。 */
   maxDepth?: number;
   /** 最大元素数。 */
@@ -167,7 +169,10 @@ export function parseXml(source: string, options: XmlParseOptions = {}): XmlElem
 
   const pushText = (text: string) => {
     const current = stack[stack.length - 1];
-    if (current !== undefined) current.text += text;
+    if (current !== undefined) {
+      current.text += text;
+      current.content?.push(text);
+    }
     else if (text.trim() !== '') throw new XmlParseError('根元素之外出现了文本');
   };
 
@@ -223,12 +228,14 @@ export function parseXml(source: string, options: XmlParseOptions = {}): XmlElem
     if (nodes > maxNodes) throw new XmlParseError(`元素数量超过上限（${maxNodes}）`);
 
     const element: XmlElement = { name: tag.name, attrs: tag.attrs, children: [], text: '' };
+    if (options.preserveOrder) element.content = [];
     const parent = stack[stack.length - 1];
     if (parent === undefined) {
       if (roots.length > 0) throw new XmlParseError('文档有多个根元素');
       roots.push(element);
     } else {
       parent.children.push(element);
+      parent.content?.push(element);
     }
     if (!tag.selfClosing) {
       stack.push(element);

@@ -22,6 +22,30 @@
       ],
       "name": "XMind 思维导图",
       "mimeType": "application/x-xmind"
+    },
+    {
+      "ext": ["mm"],
+      "name": "FreeMind / Freeplane 思维导图",
+      "mimeType": "application/x-freemind",
+      "role": "Viewer"
+    },
+    {
+      "ext": ["mmap"],
+      "name": "MindManager 思维导图",
+      "mimeType": "application/x-mindmanager",
+      "role": "Viewer"
+    },
+    {
+      "ext": ["mup"],
+      "name": "MindMup 思维导图",
+      "mimeType": "application/x-mindmup",
+      "role": "Viewer"
+    },
+    {
+      "ext": ["km"],
+      "name": "百度脑图 / KityMinder 思维导图",
+      "mimeType": "application/x-kityminder",
+      "role": "Viewer"
     }
   ],
   "updates": {
@@ -60,6 +84,42 @@
             "public.filename-extension": ["xmind"],
             "public.mime-type": "application/vnd.xmind.workbook"
           }
+        },
+        {
+          "UTTypeIdentifier": "app.wmind.import.freemind",
+          "UTTypeDescription": "FreeMind / Freeplane 思维导图",
+          "UTTypeConformsTo": ["public.data", "public.content"],
+          "UTTypeTagSpecification": {
+            "public.filename-extension": ["mm"],
+            "public.mime-type": "application/x-freemind"
+          }
+        },
+        {
+          "UTTypeIdentifier": "app.wmind.import.mindmanager",
+          "UTTypeDescription": "MindManager 思维导图",
+          "UTTypeConformsTo": ["public.data", "public.content"],
+          "UTTypeTagSpecification": {
+            "public.filename-extension": ["mmap"],
+            "public.mime-type": "application/x-mindmanager"
+          }
+        },
+        {
+          "UTTypeIdentifier": "app.wmind.import.mindmup",
+          "UTTypeDescription": "MindMup 思维导图",
+          "UTTypeConformsTo": ["public.data", "public.content"],
+          "UTTypeTagSpecification": {
+            "public.filename-extension": ["mup"],
+            "public.mime-type": "application/x-mindmup"
+          }
+        },
+        {
+          "UTTypeIdentifier": "app.wmind.import.kityminder",
+          "UTTypeDescription": "百度脑图 / KityMinder 思维导图",
+          "UTTypeConformsTo": ["public.data", "public.content"],
+          "UTTypeTagSpecification": {
+            "public.filename-extension": ["km"],
+            "public.mime-type": "application/x-kityminder"
+          }
         }
       ],
       "CFBundleDocumentTypes": [
@@ -78,6 +138,38 @@
           "LSItemContentTypes": ["org.xmind.openformat.xmind"],
           "CFBundleTypeExtensions": ["xmind"],
           "CFBundleTypeMIMETypes": ["application/vnd.xmind.workbook", "application/x-xmind"]
+        },
+        {
+          "CFBundleTypeName": "FreeMind / Freeplane 思维导图",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": ["app.wmind.import.freemind"],
+          "CFBundleTypeExtensions": ["mm"],
+          "CFBundleTypeMIMETypes": ["application/x-freemind"]
+        },
+        {
+          "CFBundleTypeName": "MindManager 思维导图",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": ["app.wmind.import.mindmanager"],
+          "CFBundleTypeExtensions": ["mmap"],
+          "CFBundleTypeMIMETypes": ["application/x-mindmanager"]
+        },
+        {
+          "CFBundleTypeName": "MindMup 思维导图",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": ["app.wmind.import.mindmup"],
+          "CFBundleTypeExtensions": ["mup"],
+          "CFBundleTypeMIMETypes": ["application/x-mindmup"]
+        },
+        {
+          "CFBundleTypeName": "百度脑图 / KityMinder 思维导图",
+          "CFBundleTypeRole": "Viewer",
+          "LSHandlerRank": "Alternate",
+          "LSItemContentTypes": ["app.wmind.import.kityminder"],
+          "CFBundleTypeExtensions": ["km"],
+          "CFBundleTypeMIMETypes": ["application/x-kityminder"]
         }
       ]
     }

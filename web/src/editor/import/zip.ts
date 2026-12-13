@@ -28,6 +28,7 @@ import type { ImportLimits } from './limits';
  * 不做任何路径拼接，所以不构成穿越面。
  */
 const STRUCTURAL_ENTRIES = new Set([
+  'Document.xml', // MindManager .mmap
   'content.json',
   'metadata.json',
   'manifest.json',
@@ -133,6 +134,10 @@ export function openZip(bytes: Uint8Array, limits: ImportLimits): ZipArchive {
         // 内部错误，这里提前换成可翻译的 code。
         if (file.compression !== 0 && file.compression !== 8) {
           throw new ImportError('PARSE_FAILED', { name, method: file.compression });
+        }
+        // stored 条目按压缩长度复制；声明的解压长度若更小，会绕过预算。
+        if (file.compression === 0 && file.size !== file.originalSize) {
+          throw new ImportError('NOT_A_ZIP');
         }
         if (file.originalSize > limits.maxEntryBytes) {
           throw new ImportError('ENTRY_TOO_LARGE', {

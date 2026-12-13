@@ -50,8 +50,7 @@ func (a *api) openFileBytes(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, errorText(err))
 		return
 	}
-	// 扩展名决定类型：`.xmind` 是 zip，`.wmind` 是 JSON 文档。其余（不应该
-	// 出现，队列已经挡过）按二进制给，让调用方自己探测。
+	// 本地原生文档为 JSON；外部格式可能是 XML、ZIP 或 JSON，由前端按字节解析。
 	contentType := "application/octet-stream"
 	if file.Ext == "wmind" {
 		contentType = "application/json"

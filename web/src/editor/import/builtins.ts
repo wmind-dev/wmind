@@ -7,22 +7,23 @@
  * 新增格式时在这里加一行，`importRegistry` 与文件选择框的 `accept` 会自动跟上。
  */
 
+import { kityMinderAdapter } from './interchange/kityminder';
+import { mindMupAdapter } from './interchange/mindmup';
+import { freeMindAdapter, mindManagerAdapter } from './interchange/xml-maps';
 import { createImportRegistry, type ImportRegistry } from './registry';
 import { markdownAdapter, opmlAdapter } from './text-adapters';
 import type { ImportAdapter } from './types';
 import { xmindAdapter } from './xmind';
 
-/**
- * 顺序决定「分数并列时谁赢」（`detect` 取严格最大值）。XMind 只在 zip 上
- * 得分，两个文本格式互斥，所以顺序实际上不影响结果——但保持「结构化格式
- * 优先」的次序，将来加格式时不容易出错。
- */
-export const BUILTIN_ADAPTERS: readonly ImportAdapter[] = [xmindAdapter, opmlAdapter, markdownAdapter];
+// 分数相同时优先结构化格式，避免损坏的第三方文件被当作 Markdown 导入。
+export const BUILTIN_ADAPTERS: readonly ImportAdapter[] = [
+  xmindAdapter, freeMindAdapter, mindManagerAdapter, mindMupAdapter, kityMinderAdapter, opmlAdapter, markdownAdapter,
+];
 
 /** 界面用的注册表。测试一律自己 `createImportRegistry([...])`，避免相互污染。 */
 export const importRegistry: ImportRegistry = createImportRegistry(BUILTIN_ADAPTERS);
 
-/** 文件选择框的 `accept`：`.xmind,.md,.markdown,.opml,.xml`。 */
+/** 文件选择框的 `accept`，与注册表共用同一份扩展名清单。 */
 export function importAcceptAttribute(adapters: readonly ImportAdapter[] = BUILTIN_ADAPTERS): string {
   return adapters.flatMap((adapter) => adapter.extensions.map((ext) => `.${ext}`)).join(',');
 }

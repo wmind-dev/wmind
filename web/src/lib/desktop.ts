@@ -256,7 +256,7 @@ export interface DesktopOpenFile {
   id: string;
   path: string;
   name: string;
-  ext: 'wmind' | 'xmind' | string;
+  ext: 'wmind' | 'xmind' | 'mm' | 'mmap' | 'mup' | 'km' | string;
   size: number;
   modTime?: string;
   missing: boolean;

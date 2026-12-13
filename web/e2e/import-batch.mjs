@@ -28,7 +28,7 @@ run(async () => {
       const method = route.request().method();
       let data = [];
       if (path === '/auth/me' || path === '/auth/refresh') {
-        data = { uid: 'batch-user', username: 'batch', nickname: '批量测试', email: '', role: 'user', status: 'active' };
+        data = { uid: 'batch-user', username: 'batch', nickname: '批量测试', email: '', avatarUrl: '', role: 'user', status: 'active' };
         if (path === '/auth/refresh') data = { accessToken: 'fixture-token', expiresIn: 900, user: data };
       }
       if (path === '/site/config') data = { siteName: 'wmind', importEnabled: true, exportEnabled: true, shareEnabled: true };
@@ -70,7 +70,11 @@ run(async () => {
       await page.waitForURL('**/maps/batch-*');
       await waitForCanvas(page);
     };
-    const visibleEdges = () => page.locator('g[data-edge-id] path').evaluateAll((nodes) => nodes.filter((node) => Number.parseFloat(getComputedStyle(node).strokeWidth) > 0 && getComputedStyle(node).stroke !== 'none' && node.getAttribute('d')).length);
+    const visibleEdges = async () => {
+      // waitForCanvas 也会匹配首页缩略图中的 SVG 文字；只在真实编辑器主题挂载后取样。
+      await page.locator('g.wmind-topic').first().waitFor();
+      return page.locator('g[data-edge-id] path').evaluateAll((nodes) => nodes.filter((node) => Number.parseFloat(getComputedStyle(node).strokeWidth) > 0 && getComputedStyle(node).stroke !== 'none' && node.getAttribute('d')).length);
+    };
     await open();
     assert.equal(await dialog.locator('input[type=file]').getAttribute('multiple'), '');
     check('文件选择器支持多选', true);

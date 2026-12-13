@@ -1,3 +1,4 @@
+import { BUILTIN_ADAPTERS } from './builtins';
 /**
  * 文案覆盖测试。
  *
@@ -75,8 +76,8 @@ describe('文案覆盖', () => {
       expect(missing).toEqual([]);
     });
 
-    it(`${locale} 覆盖三种格式名`, () => {
-      const missing = (['xmind', 'markdown', 'opml'] as const)
+    it(`${locale} 覆盖所有格式名`, () => {
+      const missing = BUILTIN_ADAPTERS.map((adapter) => adapter.id)
         .filter((f) => typeof importEntry(resource, formatKey(f)) !== 'string');
       expect(missing).toEqual([]);
     });

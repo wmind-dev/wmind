@@ -47,7 +47,7 @@ const MaxPending = 100
 // 必须与 desktop/mygo.json 的 fileAssociations 一致：这里是「接受什么」，那里是
 // 「向系统声明什么」。多一个会让系统送来前端处理不了的文件，少一个则那类文件
 // 根本走不到这里。
-var Extensions = []string{"wmind", "xmind"}
+var Extensions = []string{"wmind", "xmind", "mm", "mmap", "mup", "km"}
 
 // ErrNotFound 表示队列里没有这个 id（可能已被处理，或进程重启过）。
 var ErrNotFound = errors.New("待打开的文件不存在")
