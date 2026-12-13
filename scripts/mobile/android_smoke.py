@@ -199,7 +199,8 @@ def exercise(reopen):
         if reopen:
             # System is still English; do not choose Chinese again after restart.
             home(pid, "07-zh-after-restart", "zh", dark=False)
-            tap(pid, "未命名导图")
+            # The fresh AVD has one map. Its sync button also contains the title.
+            tap(pid, "#home-open-0", "未命名导图")
         else:
             appearance(pid)
             tap(pid, "#home-new")

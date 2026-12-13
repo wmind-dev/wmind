@@ -61,6 +61,35 @@ class AndroidSmokeTests(unittest.TestCase):
                 smoke.home("44", "reopen", "zh", dark=False)
         screenshot.assert_called_once()
 
+    @patch("android_smoke.diagnostics")
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.home")
+    @patch("android_smoke.shell")
+    def test_reopen_taps_local_row_not_sync_with_same_title(self, shell, _home, _shot, _log):
+        # Both controls expose the title; the sync button appears last in the UI tree.
+        library = ("<root>" + screen("未命名导图 2 主题", attr="content-desc",
+                                    resource=smoke.APP + ":id/home-open-0")
+                   + screen("同步导图 · 未命名导图 · 仅本机", attr="content-desc",
+                            resource="cloud-sync-key").replace("[12,20][132,60]", "[202,20][262,60]") + "</root>")
+        editor = ("<root>" + screen("查找与大纲", resource="editor-outline")
+                  + screen("返回文件库", resource="editor-back") + screen("已保存到本机") + "</root>")
+        frames = iter([library, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
+        taps = []
+
+        def respond(*args):
+            if args[:2] == ("am", "start"):
+                return "Status: ok"
+            if args[:2] == ("input", "tap"):
+                taps.append(args[2:])
+            if "uiautomator" in args[0]:
+                return next(frames)
+            return "44"
+
+        shell.side_effect = respond
+        smoke.exercise(reopen=True)
+        self.assertEqual(taps[0], ("72", "40"))
+        self.assertEqual(len(taps), 2)
+
     @patch("android_smoke.tap")
     @patch("android_smoke.home")
     @patch("android_smoke.shell")

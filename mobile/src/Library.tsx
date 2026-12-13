@@ -152,8 +152,9 @@ export function LibraryScreen({ list, update, create, open, load, remove, accoun
         <Text style={s.body}>{query ? t.noMatch : t.empty}</Text>
         <Text style={s.small}>{query ? t.otherSearch : t.emptyDetail}</Text>
       </View>}
-      renderItem={({ item }) => <View style={[s.row, styles.file, { backgroundColor: colors.card }]}>
-        <Pressable accessibilityRole="button" onPress={() => open(item.key)} style={[s.row, { flex: 1, gap: 10, minHeight: 44 }]}>
+      renderItem={({ item, index }) => <View style={[s.row, styles.file, { backgroundColor: colors.card }]}>
+        <Pressable testID={'home-open-' + index} accessibilityRole="button" onPress={() => open(item.key)}
+          style={[s.row, { flex: 1, gap: 10, minHeight: 44 }]}>
           {!compact && <View style={[styles.tile, { backgroundColor: colors.tint }]}>
             <Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={22} color={colors.accent} />
           </View>}
