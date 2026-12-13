@@ -78,7 +78,7 @@ async function downloadAssets(client: CloudClient, remote: Remote) {
     let uri = cache.get(src);
     if (!uri) {
       const bytes = await client.request(src, 'GET', undefined, true).catch(e => {
-        if (e instanceof CloudError && e.code === 'reauth') throw e;
+        if (e instanceof CloudError && (e.code === 'reauth' || e.code === 'cancelled')) throw e;
         throw new CloudError('imageFailed');
       });
       ensure(bytes instanceof Uint8Array && bytes.length > 0 && bytes.length * 4 / 3 <= budget, 'tooLarge');

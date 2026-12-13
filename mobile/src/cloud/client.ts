@@ -18,7 +18,7 @@ type Verb = 'GET' | 'POST' | 'PUT' | 'DELETE';
 export type Runtime = { send: Transport; random: (length: number) => Promise<Uint8Array>; platform: string };
 export type ErrorCode = 'network' | 'protocol' | 'https' | 'secure' | 'reauth' | 'password' | 'loginFailed' |
   'badCode' | 'expired' | 'limit' | 'busy' | 'tooLarge' | 'missing' | 'changed' | 'wrongAccount' | 'serverError' |
-  'imageFailed' | 'shareInvalid' | 'incompatible' | 'notSynced' | 'denied' | 'saveFailed' | 'unsupported';
+  'cancelled' | 'aiUnavailable' | 'aiFailed' | 'imageFailed' | 'shareInvalid' | 'incompatible' | 'notSynced' | 'denied' | 'saveFailed' | 'unsupported';
 export class CloudError extends Error {
   constructor(readonly code: ErrorCode, readonly status = 0) { super(code); }
 }
@@ -45,6 +45,8 @@ function responseError(status: number, code: unknown) {
   if (code === 'AUTH_2FA_INVALID') return new CloudError('badCode', status);
   if (code === 'AUTH_2FA_EXPIRED') return new CloudError('expired', status);
   if (code === 'AUTH_TOKEN_EXPIRED' || code === 'AUTH_TOKEN_INVALID') return new CloudError('reauth', status);
+  if (code === 'AI_DISABLED' || code === 'AI_CONFIG_INVALID') return new CloudError('aiUnavailable', status);
+  if (typeof code === 'string' && code.startsWith('AI_')) return new CloudError('aiFailed', status);
   if (status === 404) return new CloudError('missing', status);
   if (status === 409) return new CloudError('changed', status);
   if (status === 413 || code === 'DOCUMENT_TOO_LARGE') return new CloudError('tooLarge', status);
@@ -57,9 +59,8 @@ function responseError(status: number, code: unknown) {
 const maxWire = 16 << 20;
 const loginPath = '/api/v1/auth/';
 async function wire(runtime: Runtime, server: string, path: string, method: Verb, body?: unknown, token?: string,
-  binary = false): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  binary = false, controller = new AbortController()): Promise<unknown> {
+  const timer = setTimeout(() => controller.abort(), path === '/api/v1/ai/generate' ? 150000 : 25000);
   try {
     ensure(server === address(server) && (path.startsWith('/api/v1/') || path.startsWith('/uploads/')));
     const response = await runtime.send(server + path, {
@@ -259,7 +260,25 @@ export class CloudClient {
     })().finally(() => { this.rotating = undefined; });
     return this.rotating;
   }
-  async request(path: string, method: Verb = 'GET', body?: unknown, binary = false): Promise<unknown> {
+  // Never interrupt a rotating token: the old refresh token could already be invalidated.
+  private requests = new Set<AbortController>();
+  private cancelled = new WeakSet<AbortController>();
+  cancelRequests() {
+    for (const request of this.requests) { this.cancelled.add(request); request.abort(); }
+  }
+  async request(path: string, method: Verb = 'GET', body?: unknown, binary = false) {
+    const controller = new AbortController();
+    this.requests.add(controller);
+    try {
+      const result = await this.authorized(controller, path, method, body, binary);
+      ensure(!controller.signal.aborted, 'cancelled');
+      return result;
+    } catch (e) {
+      if (this.cancelled.has(controller)) throw new CloudError('cancelled');
+      throw e;
+    } finally { this.requests.delete(controller); }
+  }
+  private async authorized(controller: AbortController, path: string, method: Verb, body: unknown, binary: boolean): Promise<unknown> {
     ensure(!this.changing && this.active, 'reauth');
     const epoch = this.epoch;
     if (this.rotating) await this.rotating;
@@ -270,7 +289,8 @@ export class CloudClient {
       ensure(epoch === this.epoch && this.active && !this.changing, 'reauth');
       const current: Active = this.active;
       try {
-        const result = await wire(this.runtime, current.server, path, method, body, current.accessToken, binary);
+        ensure(!controller.signal.aborted, 'cancelled');
+        const result = await wire(this.runtime, current.server, path, method, body, current.accessToken, binary, controller);
         ensure(epoch === this.epoch && !this.changing, 'reauth');
         return result;
       } catch (e) {

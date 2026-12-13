@@ -1,4 +1,5 @@
 import { test, type TestContext } from 'node:test';
+import { devices, security, revokeDevice, trash, restoreMap, generate, links, createLink, revokeLink, type ShareSettings } from '../src/cloud/actions';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { ulid } from '@/editor/model/ids';
@@ -143,4 +144,63 @@ test('Go + SQLite: two phones, two-way edits, stale decisions, atomic conflict c
   await b.client.logout();
   assert.equal(b.read(kb).title, 'local B');
   assert.equal(b.lib.list().length, 2);
+});
+
+test('Go + SQLite: device sessions, protected cloud share, revocation while dirty and trash restoration', { skip: !serverBinary }, async t => {
+  const { phone, login, password } = await disposable(t);
+  const a = device(t, phone()), b = phone();
+  await a.client.login(origin, login, password);
+  await b.login(origin, login, password);
+  const sessions = await devices(a.client);
+  assert.equal(sessions.length, 2);
+  await assert.rejects(revokeDevice(a.client, sessions.find(s => s.current)!), /denied/);
+  await revokeDevice(a.client, sessions.find(s => !s.current)!);
+  await assert.rejects(devices(b), /reauth/);
+  assert.equal((await security(a.client)).enabled, false);
+  const key = a.lib.insert(newMap('发布测试'));
+  const settings: ShareSettings = { password: 'test-1234', allowDownload: false, showNotes: false, expiresInDays: 7 };
+  await assert.rejects(createLink(a.client, a.sync, key, settings), /notSynced/);
+  await a.sync.sync(key, true);
+  for (const invalid of ['   ', '    ', ' 1234', '123']) {
+    await assert.rejects(createLink(a.client, a.sync, key, { ...settings, password: invalid }), /shareInvalid/);
+  }
+  assert.deepEqual(await links(a.client, a.sync, key), []);
+  const created = await createLink(a.client, a.sync, key, settings);
+  assert.match(created.url, /^https:\/\/wmind\.example\.test\/s\/[A-Za-z0-9_-]{22}$/);
+  assert.equal(created.hasPassword, true);
+  assert.equal(created.allowDownload, false);
+  assert.equal(created.showNotes, false);
+  assert.ok(created.expires);
+  assert.ok(!JSON.stringify(created).includes(settings.password));
+  assert.equal((await links(a.client, a.sync, key))[0].uid, created.uid);
+  a.rename(key, 'draft');
+  await assert.rejects(createLink(a.client, a.sync, key, settings), /notSynced/);
+  await revokeLink(a.client, a.sync, key, created);
+  assert.deepEqual(await links(a.client, a.sync, key), []);
+  await a.client.request('/api/v1/maps/' + created.mapUid, 'DELETE');
+  assert.equal((await trash(a.client))[0].uid, created.mapUid);
+  await restoreMap(a.client, created.mapUid);
+  assert.deepEqual(await trash(a.client), []);
+  assert.equal(a.read(key).title, 'draft');
+  await assert.rejects(generate(a.client, 'sample'), /aiUnavailable/);
+});
+
+test('AI is prompt-only, bounded and entirely separate from map uploads, cancellation keeps the account', async t => {
+  let count = 0;
+  const client = await fake(async (_url, init) => {
+    assert.deepEqual(JSON.parse(init.body!), { prompt: 'Test' });
+    count++;
+    if (count === 1) return Response.json({ data: { title: 'AI', children: [{ title: 'part', children: [] }] } });
+    if (count === 2) return Response.json({ data: { title: 'AI', children: Array(500).fill({ title: 'too many' }) } });
+    return new Promise((_, fail) => init.signal.addEventListener('abort', () => fail(Error('cancel'))));
+  });
+  const a = device(t, client);
+  const result = await generate(client, ' Test ');
+  assert.equal(result.sheets[0].rootTopic.children.attached[0].title, 'part');
+  assert.equal(a.lib.list().length, 0);
+  await assert.rejects(generate(client, 'Test'), /aiFailed/);
+  const pending = generate(client, 'Test');
+  client.cancelRequests();
+  await assert.rejects(pending, /cancelled/);
+  assert.ok(client.identity());
 });
