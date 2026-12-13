@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="一张导图就能开始。电脑和 Android 手机都能离线编辑；想在浏览器里用，再连接自己的服务器。">
+  <title>使用说明 · Wmind</title>
+  <link rel="icon" type="image/webp" href="./assets/wmind.webp">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./manual.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="wrap">
+    <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <nav aria-label="主导航">
+      <a href="./index.html">首页</a>
+      <a href="./deploy.html">部署说明</a>
+    </nav>
+    <a class="get" href="./index.html#download">下载</a>
+  </header>
+
+  <main class="wrap manual" id="main">
+    <nav aria-label="本页目录">
+      <a href="#top" class="chapter">使用说明</a>
+      <a href="#desktop">安装桌面版</a>
+      <a href="#first-map">画第一张图</a>
+      <a href="#android">在手机上编辑</a>
+      <a href="#files">文件互传</a>
+      <a href="#sync">同步与分享</a>
+      <a href="#help">常见问题</a>
+    </nav>
+    <article>
+      <h1>使用说明</h1>
+      <p class="lead">一张导图就能开始。电脑和 Android 手机都能离线编辑；想在浏览器里用，再连接自己的服务器。</p>
+
+      <section id="desktop">
+        <h2>安装桌面版</h2>
+        <p><a href="./index.html#download">下载桌面版</a>，先按操作系统选文件，再看处理器。常见的 Intel 和 AMD 电脑选 x64（amd64），ARM 电脑选 ARM64。</p>
+        <dl>
+          <dt>Windows</dt>
+          <dd>运行 EXE 完成安装。免安装版需先解压整个 ZIP，再从文件夹里启动。</dd>
+          <dt>macOS</dt>
+          <dd>在「关于本机」确认芯片。M 系列选 Apple Silicon，Intel 机型选 Intel。打开 DMG，把 Wmind 拖进「应用程序」。</dd>
+          <dt>Linux</dt>
+          <dd>Debian / Ubuntu 选 DEB，用系统软件安装器打开。其他发行版解压 TAR.GZ，检查包内的 <code>install.sh</code> 后执行。需要 GTK 3 和 WebKitGTK 4.1。</dd>
+        </dl>
+        <p>打开后直接使用本地账号，不需要注册。已有自托管站点的用户也可以用浏览器打开站点的 HTTPS 地址，用站点账号登录。</p>
+      </section>
+
+      <section id="first-map">
+        <h2>画第一张图</h2>
+        <p>在桌面或 Web 版的「最近」中点「新建导图」，选择空白导图。试着做一份周末露营计划：</p>
+        <ol>
+          <li>双击中心主题，写下「周末露营」。按 <kbd>Enter</kbd> 确认。</li>
+          <li>选中中心主题，按 <kbd>Tab</kbd> 新建子主题，输入「行程」并确认。再按 <kbd>Enter</kbd> 新建同级主题「装备」。</li>
+          <li>选中「装备」，按 <kbd>Tab</kbd> 添加「帐篷」。想重新安排顺序，直接拖动分支；修改文字可双击或按 <kbd>F2</kbd>。</li>
+          <li>按住空格拖动画布，按住 <kbd>Ctrl</kbd> 或 <kbd>⌘</kbd> 滚动滚轮缩放。找不到主题时点「适应」，切到大纲也能继续整理。</li>
+        </ol>
+        <p>更改会自动保存。关窗前检查保存状态，尤其是网页断网或出现冲突时。要给别人一张静态图，可导出 PNG；还要继续编辑，优先保留 <code>.wmind</code>。</p>
+      </section>
+
+      <section id="android">
+        <h2>在手机上编辑</h2>
+        <p>在<a href="./index.html#mobile">移动端下载区</a>查看 Android 正式版。下载签名 APK 时，核对来源是本项目的 GitHub Release，再按系统提示安装。iOS 暂未提供安装包。</p>
+        <ol>
+          <li>首页新建空白导图、选择模板，或点「导入文件」。每次导入都会新建本机副本，不覆盖原件。</li>
+          <li>点选主题，双击改名。用底部工具添加子主题、同级主题，折叠分支、切换画布或查看大纲。单指平移，双指缩放，右下角可适应画布或全屏浏览。</li>
+          <li>画流程图时，选中步骤后添加流程框，点「连接」再点目标。除起点外，可以拖动选中的步骤；普通导图自动排版。</li>
+          <li>更改写入本机，撤销历史只在这次编辑中保留。写入失败时点提示重试，或从顶部分享导出 <code>.wmind</code> 副本。</li>
+        </ol>
+        <aside><strong>卸载或清除数据前，请先导出。</strong> Android 版没有账号登录、云同步或自动上传。手机和电脑上的两份文件不会自动合并。</aside>
+        <h3>检查更新</h3>
+        <p>应用在启动、回到前台和使用期间自动检查，成功后 6 小时内不重复检查，失败后 15 分钟再试。也可点首页右上角手动检查。只查询 GitHub 的公开发布记录，不上传导图。发现正式新版后，由你确认打开浏览器并安装。</p>
+      </section>
+
+      <section id="files">
+        <h2>在电脑和手机间传文件</h2>
+        <p><strong>电脑到手机：</strong>右键单击底部的画布标签，选「画布另存为…」，将生成的 <code>.wmind</code> 传到手机，在首页导入。这种方式一次只保存选中的画布，多张画布请分别另存。</p>
+        <p><strong>手机到电脑：</strong>在手机顶部分享导出文件，传回电脑后用 Wmind 桌面版打开。确认新版内容完整后，再清理旧副本。</p>
+        <p>Android 可导入 XMind、FreeMind / Freeplane、MindManager、MindMup、百度脑图、Markdown 和 OPML，只导出 <code>.wmind</code>。桌面和 Web 正式版 1.2.0 的导入菜单支持 XMind、Markdown 和 OPML。跨版本交换前请保留原件，尤其是流程图、气泡图或有复杂注解的文件。</p>
+        <details>
+          <summary>手机导入限制与图片显示</summary>
+          <p>单文件和保存后的 JSON 均不超过 12 MiB。最多 5,000 个主题、64 张画布、80 层主题，标题最长 2,000 个字符。其他格式导入时，内嵌位图总预算为 5 MiB。外链和超出预算的图片显示占位框，不会主动访问外链。手机暂不支持多选或完整的桌面排版、复杂注解编辑。</p>
+        </details>
+      </section>
+
+      <section id="sync">
+        <h2>桌面同步与分享</h2>
+        <p>没有站点？先看<a href="./deploy.html">服务端部署说明</a>。官网本身不保存你的导图。</p>
+        <ol>
+          <li>在桌面端的账号入口点「登录」，填写站点根地址（如 <code>https://mind.example.com</code>）和账号密码。若开启两步验证，再输入动态码或恢复码。</li>
+          <li>在「最近」找到本地导图，从更多操作中选「上传到云端」。在账号入口点「立即同步」，用浏览器登录同一账号，检查标题、图片和最近的修改。</li>
+          <li>想给朋友只读查看，在服务器上的导图点「分享」，设置有效期、访问密码、下载和备注权限，再创建链接。在「我的分享」可撤销。不要把登录密码当作分享密码。</li>
+        </ol>
+        <h3>看到「有冲突」怎么办？</h3>
+        <p>暂停两边的编辑，先把本地和云端各留一份副本。若「最近」里能点「处理冲突」，优先选「另存为本地副本，原图采用云端版本」，再对照合并。直接覆盖会丢掉另一侧的修改。</p>
+        <p>旧版若没有处理入口，不要反复同步或清除本地数据。先导出本地版本，在浏览器核对云端版本，再把需保留的内容整理到新图中。</p>
+      </section>
+
+      <section id="help">
+        <h2>常见问题</h2>
+        <details>
+          <summary>为什么手机里找不到电脑上的导图？</summary>
+          <p>Android 使用独立的本机库。请按<a href="#files">文件互传</a>导入；若只想浏览一张云端导图，可在手机浏览器打开它的只读分享链接。</p>
+        </details>
+        <details>
+          <summary>站点没有注册按钮，或忘记了密码？</summary>
+          <p>请联系站点管理员开通账号或在「用户管理」中重置密码。拿到临时密码后，登录并在「个人设置」中修改。</p>
+        </details>
+        <p>更多快捷键、AI 设置与管理操作见 <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">Web 使用手册</a>。移动版格式限制和技术细节见 <a href="https://github.com/woliubang256/wmind/blob/main/mobile/README.md">Android 说明</a>。</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="wrap">
+    <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="./deploy.html">部署说明</a>
+    <a href="https://github.com/woliubang256/wmind/issues">反馈问题</a>
+    <a href="#top">回到顶部 ↑</a>
+  </footer>
+</body>
+</html>

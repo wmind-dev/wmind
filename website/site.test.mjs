@@ -11,25 +11,54 @@ const css = readFileSync(new URL('./style.css', page), 'utf8')
 const script = readFileSync(new URL('./downloads.js', page), 'utf8')
 const repo = 'https://github.com/woliubang256/wmind'
 const links = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])
-const packages = links.filter(href => href.includes('/releases/download/'))
+const packages = links.filter(href => href.includes('/releases/download/desktop-v'))
+const guide = readFileSync(new URL('./guide.html', page), 'utf8')
+const deploy = readFileSync(new URL('./deploy.html', page), 'utf8')
+const apkLink = links.find(href => href.endsWith('.apk'))
+const androidTag = links.find(href => href.includes('/releases/tag/mobile-v'))
+const androidPinned = androidTag?.split('mobile-v')[1]
 const tag = links.find(href => href.includes('/releases/tag/desktop-v'))
 const pinned = tag.split('desktop-v')[1]
 
 test('所有锚点、资源和文档存在，项目子路径不会退到站点根目录', () => {
-  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
-  assert.equal(ids.length, new Set(ids).size)
   const images = [...css.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1])
-  for (const href of [...links, ...images]) {
-    if (href.startsWith('#')) assert.ok(ids.includes(href.slice(1)), href)
-    else if (href.startsWith(repo + '/blob/main/')) {
-      // Standalone website archives do not carry the parent repository's documentation.
-      if (existsSync(new URL('../../.git', page))) {
-        assert.ok(existsSync(new URL('../../' + href.split('/blob/main/')[1], page)), href)
+  for (const [path, source] of [['index.html', html], ['guide.html', guide], ['deploy.html', deploy]]) {
+    const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
+    assert.equal(ids.length, new Set(ids).size)
+    const hrefs = [...source.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])
+    for (const href of [...hrefs, ...images]) {
+      if (href.startsWith(repo + '/blob/main/')) {
+        if (existsSync(new URL('../../.git', page))) {
+          assert.ok(existsSync(new URL('../../' + href.split('/blob/main/')[1], page)), href)
+        }
+      } else if (href !== repo && !href.startsWith(repo + '/')) {
+        assert.match(href, /^(?:\.\/|#)/)
+        const file = new URL(href, new URL(path, page))
+        assert.ok(file.href.startsWith(new URL('.', page).href) && existsSync(file), href)
+        if (file.hash) assert.ok(readFileSync(file, 'utf8').includes('id="' + file.hash.slice(1) + '"'), href)
       }
-    } else if (href !== repo && !href.startsWith(repo + '/')) {
-      assert.ok(href.startsWith('./') && existsSync(new URL(href, page)), href)
     }
   }
+})
+
+test('首屏三入口、两份离线文档与已发布服务端配套，iOS 无安装链接', () => {
+  const hero = html.split('class="actions"')[1].split('</div>')[0]
+  for (const target of ['./deploy.html', '#download', '#mobile']) assert.ok(hero.includes('href="' + target + '"'))
+  assert.ok(html.includes('iOS 暂未提供安装包'))
+  assert.doesNotMatch(html + guide + deploy, /\.ipa\b/)
+  assert.doesNotMatch(guide + deploy, /<script\b/)
+  assert.match(guide, /没有账号登录、云同步/)
+  assert.match(guide, /6 小时/)
+  const service = links.find(href => href.startsWith(repo + '/releases/tag/v'))
+  const version = service.split('/').at(-1)
+  assert.match(version, /^v\d+\.\d+\.\d+$/)
+  assert.ok(deploy.includes(service))
+  for (const file of ['SHA256SUMS', ...['amd64', 'arm64'].map(a => 'wmind-' + version + '-linux-' + a + '.tar.gz')]) {
+    assert.ok(deploy.includes(repo + '/releases/download/' + version + '/' + file))
+  }
+  assert.ok(deploy.includes('pkg="wmind-' + version + '-linux-$arch"'))
+  for (const key of ['WMIND_JWT_SECRET', 'WMIND_2FA_ENCRYPTION_KEY', 'POSTGRES_PASSWORD', 'WMIND_ADMIN_PASSWORD',
+    'docker-compose.postgres.yml', 'HTTPS', '/api/v1/health/ready', '备份与恢复']) assert.ok(deploy.includes(key), key)
 })
 
 function urls(version) {
@@ -47,22 +76,42 @@ function release(version) {
     tag_name: 'desktop-v' + version,
     draft: false,
     prerelease: false,
-    assets: urls(version).map(url => ({ state: 'uploaded', size: 200, browser_download_url: url }))
+    assets: urls(version).map(url => ({ name: url.split('/').at(-1), state: 'uploaded', size: 200, browser_download_url: url }))
+  }
+}
+
+function androidRelease(version) {
+  const name = 'Wmind-' + version + '-android-release.apk'
+  return {
+    tag_name: 'mobile-v' + version, draft: false, prerelease: false,
+    assets: [{ name, size: 100, state: 'uploaded', browser_download_url: repo + '/releases/download/mobile-v' + version + '/' + name }]
+  }
+}
+
+function androidSnapshot(version) {
+  return version ? {
+    apk: { href: androidRelease(version).assets[0].browser_download_url, textContent: '下载 Android APK' },
+    mobile: { href: repo + '/releases/tag/mobile-v' + version, textContent: 'Android v' + version, hidden: false }
+  } : {
+    apk: { href: '', textContent: 'Android 暂不可下载' },
+    mobile: { href: '', textContent: '', hidden: true }
   }
 }
 
 async function simulate(fetch, protocol = 'https:') {
   const label = { href: tag, textContent: '桌面版 v' + pinned }
   const anchors = packages.map(href => ({ href }))
+  const { apk, mobile } = androidSnapshot(androidPinned)
   const document = {
-    querySelector(selector) { assert.equal(selector, '#release'); return label },
+    querySelector(selector) { return { '#release': label, '#android-apk': apk, '#android-version': mobile }[selector] },
     querySelectorAll(selector) { assert.equal(selector, '.platforms a'); return anchors }
   }
   await runInNewContext(script, { location: { protocol }, fetch, AbortSignal, document })
-  return { label, urls: anchors.map(a => a.href).sort() }
+  return { label, apk, mobile, urls: anchors.map(a => a.href).sort() }
 }
 
-const snapshot = version => ({
+const snapshot = (version, android = androidPinned) => ({
+  ...androidSnapshot(android),
   label: { href: repo + '/releases/tag/desktop-v' + version, textContent: '桌面版 v' + version },
   urls: urls(version).sort()
 })
@@ -99,4 +148,51 @@ test('外部地址、空文件、未完成上传、旧版本与异常响应均�
   assert.deepEqual(await withList(null), snapshot(pinned))
   assert.deepEqual(await simulate(() => ({ ok: false })), snapshot(pinned))
   assert.deepEqual(await simulate(() => Promise.reject(new Error('offline'))), snapshot(pinned))
+})
+
+test('离线移动端只保留已核实版本，暂未发布时无虚构 APK', async () => {
+  if (androidPinned) {
+    assert.equal(apkLink, androidRelease(androidPinned).assets[0].browser_download_url)
+    assert.ok(html.includes('id="android-apk" href="' + apkLink + '">下载 Android APK</a>'))
+    assert.ok(html.includes('id="android-version" href="' + androidTag + '">Android v' + androidPinned + '</a>'))
+  } else {
+    assert.equal(apkLink, undefined)
+    assert.ok(html.includes('id="android-apk">Android 暂不可下载</a>'))
+  }
+  assert.deepEqual(await simulate(() => assert.fail('HTTP 不应访问 API'), 'http:'), snapshot(pinned))
+})
+
+test('一次 HTTPS 请求独立挑选正式 APK 与桌面全套安装包，跳过不完整版本', async () => {
+  const incomplete = release('90.0.0')
+  incomplete.assets.pop()
+  let calls = 0
+  const result = await simulate((url, options) => {
+    calls++
+    assert.equal(url, 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=20')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.referrerPolicy, 'no-referrer')
+    return { ok: true, json: () => [
+      null, androidRelease('89.9.0'), androidRelease('89.10.0'), incomplete,
+      { ...androidRelease('92.0.0'), prerelease: true }, { ...androidRelease('91.0.0'), draft: true },
+      { ...androidRelease('99.0.0'), tag_name: 'v99.0.0' }, release('88.0.0')
+    ] }
+  })
+  assert.equal(calls, 1)
+  assert.deepEqual(result, snapshot('88.0.0', '89.10.0'))
+})
+
+test('Android 不接受跨版本、异常、外站、非正式或未完成的附件', async () => {
+  const other = androidRelease('90.0.1').assets[0]
+  const bad = [
+    androidRelease('90.0.0-rc.1'), androidRelease('090.0.0'), androidRelease('0.0.0'),
+    { ...androidRelease('90.0.0'), prerelease: undefined }, { ...androidRelease('90.0.0'), assets: [null] },
+    { ...androidRelease('90.0.0'), tag_name: 'desktop-v90.0.0' }
+  ]
+  for (const patch of [{ name: other.name }, { browser_download_url: other.browser_download_url },
+    { browser_download_url: 'https://example.com/wrong.apk' }, { state: 'open' }, { size: 0 }, { size: '1' }]) {
+    const item = androidRelease('90.0.0')
+    Object.assign(item.assets[0], patch)
+    bad.push(item)
+  }
+  assert.deepEqual(await withList(bad), snapshot(pinned))
 })

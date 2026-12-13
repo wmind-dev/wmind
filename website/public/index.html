@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Wmind 是开源的思维导图工具。桌面版支持离线编辑和本地保存，可连接自托管服务器同步。下载 macOS、Windows、Linux 版或部署 Web 版。">
+  <meta name="description" content="Wmind 是免费开源的思维导图工具。下载桌面版或 Android 版离线编辑，或部署自己的 Web 版，在桌面和浏览器间同步。附使用说明和 Docker Compose 部署指南。">
   <meta name="theme-color" content="#ffffff">
   <title>Wmind · 可以离线使用的开源思维导图</title>
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
@@ -16,8 +16,8 @@
     <a class="brand" href="#top"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="主导航">
       <a href="#features">功能介绍</a>
-      <a href="#sync">同步与分享</a>
-      <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">使用手册</a>
+      <a href="./guide.html">使用说明</a>
+      <a href="./deploy.html">部署说明</a>
     </nav>
     <a class="github" href="https://github.com/woliubang256/wmind" aria-label="GitHub 源码">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
@@ -32,10 +32,20 @@
     <section class="hero" aria-labelledby="headline">
       <div class="intro wrap">
         <h1 id="headline">让想法<span>自然展开</span></h1>
-        <p>免费开源的思维导图，无会员限制。<br class="phone">离线也能编辑，数据保存在本机。</p>
+        <p>免费开源的思维导图，无会员限制。<br class="phone">电脑和手机都能离线编辑。</p>
         <div class="actions">
-          <a class="primary" href="#download">下载 Wmind</a>
-          <a class="secondary" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">自托管 Web 版</a>
+          <a class="secondary" href="./deploy.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></svg>
+            服务端部署
+          </a>
+          <a class="primary" href="#download">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+            桌面端下载
+          </a>
+          <a class="secondary" href="#mobile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
+            移动端下载
+          </a>
         </div>
       </div>
       <a class="screenshot editor" href="./assets/editor.webp" aria-label="查看 Wmind 编辑器大图">
@@ -106,7 +116,7 @@
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 24H5a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h4m5 16h9a2 2 0 0 0 2-2V9l-6-6h-5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2ZM19 3v6h6m-9 5h5m-5 4h3"/></svg>
         <h3>导入旧图，导出新稿</h3>
-        <p>导入或导出 XMind、Markdown 和 OPML 文件。做汇报时，把导图存为 PNG、JPEG、SVG 或 PDF。</p>
+        <p>在桌面和 Web 版导入或导出 XMind、Markdown 和 OPML 文件。做汇报时，把导图存为 PNG、JPEG、SVG 或 PDF。</p>
       </article>
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12 4c1.5 7 3 9 10 10-7 1.5-8.5 3-10 10C10.5 17 9 15.5 2 14c7-1 8.5-3 10-10ZM22 2v6m-3-3h6m-2 15v5m-2.5-2.5h5"/></svg>
@@ -120,7 +130,7 @@
         <h2 id="sync-title">先存在本地，<br>需要时再同步。</h2>
         <p>桌面版不用注册就能开始。连接自己的 Wmind 服务器后，导图和图片可以双向同步，换台电脑继续编辑。</p>
         <p>想请别人看看？发一条只读链接，设置密码和有效期。访客能否下载、能否查看备注，都由你决定。</p>
-        <a class="text-link" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">查看自托管指南</a>
+        <a class="text-link" href="./guide.html#sync">了解桌面同步与分享 →</a>
       </div>
       <div class="share-frame">
         <a class="screenshot" href="./assets/share.webp" aria-label="查看只读分享页大图">
@@ -129,11 +139,13 @@
       </div>
     </section>
 
-    <section class="downloads" id="download" aria-labelledby="download-title">
+    <section class="downloads" id="download" aria-label="下载与部署">
       <div class="wrap">
-        <h2 id="download-title">下载 Wmind</h2>
+        <h2 id="download-title">桌面端下载</h2>
         <p class="version">
           <a id="release" href="https://github.com/woliubang256/wmind/releases/tag/desktop-v1.2.0">桌面版 v1.2.0</a>
+          <span aria-hidden="true">·</span>
+          <a href="./guide.html#desktop">安装说明</a>
           <span aria-hidden="true">·</span>
           <a href="https://github.com/woliubang256/wmind/releases">所有版本</a>
         </p>
@@ -182,11 +194,27 @@
             </div>
           </article>
         </div>
-        <div class="web">
-          <div><h3>在浏览器里使用 Wmind</h3>
-          <p>用 Docker Compose 部署 Web 版，支持 SQLite 和 PostgreSQL。</p></div>
-          <a class="secondary" href="https://github.com/woliubang256/wmind/blob/main/docs/07-部署与运维.md">部署指南</a>
-        </div>
+        <section class="edition" id="mobile" aria-labelledby="mobile-title">
+          <div>
+            <h2 id="mobile-title">移动端下载</h2>
+            <p>Android 版在手机上保存导图，通过 .wmind 文件与电脑互传，暂不支持云同步。</p>
+            <p>iOS 暂未提供安装包。<a href="./guide.html#android">手机使用说明 →</a></p>
+          </div>
+          <div class="delivery">
+            <a id="android-apk">Android 暂不可下载</a>
+            <a id="android-version" hidden></a>
+          </div>
+        </section>
+        <section class="edition" aria-labelledby="server-title">
+          <div>
+            <h2 id="server-title">服务端部署</h2>
+            <p>用 Docker Compose 搭建自己的 Web 版。支持 SQLite 和 PostgreSQL。</p>
+          </div>
+          <div class="delivery">
+            <a class="secondary" href="./deploy.html">查看部署说明</a>
+            <a href="https://github.com/woliubang256/wmind/releases/tag/v1.2.0">服务端 v1.2.0</a>
+          </div>
+        </section>
       </div>
     </section>
   </main>
@@ -194,7 +222,8 @@
   <footer class="wrap">
     <a class="brand" href="#top"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
     <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT 许可证</a>
-    <a href="https://github.com/woliubang256/wmind/blob/main/docs/10-用户使用手册.md">使用手册</a>
+    <a href="./guide.html">使用说明</a>
+    <a href="./deploy.html">部署说明</a>
     <a href="https://github.com/woliubang256/wmind/issues">反馈问题</a>
   </footer>
 </body>

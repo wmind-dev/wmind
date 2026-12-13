@@ -1,32 +1,28 @@
-// “Latest” belongs to Web. Keep the complete, versioned HTML links unless
-// GitHub lists a newer stable desktop release with every installer we offer.
+// “Latest” belongs to Web. Match each distribution independently, never use
+// a repository-wide version, and do not trust arbitrary URLs from the API.
 const releases = 'https://github.com/woliubang256/wmind/releases'
 const api = 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=20'
+const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
-function desktopDownloads(list, current, files) {
-  const ordered = list
-    .filter(item => !item.draft && !item.prerelease && /^desktop-v\d+\.\d+\.\d+$/.test(item.tag_name))
-    .map(item => ({ version: item.tag_name.slice(9), assets: item.assets }))
-    .filter(item => item.version.localeCompare(current, 'en', { numeric: true }) > 0)
-    .sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }))
-
-  for (const { version, assets } of ordered) {
-    if (!Array.isArray(assets)) continue
-    const uploaded = new Set(assets
-      .filter(file => file.state === 'uploaded' && file.size > 0)
-      .map(file => file.browser_download_url))
-    const urls = files.map(file =>
-      `${releases}/download/desktop-v${version}/${file.replace(current, version)}`
-    )
-    if (urls.every(url => uploaded.has(url))) return { version, urls }
+function findRelease(list, prefix, current, filenames) {
+  let best
+  for (const item of list) {
+    if (item?.draft !== false || item.prerelease !== false || typeof item.tag_name !== 'string'
+      || !item.tag_name.startsWith(prefix) || !Array.isArray(item.assets)) continue
+    const version = item.tag_name.slice(prefix.length)
+    if (!stable.test(version) || !version.split('.').map(Number).every(Number.isSafeInteger)
+      || version.localeCompare(best?.version ?? current, 'en', { numeric: true }) <= 0) continue
+    const files = filenames(version)
+    const urls = files.map(file => `${releases}/download/${item.tag_name}/${file}`)
+    if (files.every((file, i) => item.assets.some(asset =>
+      asset?.name === file && asset.state === 'uploaded' && Number.isSafeInteger(asset.size)
+      && asset.size > 0 && asset.browser_download_url === urls[i]
+    ))) best = { version, urls, href: `${releases}/tag/${item.tag_name}` }
   }
+  return best
 }
 
 async function refreshDownloads() {
-  const label = document.querySelector('#release')
-  const links = Array.from(document.querySelectorAll('.platforms a'))
-  const current = label.href.split('desktop-v').at(-1)
-  const files = links.map(link => link.href.split('/').at(-1))
   const response = await fetch(api, {
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
@@ -34,12 +30,31 @@ async function refreshDownloads() {
   })
   if (!response.ok) return
 
-  const update = desktopDownloads(await response.json(), current, files)
-  if (!update) return
+  const list = await response.json()
+  if (!Array.isArray(list)) return
+  const label = document.querySelector('#release')
+  const links = Array.from(document.querySelectorAll('.platforms a'))
+  const current = label.href.split('desktop-v').at(-1)
+  const desktop = findRelease(list, 'desktop-v', current, version =>
+    links.map(link => link.href.split('/').at(-1).replace(current, version))
+  )
+  if (desktop) {
+    links.forEach((link, i) => { link.href = desktop.urls[i] })
+    label.href = desktop.href
+    label.textContent = '桌面版 v' + desktop.version
+  }
 
-  links.forEach((link, i) => { link.href = update.urls[i] })
-  label.href = `${releases}/tag/desktop-v${update.version}`
-  label.textContent = `桌面版 v${update.version}`
+  const tag = document.querySelector('#android-version')
+  const mobile = findRelease(list, 'mobile-v', tag.href.split('mobile-v').at(-1) || '0.0.0',
+    version => [`Wmind-${version}-android-release.apk`])
+  if (mobile) {
+    const apk = document.querySelector('#android-apk')
+    apk.href = mobile.urls[0]
+    apk.textContent = '下载 Android APK'
+    tag.href = mobile.href
+    tag.textContent = 'Android v' + mobile.version
+    tag.hidden = false
+  }
 }
 
 if (location.protocol === 'https:') {

@@ -27,7 +27,7 @@ a:focus-visible, label:has(:focus-visible) { outline: 3px solid #1673e9; outline
   overflow: hidden;
 }
 .skip:focus { position: absolute; z-index: 1; top: 1rem; left: 1rem; background: white; padding: .5rem; }
-header, footer, .brand, nav, .github, .actions, .web, .platforms h3, .platforms article div {
+header, footer, .brand, header nav, .github, .actions, .edition, .platforms h3, .platforms article div {
   display: flex;
   align-items: center;
 }
@@ -37,8 +37,8 @@ header, footer { font-size: .9375rem; font-weight: 500; }
 .brand { gap: .625rem; font-weight: 700; letter-spacing: -.045em; font-size: 1.55rem; line-height: 1; }
 .brand img { border-radius: 26%; }
 .brand:hover { color: var(--ink); }
-nav { margin-left: clamp(1.5rem, 4vw, 4rem); gap: clamp(1.5rem, 3vw, 2.5rem); color: #4b4d56; }
-nav a, .github { padding-block: .65rem; }
+header nav { margin-left: clamp(1.5rem, 4vw, 4rem); gap: clamp(1.5rem, 3vw, 2.5rem); color: #4b4d56; }
+header nav a, .github { padding-block: .65rem; }
 .github { margin-left: auto; gap: .5rem; }
 .get, .primary, .secondary { border-radius: 2rem; font-weight: 600; text-align: center; }
 .get { background: var(--ink); color: white; padding: .5rem 1.4rem; }
@@ -65,6 +65,8 @@ h1 span {
 .intro p { margin-top: 1.25rem; font-size: clamp(1rem, 1.38vw, 1.24rem); line-height: 1.8; color: #57585f; }
 .phone { display: none; }
 .actions { justify-content: center; margin: 2rem auto 0; gap: .875rem; }
+.actions a { display: flex; align-items: center; justify-content: center; gap: .55rem; }
+.actions svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .primary, .secondary { padding: .9rem 1.875rem; font-size: 1.05rem; line-height: 1.5; }
 .primary {
   color: white;
@@ -152,7 +154,7 @@ label:hover { color: var(--ink); }
 /* Workflows and sharing */
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6%; padding-block: 4rem; border-block: 1px solid var(--line); }
 .tools svg { width: 2rem; fill: none; stroke: #df4d20; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
-.tools h3, .web h3 { font-size: 1.25rem; line-height: 1.45; }
+.tools h3 { font-size: 1.25rem; line-height: 1.45; }
 .tools h3 { margin-top: .875rem; }
 .tools p { margin-top: .625rem; line-height: 1.8; }
 .sharing { grid-template-columns: minmax(0, 1fr) 36%; padding-block: clamp(4rem, 8vw, 8rem); }
@@ -168,7 +170,7 @@ label:hover { color: var(--ink); }
 
 /* Every platform and architecture stays available without detection. */
 .downloads { color: white; background: #1c1c20; padding: clamp(4rem, 6vw, 6rem) 0 3.75rem; }
-.downloads h2, .version { text-align: center; }
+#download-title, .version { text-align: center; }
 .downloads p { color: #bcbcc7; }
 .version { margin: 1rem auto 3.25rem; }
 .version span { margin-inline: .4rem; }
@@ -187,9 +189,16 @@ label:hover { color: var(--ink); }
 .platforms article div { flex-wrap: wrap; gap: .625rem; }
 .platforms a { border-radius: .625rem; background: #323236; padding: .625rem 1.125rem; line-height: 1.5; font-weight: 500; }
 .platforms a:hover { color: var(--ink); background: white; }
-.web { justify-content: space-between; padding: 2.75rem 0 0; gap: 1.5rem; }
-.web p { margin-top: .35rem; }
-.web a { color: var(--ink); flex: none; }
+.edition { justify-content: space-between; gap: 2rem; padding-top: 2.75rem; }
+.edition + .edition { margin-top: 2.75rem; border-top: 1px solid #414146; }
+.edition h2 { font-size: 1.625rem; line-height: 1.25; }
+.edition p { margin-top: .625rem; }
+.edition p a { color: #ffae87; white-space: nowrap; }
+.delivery { flex: none; display: grid; gap: .625rem; text-align: center; min-width: 12rem; }
+.delivery a:first-child[href] { color: var(--ink); background: #fff; border-radius: 2rem; padding: .9rem 1.25rem; font-weight: 600; }
+.delivery a:first-child[href]:hover { background: #ffe2d7; }
+.delivery a + a { color: #cdcdd6; font-size: .9375rem; }
+.edition p a:hover, .delivery a + a:hover { color: white; text-decoration: underline; text-underline-offset: .25em; }
 footer { padding-block: 2rem; gap: 1.6rem; color: var(--muted); }
 footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 
@@ -209,7 +218,7 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 }
 @media (max-width: 54rem) {
   header { gap: 1rem; }
-  nav { margin-left: 1.25rem; gap: 1.375rem; }
+  header nav { margin-left: 1.25rem; gap: 1.375rem; }
   .github span { display: none; }
   .story { grid-template-columns: 1fr; gap: 2rem; }
   .copy { max-width: 36rem; }
@@ -224,7 +233,7 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 @media (max-width: 44rem) {
   header { height: 4.5rem; }
   header nav { margin-left: auto; font-size: .875rem; }
-  nav a:not(:first-child) { display: none; }
+  header nav a:not(:nth-child(2)) { display: none; }
   .brand { font-size: 1.25rem; gap: .5rem; }
   .brand img { width: 2rem; height: 2rem; }
   .github { margin-left: 0; }
@@ -259,9 +268,18 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
   .platforms article + article { border-left: 0; border-top: 1px solid #414146; }
   .platforms p { margin: 1.125rem 0 .5rem; }
   .platforms a { flex: 1; text-align: center; }
-  .web { align-items: flex-start; flex-direction: column; padding-top: 2rem; gap: 1rem; }
+  .edition { align-items: stretch; flex-direction: column; padding-top: 2rem; gap: 1.25rem; }
+  .edition + .edition { margin-top: 2rem; }
+  .edition h2 { font-size: 1.375rem; }
   footer { flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: .875rem; }
   footer .brand { width: 100%; }
+}
+@media (max-width: 37rem) {
+  .actions { display: grid; grid-template-columns: 1fr 1fr; max-width: 23rem; }
+  .actions a { padding: .8rem .3rem; gap: .4rem; font-size: .9375rem; }
+  .actions a:first-child { grid-column: 1 / -1; }
+  .version { font-size: .875rem; }
+  .version span { margin-inline: .15rem; }
 }
 @media (max-width: 24rem) {
   header { gap: .75rem; }
