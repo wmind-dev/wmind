@@ -32,23 +32,28 @@ setMeasureBackend({
   baselineOffset: f => f.size * 0.32,
 });
 
-function paint(color: string, width = 0, dashed = false) {
+function paint(color: string, width = 0, dashed: boolean | string = false) {
   const p = Skia.Paint();
   p.setAntiAlias(true);
   p.setColor(colorOf(color));
   if (width) {
     p.setStyle(PaintStyle.Stroke);
     p.setStrokeWidth(width);
-    if (dashed) p.setPathEffect(Skia.PathEffect.MakeDash([5, 4], 0));
+    if (dashed) p.setPathEffect(Skia.PathEffect.MakeDash(typeof dashed === 'string' ? dashed.split(' ').map(Number) : [5, 4], 0));
   }
   return p;
 }
 function label(c: SkCanvas, text: string, x: number, y: number, color: string, size = 12,
-  weight = 500, align: 'start' | 'middle' | 'end' = 'middle', italic = false) {
+  weight = 500, align: 'start' | 'middle' | 'end' = 'middle', italic = false, decoration?: ComputedStyle['textDecoration']) {
   if (!text) return;
   const p = paragraph(text, size, weight, color, italic);
   const offset = align === 'middle' ? 0.5 : align === 'end' ? 1 : 0;
-  p.paint(c, x - offset * p.getLongestLine(), y - p.getHeight() / 2);
+  const w = p.getLongestLine(), left = x - offset * w;
+  p.paint(c, left, y - p.getHeight() / 2);
+  if (decoration && decoration !== 'none') {
+    const dy = decoration === 'underline' ? size * 0.54 : 0;
+    c.drawLine(left, y + dy, left + w, y + dy, paint(color, Math.max(1, size / 16)));
+  }
   p.dispose();
 }
 function svg(c: SkCanvas, path: string, p: SkPaint) {
@@ -102,7 +107,7 @@ function imageBox(c: SkCanvas, x: number, y: number, w: number, h: number, src: 
     } catch { /* Corrupt image: retain its frame rather than failing the entire map. */ }
   }
   c.drawRRect(Skia.RRectXY(area, 6, 6), paint('#e6edf5'));
-  label(c, '图片', x + w / 2, y + h / 2, '#576677', Math.min(w / 2, 12));
+  label(c, '▧', x + w / 2, y + h / 2, '#576677', Math.min(w / 2, 12));
 }
 
 // One display list per document change. Camera updates only move the Skia Group.
@@ -126,7 +131,7 @@ export function record(scene: Scene) {
   }
   for (const rel of annotations.relationships) {
     if (rel.lineStyle === 'none') continue;
-    svg(canvas, rel.path, paint(rel.color, rel.width, !!rel.dash));
+    svg(canvas, rel.path, paint(rel.color, rel.width, rel.dash ?? false));
     end(canvas, rel.to, rel.endAngle, rel.lineEnd, rel.color, rel.width);
     end(canvas, rel.from, rel.startAngle, rel.lineStart, rel.color, rel.width);
     label(canvas, rel.title, rel.label.x, rel.label.y - 10, rel.color);
@@ -143,12 +148,12 @@ export function record(scene: Scene) {
     const s = layout.styles.get(id)!, sz = layout.sizes.get(id)!;
     if (s.fill && s.fillPattern !== 'none' && s.shape !== 'underline') shape(canvas, box, s, paint(s.fill));
     if (s.borderStyle !== 'none' && s.borderWidth > 0) {
-      shape(canvas, box, s, paint(s.borderColor, s.borderWidth, s.borderStyle !== 'solid'));
+      shape(canvas, box, s, paint(s.borderColor, s.borderWidth, s.borderStyle === 'dot' ? '1 3' : s.borderStyle === 'dash'));
     }
     const g = topicContentGeometry(box, s, sz.lines, sz.image, sz.markers, sz.details);
     const lh = g.textRect.height / (sz.lines.length || 1);
     sz.lines.forEach((line, i) => label(canvas, line, g.textX, g.textRect.y + (i + 0.5) * lh, s.textColor,
-      s.fontSize, s.fontWeight, g.textAnchor, s.fontStyle === 'italic'));
+      s.fontSize, s.fontWeight, g.textAnchor, s.fontStyle === 'italic', s.textDecoration));
     if (sz.image) imageBox(canvas, g.imageX, g.imageY, sz.image.width, sz.image.height, sz.image.src, budget);
     if (g.todoRect) label(canvas, sz.details?.todo ? '☑' : '☐', g.todoRect.x + 8, g.todoRect.y + 8, s.textColor, 16);
     if (g.entryRect) label(canvas, '…', g.entryRect.x + 8, g.entryRect.y + 8, s.textColor, 16);
@@ -156,7 +161,7 @@ export function record(scene: Scene) {
       canvas.drawCircle(m.x + m.size / 2, m.y + m.size / 2, m.size / 2, paint('#e28146'));
       label(canvas, m.marker.markerId.match(/\d+$/)?.[0] ?? '•', m.x + m.size / 2, m.y + m.size / 2, '#ffffff', 10);
     }
-    sz.details?.lines.forEach((l, i) => label(canvas, l.text, box.x + box.width / 2, g.detailsY + 14 + i * 16, s.textColor, 11));
+    sz.details?.lines.forEach((l, i) => label(canvas, l.text, box.x + box.width / 2, g.detailsY + 18 + i * 20, s.textColor, 11));
     for (const badge of sz.details?.badges ?? []) {
       const x = box.x + badge.x, y = box.y + box.height + badge.y;
       canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, badge.width, badge.height), 6, 6), paint('#e6edf5'));

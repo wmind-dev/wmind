@@ -6,6 +6,7 @@ import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Point } from '@/editor/layout/types';
 import { fit, hit, centered, pinch, world, type Scene } from './geometry';
+import { useUI } from './ui';
 import { record } from './render';
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function MapCanvas({ scene, selected, fitKey, focusKey, onSelect, movable, onMove }: Props) {
+  const { colors } = useUI();
   const [size, resize] = useState({ width: 0, height: 0 });
   const picture = useMemo(() => record(scene), [scene]);
   const selectedBox = scene.layout.boxes.get(selected);
@@ -94,7 +96,7 @@ export function MapCanvas({ scene, selected, fitKey, focusKey, onSelect, movable
           <Picture picture={picture} />
           {selectedBox && <Group transform={offset}>
             <RoundedRect x={selectedBox.x - 4} y={selectedBox.y - 4} width={selectedBox.width + 8}
-              height={selectedBox.height + 8} r={10} color="#2876ff" style="stroke" strokeWidth={stroke} />
+              height={selectedBox.height + 8} r={10} color={colors.accent} style="stroke" strokeWidth={stroke} />
           </Group>}
         </Group>
       </Canvas>
