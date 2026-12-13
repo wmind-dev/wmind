@@ -11,9 +11,10 @@
  * 可以直接点。
  */
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { Icon } from '@/components/ui/icon';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select } from '@/components/ui/select';
 
@@ -137,7 +138,7 @@ export function SwatchGrid({
 }) {
   const current = value?.toUpperCase();
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-0.5">
       {colors.map((color) => {
         const active = current === color.toUpperCase();
         return (
@@ -242,10 +243,18 @@ export function ToggleField({
 
 /** 分节标题，给长面板分组用。 */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(true);
+  const id = useId();
   return (
-    <section className="flex flex-col gap-2 border-t border-border/60 pt-3 first:border-t-0 first:pt-0">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
-      {children}
+    <section className="border-t border-border/60 pt-2 first:border-t-0 first:pt-0">
+      <h3>
+        <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}
+          className="flex min-h-7 w-full items-center justify-between rounded-md text-left text-xs font-semibold text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+          {title}
+          <Icon name="chevron-down" className={cn('size-3.5 text-muted-foreground', !expanded && '-rotate-90')} />
+        </button>
+      </h3>
+      <div id={id} className={expanded ? 'mt-1.5 flex flex-col gap-2' : 'hidden'}>{children}</div>
     </section>
   );
 }

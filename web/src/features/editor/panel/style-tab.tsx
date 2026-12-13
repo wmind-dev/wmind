@@ -65,6 +65,7 @@ const LINE_WIDTHS = [1, 2, 3, 4, 5, 6];
 export interface StyleTabProps {
   /** 作用对象：选中节点；未选中时是中心主题。 */
   targets: readonly string[];
+  targetTitle: string;
   /** 第一个作用对象的解析后样式，用于回显。 */
   style: ComputedStyle;
   theme: Theme;
@@ -78,6 +79,7 @@ export interface StyleTabProps {
 
 export function StyleTab({
   targets,
+  targetTitle,
   style,
   theme,
   structure,
@@ -94,71 +96,41 @@ export function StyleTab({
   return (
     <div className="flex flex-col gap-3">
       <Section title={t('editor.panel.style.shapeSectionCanvas')}>
-        <SelectField
-          label={t('editor.panel.style.shape')}
-          value={shape ?? 'inherit'}
-          options={[
-            { value: 'inherit' as const, label: t('editor.panel.style.shapeFromTheme') },
-            ...SHAPES.map((value) => ({ value, label: t(`editor.panel.shapes.${value}`) })),
-          ]}
-          onChange={(value: ShapeClass | 'inherit') => onShape(value === 'inherit' ? undefined : value)}
-        />
-        <SelectField
-          label={t('editor.panel.style.structure')}
-          value={structure}
-          options={STRUCTURES.map((value) => ({ value, label: t(`editor.structures.${value}`) }))}
-          onChange={onStructure}
-        />
-      </Section>
-
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
-        <span className="text-xs text-muted-foreground">
-          {multi ? t('editor.panel.style.multi', { count: targets.length }) : t('editor.panel.style.single')}
-        </span>
-        <button type="button" onClick={onReset}
-          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-accent-foreground">
-          {t('editor.panel.style.reset')}
-        </button>
-      </div>
-
-      <Section title={t('editor.panel.style.fillSection')}>
-        <ColorField
-          label={t('editor.panel.style.fill')}
-          value={style.fill}
-          presets={presets}
-          onChange={(fill) => onPatch({ fill })}
-          onNone={() => onPatch({ fill: null })}
-          onInherit={() => onPatch({ fill: undefined })}
-        />
-        <ColorField
-          label={t('editor.panel.style.borderColor')}
-          value={style.borderColor}
-          presets={presets}
-          onChange={(borderColor) => onPatch({ borderColor })}
-          onInherit={() => onPatch({ borderColor: undefined })}
-        />
         <div className="grid grid-cols-2 gap-2">
-          <Field label={t('editor.panel.style.borderWidth')}>
+          <Field label={t('editor.panel.style.shape')}>
             <SelectField
-              label={t('editor.panel.style.borderWidth')}
-              value={style.borderWidth}
-              options={[0, 1, 2, 3, 4, 6].map((value) => ({ value, label: `${value} px` }))}
-              onChange={(borderWidth) => onPatch({ borderWidth })}
+              label={t('editor.panel.style.shape')}
+              value={shape ?? 'inherit'}
+              options={[
+                { value: 'inherit' as const, label: t('editor.panel.style.shapeFromTheme') },
+                ...SHAPES.map((value) => ({ value, label: t(`editor.panel.shapes.${value}`) })),
+              ]}
+              onChange={(value: ShapeClass | 'inherit') => onShape(value === 'inherit' ? undefined : value)}
             />
           </Field>
-          <Field label={t('editor.panel.style.borderStyle')}>
+          <Field label={t('editor.panel.style.structure')}>
             <SelectField
-              label={t('editor.panel.style.borderStyle')}
-              value={style.borderStyle}
-              options={(['solid', 'dash', 'dot', 'none'] as const).map((value) => ({
-                value,
-                label: t(`editor.panel.borders.${value}`),
-              }))}
-              onChange={(borderStyle) => onPatch({ borderStyle })}
+              label={t('editor.panel.style.structure')}
+              value={structure}
+              options={STRUCTURES.map((value) => ({ value, label: t(`editor.structures.${value}`) }))}
+              onChange={onStructure}
             />
           </Field>
         </div>
       </Section>
+
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-2 py-1.5">
+        <div className="min-w-0 text-xs">
+          <span className="text-muted-foreground">
+            {multi ? t('editor.panel.style.multi', { count: targets.length }) : t('editor.panel.style.single')}
+          </span>
+          {!multi && <p className="truncate font-medium" title={targetTitle}>{targetTitle || t('editor.annotation.untitledTopic')}</p>}
+        </div>
+        <button type="button" onClick={onReset}
+          className="shrink-0 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground">
+          {t('editor.panel.style.reset')}
+        </button>
+      </div>
 
       <Section title={t('editor.panel.style.textSection')}>
         <Field label={t('editor.panel.style.fontFamily')}>
@@ -253,6 +225,45 @@ export function StyleTab({
             onChange={(textAlign) => onPatch({ textAlign })}
           />
         </Field>
+      </Section>
+
+      <Section title={t('editor.panel.style.fillSection')}>
+        <ColorField
+          label={t('editor.panel.style.fill')}
+          value={style.fill}
+          presets={presets}
+          onChange={(fill) => onPatch({ fill })}
+          onNone={() => onPatch({ fill: null })}
+          onInherit={() => onPatch({ fill: undefined })}
+        />
+        <ColorField
+          label={t('editor.panel.style.borderColor')}
+          value={style.borderColor}
+          presets={presets}
+          onChange={(borderColor) => onPatch({ borderColor })}
+          onInherit={() => onPatch({ borderColor: undefined })}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('editor.panel.style.borderWidth')}>
+            <SelectField
+              label={t('editor.panel.style.borderWidth')}
+              value={style.borderWidth}
+              options={[0, 1, 2, 3, 4, 6].map((value) => ({ value, label: `${value} px` }))}
+              onChange={(borderWidth) => onPatch({ borderWidth })}
+            />
+          </Field>
+          <Field label={t('editor.panel.style.borderStyle')}>
+            <SelectField
+              label={t('editor.panel.style.borderStyle')}
+              value={style.borderStyle}
+              options={(['solid', 'dash', 'dot', 'none'] as const).map((value) => ({
+                value,
+                label: t(`editor.panel.borders.${value}`),
+              }))}
+              onChange={(borderStyle) => onPatch({ borderStyle })}
+            />
+          </Field>
+        </div>
       </Section>
 
       <Section title={t('editor.panel.style.branchSection')}>

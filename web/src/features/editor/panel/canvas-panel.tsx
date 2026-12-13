@@ -43,11 +43,11 @@ export function CanvasPanel({
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const index = TABS.findIndex((item) => item.id === tab);
     const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const next = (index + delta + TABS.length) % TABS.length;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (index + delta + TABS.length) % TABS.length;
     const target = TABS[next];
     if (!target) return;
     onTab(target.id);
@@ -105,6 +105,7 @@ export function CanvasPanel({
       </div>
 
       <div
+        key={tab}
         role="tabpanel"
         aria-label={tabLabel(TABS.find((item) => item.id === tab)?.labelKey ?? '')}
         className="min-h-0 flex-1 overflow-y-auto p-3"

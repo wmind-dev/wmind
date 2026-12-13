@@ -1,5 +1,5 @@
 /**
- * 快捷键速查（仅桌面端）。
+ * 快捷键速查：编辑器与桌面端菜单共用。
  *
  * 内容与 docs/10-用户使用手册.md §13 同源，改动两边要同步。
  *
@@ -63,21 +63,20 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
   ];
 
   return (
-    <Modal open={open} title={t('desktop.shortcuts.title')} onClose={onClose}>
-      <div className="space-y-5">
-        <p className="text-xs text-muted-foreground">{t('desktop.shortcuts.hint')}</p>
+    <Modal open={open} size="lg" title={t('desktop.shortcuts.title')} description={t('desktop.shortcuts.hint')} onClose={onClose}>
+      <div className="grid gap-6 sm:grid-cols-2">
         {groups.map((group) => (
           <section key={group.title}>
-            <h3 className="mb-2 text-sm font-semibold">{group.title}</h3>
+            <h3 className="mb-3 text-sm font-semibold">{group.title}</h3>
             <dl className="grid gap-1.5">
               {group.entries.map((entry) => (
-                <div key={entry.keys} className="grid grid-cols-[auto_1fr] items-baseline gap-3 text-sm">
-                  <dt>
+                <div key={entry.keys} className="flex items-baseline justify-between gap-3 text-xs">
+                  <dt className="shrink-0">
                     <kbd className="rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-xs">
                       {entry.keys}
                     </kbd>
                   </dt>
-                  <dd className="min-w-0 text-muted-foreground">{entry.label}</dd>
+                  <dd className="min-w-0 text-right text-muted-foreground">{entry.label}</dd>
                 </div>
               ))}
             </dl>

@@ -131,7 +131,7 @@ export function RecentPage() {
         title: t('editor.untitledMap'),
         document: createStarterDocument(t('editor.untitledMap'), t('editor.branchTopic')),
       });
-      navigate(`/maps/${created.uid}`);
+      navigate(`/maps/${created.uid}`, { state: { createdBlank: created.uid } });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('maps.error'));
     } finally {

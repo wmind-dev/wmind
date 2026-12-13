@@ -22,10 +22,12 @@
 
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LoadingState } from '@/components/ui/loading-state';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { ShortcutsDialog } from '@/features/shortcuts/shortcuts-dialog';
+import { CanvasTips } from './canvas-tips';
 import { ToolbarButton } from './toolbar-button';
 import { InsertMenu } from './insert-menu';
 import { InsertDialog } from './insert-dialog';
@@ -311,6 +313,12 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
   const pendingSearchFocusRef = useRef<{ sheetId: string; match: SheetSearchMatch } | null>(null);
   const initialFindHandledRef = useRef<string | null>(null);
   const [preview, setPreview] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const location = useLocation();
+  const navigation = useNavigationType();
+  // 只有从“直接建空白导图”进入才预选中心主题；刷新、历史回退、恢复草稿都不抢选区。
+  const [newBlank] = useState(() => enabled && !initialDraft && navigation === 'PUSH' && location.state?.createdBlank === uid);
+  const selectRootOnOpen = useRef(newBlank);
   /** 画布 / 大纲两种视图。大纲是同一份文档的另一种投影，切换不丢任何东西。 */
   const [view, setView] = useState<'canvas' | 'outline'>('canvas');
   /** ZEN：只留画布，页头、面板、标签栏、页脚全部收起。 */
@@ -837,14 +845,14 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.altKey || event.shiftKey) return;
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return;
-      if (editingId !== null || insertState !== null || exportOpen || shareOpen || saveTemplateOpen || lightbox !== null) return;
+      if (shortcutsOpen || editingId !== null || insertState !== null || exportOpen || shareOpen || saveTemplateOpen || lightbox !== null) return;
       event.preventDefault();
       event.stopPropagation();
       openSearch();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editingId, insertState, exportOpen, shareOpen, saveTemplateOpen, lightbox, openSearch]);
+  }, [shortcutsOpen, editingId, insertState, exportOpen, shareOpen, saveTemplateOpen, lightbox, openSearch]);
 
   const actions = useEditorActions({
     layout,
@@ -991,7 +999,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
 
   // 编辑态整张键位表都关掉：输入框自己处理 Esc / Enter / Shift+Enter / Tab，
   // 导图再插手就会把用户的换行吞成「新建主题」。
-  useHotkeys(rootRef, actions, { enabled: !preview && editingId === null && insertState === null && lightbox === null });
+  useHotkeys(rootRef, actions, { enabled: !preview && !shortcutsOpen && editingId === null && insertState === null && lightbox === null });
   useTypeToEdit(canvasRef, () => {
     const state = store.getState();
     if (state.selection.length !== 1) return;
@@ -1014,8 +1022,13 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     if (preview || !fonts.ready) return;
     // 大纲视图没有画布可聚焦；从大纲切回画布时再抢一次焦点（依赖里有 view）。
     if (view !== 'canvas') return;
+    if (selectRootOnOpen.current) {
+      selectRootOnOpen.current = false;
+      const state = store.getState();
+      state.select([sheetById(state.doc, state.sheetId).rootTopic.id]);
+    }
     canvasRef.current?.focus({ preventScroll: true });
-  }, [preview, fonts.ready, view]);
+  }, [preview, fonts.ready, view, store]);
 
   /**
    * ZEN 的进出。
@@ -1142,6 +1155,14 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
             {t('editor.readOnly')}
           </span>
+        ) : null}
+
+        {!preview && view === 'canvas' ? (
+          <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-xs text-muted-foreground"
+            aria-label={t('desktop.shortcuts.title')} aria-haspopup="dialog" onClick={() => setShortcutsOpen(true)}>
+            <Icon name="keyboard" className="size-4" />
+            <span className="hidden sm:inline">{t('editor.tips.shortcuts')}</span>
+          </Button>
         ) : null}
 
         <div data-editor-toolbar className="flex min-w-0 max-w-full basis-full touch-pan-x items-center gap-x-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-0.5 py-1 xl:basis-auto">
@@ -1363,6 +1384,12 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         又会让键盘用户完全看不出焦点在哪——导图里没有原生控件，没有焦点环
         就等于没有位置感。
       */}
+      {shortcutsOpen ? (
+        <ShortcutsDialog open onClose={() => {
+          setShortcutsOpen(false);
+          requestAnimationFrame(() => canvasRef.current?.focus({ preventScroll: true }));
+        }} />
+      ) : null}
       <p id="editor-canvas-hint" className="sr-only">
         {t('editor.a11y.canvasHint')}
       </p>
@@ -1487,6 +1514,9 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                   className={!preview && !panelOpen && !zen ? 'right-11 top-2' : 'right-3 top-3'}
                 />
               ) : null}
+              {newBlank && !preview && !zen && !searchOpen && !editingId && pastCount === 0 ? (
+                <CanvasTips onDismiss={() => canvasRef.current?.focus({ preventScroll: true })} />
+              ) : null}
               <CanvasScrollbars canvasRef={canvasRef} bounds={contentBounds} viewport={viewport} onChange={setViewport} />
             </div>
 
@@ -1506,6 +1536,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                 {panelTab === 'style' && panelStyle ? (
                   <StyleTab
                     targets={panelTargets}
+                    targetTitle={selectedTopics[0]?.title ?? sheet.rootTopic.title}
                     style={panelStyle}
                     theme={doc.theme}
                     structure={sheet.structure}

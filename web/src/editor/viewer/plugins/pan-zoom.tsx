@@ -151,7 +151,9 @@ export function PanZoomPlugin() {
       if (event.key === 'Escape' && runtime.tracker.active) {
         event.preventDefault(); cancelGesture(); return;
       }
-      if (event.code !== 'Space' || isTypingTarget(event.target)) return;
+      if (event.code !== 'Space' || event.defaultPrevented || isTypingTarget(event.target)) return;
+      // 侧栏折叠分组、弹窗和工具栏按钮保留原生空格激活，不进入抓手模式。
+      if (event.target instanceof Element && event.target.closest('button, a[href], [role="checkbox"], [role="switch"]')) return;
       // 空格默认会滚动页面，必须拦掉。
       event.preventDefault();
       if (!spaceDown.current) {

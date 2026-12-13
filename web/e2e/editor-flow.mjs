@@ -21,6 +21,31 @@ run(async () => {
     const root = topic('产品规划');
     const press = (key) => page.keyboard.press(key);
     await root.waitFor({ timeout: 30000 });
+    const shortcuts = page.getByRole('button', { name: '快捷键速查', exact: true });
+    await shortcuts.click();
+    const dialog = page.getByRole('dialog', { name: '快捷键速查' });
+    await dialog.getByText('Ctrl + Enter', { exact: true }).waitFor();
+    await dialog.getByText('Ctrl + 滚轮', { exact: true }).waitFor();
+    await press('Escape');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'tree');
+    check('快捷键速查展示连续录入与正确的缩放手势，Esc 交还画布焦点', true);
+
+    const panel = page.locator('#editor-canvas-panel');
+    const textGroup = panel.getByRole('button', { name: '文本', exact: true });
+    const fonts = panel.getByRole('combobox', { name: '字体', exact: true });
+    await textGroup.focus();
+    await press('Space');
+    assert.equal(await textGroup.getAttribute('aria-expanded'), 'false');
+    assert.equal(await fonts.isVisible(), false);
+    await press('Enter');
+    assert.equal(await fonts.isVisible(), true);
+    await panel.getByRole('tab', { name: '样式' }).focus();
+    await press('End');
+    assert.equal(await panel.getByRole('tab', { name: '结构' }).getAttribute('aria-selected'), 'true');
+    await press('Home');
+    assert.equal(await panel.getByRole('tab', { name: '样式' }).getAttribute('aria-selected'), 'true');
+    check('面板可用空格、回车独立折叠；Home / End 切换首尾分组', true);
+
     await page.getByRole('combobox', { name: '结构', exact: true }).click();
     await page.getByRole('option', { name: '逻辑图（向右）', exact: true }).click();
     await root.click();
