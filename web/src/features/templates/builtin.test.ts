@@ -118,7 +118,6 @@ describe('内置模板', () => {
   });
 });
 
-
 function flatten(topic: Topic): Topic[] {
   return [topic, ...topic.children.attached.flatMap(flatten)];
 }

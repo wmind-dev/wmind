@@ -7,13 +7,15 @@
  */
 
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
 
 export interface TemplateCardProps {
   title: string;
-  /** 结构名，显示在标题右侧的小字。 */
-  structure: string;
+  structure?: string;
+  onPreview?: () => void;
   /** 预览区内容。高度由调用方给，卡片不猜。 */
   preview: ReactNode;
   disabled?: boolean;
@@ -22,21 +24,36 @@ export interface TemplateCardProps {
   actions?: ReactNode;
 }
 
-export function TemplateCard({ title, structure, preview, disabled, onPick, actions }: TemplateCardProps) {
+export function TemplateCard({ title, structure, preview, disabled, onPick, onPreview, actions }: TemplateCardProps) {
+  const { t } = useTranslation();
+
   return (
-    <div className="rounded-2xl border border-border/70 p-3 transition-colors hover:border-primary/60 hover:bg-muted/40">
-      {/*
-        预览区与标题都是按钮的一部分，但操作区不能是：把「删除」嵌在按钮里
-        会变成按钮套按钮（无效 HTML，读屏器也会念错）。所以卡片是一个
-        div，主体部分自己是一个铺满的按钮。
-      */}
-      <button type="button" disabled={disabled} onClick={onPick} className="block w-full text-left disabled:opacity-60">
+    <div className="group relative min-w-0 rounded-2xl border border-border/70 bg-card p-2.5 transition-colors hover:border-primary/60">
+      <button
+        type="button" disabled={disabled} onClick={onPick}
+        aria-label={t('templates.actions.use', { title })}
+        className="block w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      >
         <div className="overflow-hidden rounded-xl bg-muted/40">{preview}</div>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium">{title}</span>
-          <span className="shrink-0 text-[11px] text-muted-foreground">{structure}</span>
+        <div className="mt-2.5 flex items-center justify-between gap-2 px-1 pb-0.5">
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium">{title}</span>
+            {structure && structure !== title ? (
+              <span className="block truncate text-xs text-muted-foreground">{structure}</span>
+            ) : null}
+          </span>
+          <span className="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary group-hover:bg-primary group-hover:text-primary-foreground">
+            {t('templates.actions.create')}
+          </span>
         </div>
       </button>
+      {onPreview ? (
+        <Button variant="outline" size="icon" className="absolute right-3 top-3 size-8 bg-background/90"
+          onClick={onPreview} disabled={disabled} aria-label={t('templates.actions.preview', { title })}
+          title={t('templates.actions.preview', { title })}>
+          <Icon name="maximize" className="size-4" />
+        </Button>
+      ) : null}
       {actions ? <div className="mt-1 flex items-center justify-end gap-1">{actions}</div> : null}
     </div>
   );

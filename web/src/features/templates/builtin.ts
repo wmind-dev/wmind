@@ -285,10 +285,23 @@ export function asStructureClass(value: string): StructureClass {
   return KNOWN_STRUCTURES.has(value) ? (value as StructureClass) : 'mindmap';
 }
 
+function sampleTitle(t: TFunction, node: SkeletonNode) {
+  return t(`templates.sample.${node.key}`, node.n === undefined ? undefined : { n: node.n });
+}
+
+/** 搜索只走骨架文案，不为视口外的卡片分配文档和节点 ID。 */
+export function templateSearchText(def: BuiltinTemplate, t: TFunction): string {
+  const titles = [t(def.nameKey), t(`templates.tab.${def.category}`), t(`editor.structures.${def.structure}`)];
+  function visit(node: SkeletonNode) {
+    titles.push(sampleTitle(t, node));
+    node.children?.forEach(visit);
+  }
+  visit(def.skeleton);
+  return titles.join(' ').toLowerCase();
+}
+
 function buildTopic(t: TFunction, node: SkeletonNode): Topic {
-  const topic = createTopic({
-    title: t(`templates.sample.${node.key}`, node.n === undefined ? undefined : { n: node.n }),
-  });
+  const topic = createTopic({ title: sampleTitle(t, node) });
   topic.children.attached = (node.children ?? []).map((child) => buildTopic(t, child));
   return topic;
 }

@@ -862,10 +862,14 @@
     "tab": {
       "all": "All",
       "basic": "Basic",
+      "work": "Work",
+      "education": "Education",
+      "analysis": "Analysis",
+      "knowledge": "Knowledge",
+      "life": "Life",
       "user": "Mine"
     },
     "section": {
-      "basic": "Built-in templates",
       "mine": "My templates",
       "mineHint": "{{count}} saved"
     },
@@ -873,12 +877,9 @@
       "title": "Choose a template",
       "category": "Template category",
       "search": "Search templates",
-      "hint": "Selecting creates the map and opens the editor",
       "blank": "Start with a blank map",
-      "emptyMine": "No templates of your own yet",
       "emptyMineHint": "Open a map and click the template icon in the header to save it as a template.",
-      "noMatch": "No matching templates",
-      "disabled": "User templates are turned off on this site; only built-in templates are available."
+      "noMatch": "No matching templates"
     },
     "saveAs": "Save as template",
     "saveAsHint": "Later edits to the original map will not affect this template.",
@@ -892,7 +893,12 @@
     },
     "actions": {
       "rename": "Rename",
-      "delete": "Delete"
+      "delete": "Delete",
+      "preview": "Preview {{title}}",
+      "use": "Create from {{title}}",
+      "create": "Create",
+      "actualSize": "Actual size",
+      "fit": "Fit to window"
     },
     "deleteConfirm": {
       "title": "Delete this template?",

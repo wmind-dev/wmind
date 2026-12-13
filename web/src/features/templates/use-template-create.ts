@@ -5,14 +5,15 @@
  * 改写标题与时间戳、建完跳转。放在一个钩子里，两处调用点只负责传模板。
  */
 
+import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { mapApi } from '@/lib/api/maps';
 import { templateApi, type TemplateSummary } from '@/lib/api/templates';
 import { parseDocument } from '@/editor/model/validate';
 import type { WmindDocument } from '@/editor/model/types';
+import { buildTemplateDocument, type BuiltinTemplate } from './builtin';
 
 /**
  * 从一份模板文档建一张新导图。
@@ -43,28 +44,37 @@ export function useTemplateCreate({ beforeNavigate }: UseTemplateCreateOptions =
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  const builtin = useMutation({
-    mutationFn: (input: { name: string; document: WmindDocument }) => createMapFrom(input.name, input.document),
+  const creating = useRef(false);
+  const create = useMutation({
+    // 本地 SQLite 不依赖联网。Web 离线时也要立即报错，不能排队到恢复网络后再建图。
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (item: BuiltinTemplate | TemplateSummary) => {
+      if ('skeleton' in item) {
+        // 不能复用预览实例，否则重试或连续选同一模板时会把相同的节点 ID 写入新图。
+        const doc = buildTemplateDocument(item, t);
+        return createMapFrom(doc.title, doc);
+      }
+      const detail = await templateApi.get(item.uid);
+      return createMapFrom(detail.name, detail.document);
+    },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['maps'] });
       beforeNavigate?.();
       navigate(`/maps/${created.uid}`);
     },
-    onError: (error: Error) => toast.error(error.message || t('templates.error')),
-  });
-
-  /** 用用户模板建图：先取完整文档（列表里刻意没有），再建。 */
-  const mine = useMutation({
-    mutationFn: async (item: TemplateSummary) => {
-      const detail = await templateApi.get(item.uid);
-      return builtin.mutateAsync({ name: detail.name, document: detail.document });
-    },
-    onError: (error: Error) => toast.error(error.message || t('templates.error')),
+    onError: () => { creating.current = false; },
   });
 
   return {
-    createFromBuiltin: builtin.mutate,
-    createFromMine: mine.mutate,
-    busy: builtin.isPending || mine.isPending,
+    pick: (item: BuiltinTemplate | TemplateSummary) => {
+      // React Query 的 isPending 在下一次渲染才更新，挡不住同一帧的连续点击。
+      if (creating.current) return;
+      creating.current = true;
+      create.mutate(item);
+    },
+    busy: create.isPending || create.isSuccess,
+    error: create.isError ? (create.error.message || t('templates.error')) : null,
+    clearError: create.reset,
   };
 }

@@ -1,7 +1,7 @@
 /**
  * M5 验收：模板选择与模板管理（路线图判据 1）。
  *
- * 「从 8 个内置模板各创建一次导图，结构符合模板定义」——这条必须走真实界面：
+ * 「从所有内置模板各创建一次导图，结构符合模板定义」——这条必须走真实界面：
  * 卡片预览是不是真的画出来了、点了之后落到的编辑器里结构下拉框是不是那个值，
  * 都只有渲染出来才知道。
  *
@@ -36,12 +36,24 @@ const EXPECTED = [
   ['时间轴', 'timeline'],
   ['鱼骨图', 'fishbone'],
   ['树型表格', 'tree-table'],
+  ['左向逻辑图', 'logic-left'],
+  ['外包项目管理', 'mindmap'],
+  ['需求评审与报价', 'logic-right'],
+  ['会议纪要', 'tree-right'],
+  ['学习笔记', 'brace'],
+  ['备考计划', 'timeline'],
+  ['项目复盘', 'mindmap'],
+  ['根因分析', 'fishbone'],
+  ['知识梳理', 'tree-right'],
+  ['读书笔记', 'logic-left'],
+  ['旅行计划', 'mindmap'],
+  ['月度预算', 'tree-table'],
 ];
 
 /** 打开模板选择对话框。 */
 async function openPicker(page) {
   await page.goto(`${BASE}/`);
-  await page.getByRole('button', { name: '新建导图' }).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: '新建导图' }).first().waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: '新建导图' }).first().click();
   const dialog = page.locator('dialog[open]').filter({ hasText: '选择模板' });
   await dialog.waitFor({ timeout: 30000 });
@@ -58,57 +70,81 @@ async function main() {
   try {
     await uiLogin(page, USER);
 
-    // ── 1. 新建打开模板选择，8 个内置模板都在 ────────────────────────────
+    const cards = (parent) => parent.getByRole('button', { name: /^用「.*」创建$/ });
+    const text = (parent) => parent.locator('g.wmind-topic').evaluateAll((nodes) => nodes.map((node) => node.textContent).sort());
+    const posts = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/v1/maps') posts.push(req.postDataJSON());
+    });
+
     let dialog = await openPicker(page);
-    const cardTitles = await dialog.locator('button span.truncate').allInnerTexts();
-    check(
-      'IE-TPL-01 「新建导图」打开模板选择并列出 8 个内置模板',
-      EXPECTED.every(([name]) => cardTitles.includes(name)) && cardTitles.length === 8,
-      cardTitles.join(' | '),
-    );
+    const titles = await cards(dialog).evaluateAll((list) => list.map((button) => button.getAttribute('aria-label')));
+    check('IE-TPL-01 新建列出所有内置模板', titles.length === EXPECTED.length &&
+      EXPECTED.every(([name]) => titles.includes(`用「${name}」创建`)));
 
-    // 预览是真渲染：等字体就绪后每张卡里都该有 SVG 文字。
-    await page.waitForFunction(
-      () => document.querySelectorAll('dialog[open] svg text').length > 0,
-      undefined,
-      { timeout: 30000 },
-    );
-    const previewTexts = await dialog.locator('svg text').count();
-    check('IE-TPL-02 每张卡都有实时预览（SVG 真的画出来了）', previewTexts >= 8 * 5, `svg text 节点 ${previewTexts}`);
-
-    // ── 2. 分类筛选与搜索 ────────────────────────────────────────────────
+    await dialog.getByRole('button', { name: '预览「思维导图」' }).click();
+    const preview = page.getByRole('dialog', { name: '思维导图', exact: true });
+    await preview.locator('svg text').first().waitFor();
+    await preview.getByRole('button', { name: '原始大小' }).click();
+    check('IE-TPL-02 预览可按原始大小查看', (await preview.locator('svg g.viewport').getAttribute('transform')).endsWith('scale(1)'));
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'hidden' });
     await dialog.getByRole('tab', { name: '我的模板' }).click();
-    const mineEmpty = await dialog.getByText('还没有自己的模板').first().isVisible();
-    check('IE-TPL-03 「我的模板」空态有引导文案', mineEmpty);
+    await dialog.getByText('还没有自己的模板').waitFor();
+    check('IE-TPL-03 Esc 只关预览，不创建导图，可继续切换我的模板', posts.length === 0);
 
-    await dialog.getByRole('tab', { name: /^基本/ }).click();
-    const basicCount = await dialog.locator('button span.truncate').count();
-    check('IE-TPL-04 「基本」筛选只显示 8 个内置模板', basicCount === 8, `count=${basicCount}`);
+    for (const [name, size] of [['工作', 3], ['教育', 2], ['分析', 2], ['知识', 2], ['生活', 2], ['基础', 9]]) {
+      await dialog.getByRole('tab', { name }).click();
+      check(`IE-TPL-04 「${name}」筛选`, await cards(dialog).count() === size);
+    }
+    const search = dialog.getByRole('textbox', { name: '搜索模板' });
+    await search.fill('鱼骨');
+    check('IE-TPL-05 搜索能过滤到单个模板', await cards(dialog).count() === 1 &&
+      (await cards(dialog).first().getAttribute('aria-label')) === '用「鱼骨图」创建');
+    await search.fill('不存在的名字');
+    check('IE-TPL-06 搜索无结果时显示空态', await dialog.getByText('没有匹配的模板').isVisible());
 
-    await dialog.getByRole('textbox', { name: '搜索模板' }).fill('鱼骨');
-    await page.waitForTimeout(300);
-    const filtered = await dialog.locator('button span.truncate').allInnerTexts();
-    check('IE-TPL-05 搜索能过滤到单个模板', filtered.length === 1 && filtered[0] === '鱼骨图', filtered.join('|'));
-
-    await dialog.getByRole('textbox', { name: '搜索模板' }).fill('不存在的名字');
-    await page.waitForTimeout(300);
-    const noMatch = await dialog.getByText('没有匹配的模板').isVisible();
-    check('IE-TPL-06 搜索无结果时显示空态', noMatch);
-
-    // ── 3. 八个模板各建一次，结构要对 ────────────────────────────────────
     const created = [];
     for (const [name, structure] of EXPECTED) {
       dialog = await openPicker(page);
-      await dialog.locator('button', { hasText: name }).first().click();
+      const card = dialog.getByRole('button', { name: `用「${name}」创建`, exact: true });
+      await card.scrollIntoViewIfNeeded();
+      await card.locator('svg text').first().waitFor();
+      const expected = await text(card);
+      const rootId = await card.locator('g.wmind-topic').first().getAttribute('data-topic-id');
+      if (created.length === 0) {
+        await card.evaluate((el) => { el.click(); el.click(); });
+      } else {
+        await card.click();
+      }
       await page.waitForURL((url) => url.pathname.startsWith('/maps/'), { timeout: 30000 });
+      await page.locator('main g.wmind-topic[aria-level]').first().waitFor();
       const uid = page.url().split('/maps/')[1].split(/[?#]/)[0];
-      // 自绘下拉不是 <select>，`inputValue()` 用不了；值挂在 `data-value` 上。
-      const select = page.locator('header').getByLabel('结构');
-      await select.waitFor({ timeout: 30000 });
-      const actual = await select.getAttribute('data-value');
+      const actual = (await api(`/maps/${uid}`, { token })).data.document.sheets[0].structure;
+      const content = await text(page.locator('main'));
       created.push({ name, structure, actual, uid });
-      check(`IE-TPL-07 从「${name}」建图后结构是 ${structure}`, actual === structure, `实际 ${actual}`);
+      check(`IE-TPL-07 「${name}」预览与编辑器一致，只创建一次，结构为 ${structure}`,
+        actual === structure && expected.length > 1 && JSON.stringify(expected) === JSON.stringify(content)
+        && posts.length === created.length && !JSON.stringify(posts.at(-1)).includes(rootId));
     }
+
+    // 请求失败时不能让原生对话框挡住错误或排队等联网后偷偷新建。
+    await page.goto(`${BASE}/templates`);
+    await page.getByRole('button', { name: '预览「会议纪要」' }).click();
+    const meeting = page.getByRole('dialog', { name: '会议纪要', exact: true });
+    await page.route('**/api/v1/maps', (route) => route.fulfill({
+      status: 503, json: { error: { code: 'INTERNAL', message: 'Fixture unavailable' } },
+    }), { times: 1 });
+    const confirmCreate = meeting.getByRole('button', { name: '创建', exact: true });
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await confirmCreate.click();
+    await meeting.getByRole('alert').waitFor({ timeout: 5000 });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    check('失败提示在预览中可见，恢复网络不自动重试', await confirmCreate.isEnabled() && posts.length === created.length + 1);
+    await confirmCreate.click();
+    await page.locator('main g.wmind-topic[aria-level]').first().waitFor();
+    check('预览内手动重试只发送一次，并重新分配 ID', posts.length === created.length + 2 &&
+      posts.at(-1).document.id !== posts.at(-2).document.id);
 
     // ── 4. 另存为模板 ────────────────────────────────────────────────────
     const source = created[0];
@@ -129,8 +165,14 @@ async function main() {
     // ── 5. 模板页 ────────────────────────────────────────────────────────
     await page.goto(`${BASE}/templates`);
     await page.getByRole('heading', { name: '模板', exact: true }).waitFor({ timeout: 30000 });
-    const basicSection = await page.locator('section').first().locator('button span.truncate').allInnerTexts();
-    check('IE-TPL-10 模板页上半是 8 个内置模板', basicSection.length === 8, `${basicSection.length} 个`);
+    const builtin = page.getByRole('button', { name: /^预览「/ });
+    check('IE-TPL-10 模板页显示所有可预览的内置模板', await builtin.count() === EXPECTED.length);
+    await page.getByRole('tab', { name: '工作' }).click();
+    await page.getByRole('textbox', { name: '搜索模板' }).fill('报价  接口');
+    check('模板页按名称与正文组合搜索', await cards(page).count() === 1 &&
+      (await cards(page).first().getAttribute('aria-label')) === '用「需求评审与报价」创建');
+    await page.getByRole('textbox', { name: '搜索模板' }).fill('');
+    await page.getByRole('tab', { name: '我的模板' }).click();
 
     const mineCard = page.locator('div.rounded-2xl').filter({ hasText: `我的起点 ${stamp}` }).first();
     await mineCard.waitFor({ timeout: 30000 });
@@ -149,7 +191,8 @@ async function main() {
     // 用我的模板建图，结构应与源导图一致
     await renamed.locator('button').first().click();
     await page.waitForURL((url) => url.pathname.startsWith('/maps/'), { timeout: 30000 });
-    const mineStructure = await page.locator('header').getByLabel('结构').getAttribute('data-value');
+    const mineMap = new URL(page.url()).pathname;
+    const mineStructure = (await api(mineMap, { token })).data.document.sheets[0].structure;
     check(
       'IE-TPL-13 用「我的模板」建图，结构沿用源导图',
       mineStructure === source.structure,
@@ -182,7 +225,7 @@ async function main() {
     check('IE-TPL-16 关闭后模板页给出「已关闭」提示而不是报错', true);
 
     await page.goto(`${BASE}/maps/${source.uid}`);
-    await page.locator('header').getByLabel('结构').waitFor({ timeout: 30000 });
+    await page.locator('main g.wmind-topic[aria-level]').first().waitFor({ timeout: 30000 });
     const saveHidden = await page.getByRole('button', { name: '另存为模板' }).count();
     check('IE-TPL-17 关闭后编辑器不再显示「另存为模板」', saveHidden === 0);
 
@@ -200,8 +243,8 @@ async function main() {
 
     // 内置模板不受影响：关闭后仍能新建
     dialog = await openPicker(page);
-    const stillThere = await dialog.locator('button span.truncate').count();
-    check('IE-TPL-19 关闭用户模板后 8 个内置模板仍然可用', stillThere === 8, `count=${stillThere}`);
+    const stillThere = await cards(dialog).count();
+    check('IE-TPL-19 关闭用户模板后内置模板仍然可用', stillThere === EXPECTED.length, `count=${stillThere}`);
 
     await api('/admin/settings', {
       method: 'PUT',

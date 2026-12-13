@@ -861,11 +861,15 @@
     "title": "模板",
     "tab": {
       "all": "全部",
-      "basic": "基本",
+      "basic": "基础",
+      "work": "工作",
+      "education": "教育",
+      "analysis": "分析",
+      "knowledge": "知识",
+      "life": "生活",
       "user": "我的模板"
     },
     "section": {
-      "basic": "基本模板",
       "mine": "我的模板",
       "mineHint": "{{count}} 个"
     },
@@ -873,12 +877,9 @@
       "title": "选择模板",
       "category": "模板分类",
       "search": "搜索模板",
-      "hint": "选中即创建并进入编辑器",
       "blank": "直接建空白导图",
-      "emptyMine": "还没有自己的模板",
       "emptyMineHint": "打开一张导图，点顶部的模板图标就能把它存成模板。",
-      "noMatch": "没有匹配的模板",
-      "disabled": "站点已关闭用户模板，只能使用内置模板。"
+      "noMatch": "没有匹配的模板"
     },
     "saveAs": "另存为模板",
     "saveAsHint": "后续修改原导图不会影响此模板。",
@@ -892,7 +893,12 @@
     },
     "actions": {
       "rename": "重命名",
-      "delete": "删除"
+      "delete": "删除",
+      "preview": "预览「{{title}}」",
+      "use": "用「{{title}}」创建",
+      "create": "创建",
+      "actualSize": "原始大小",
+      "fit": "适应窗口"
     },
     "deleteConfirm": {
       "title": "删除这个模板？",
