@@ -18,10 +18,12 @@
 
 -- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (
-  user_id, token_hash, platform, device, expires_at, created_at
+  user_id, token_hash, platform, device, expires_at, created_at,
+  session_id, session_started_at, last_active_at
 ) VALUES (
   sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.arg(platform),
-  sqlc.arg(device), sqlc.arg(expires_at), sqlc.arg(created_at)
+  sqlc.arg(device), sqlc.arg(expires_at), sqlc.arg(created_at),
+  sqlc.arg(session_id), sqlc.arg(session_started_at), sqlc.arg(last_active_at)
 )
 RETURNING *;
 
@@ -59,3 +61,29 @@ WHERE user_id = sqlc.arg(user_id)
 -- name: DeleteExpiredRefreshTokens :execrows
 DELETE FROM refresh_tokens
 WHERE expires_at < sqlc.arg(before);
+
+-- name: ListLoginSessions :many
+SELECT * FROM refresh_tokens
+WHERE user_id = sqlc.arg(user_id) AND session_id <> ''
+  AND revoked_at IS NULL AND expires_at > sqlc.arg(at_time)
+ORDER BY last_active_at DESC, id DESC;
+
+-- name: GetSessionActivity :one
+SELECT last_active_at FROM refresh_tokens
+WHERE user_id = sqlc.arg(user_id) AND session_id = sqlc.arg(session_id)
+  AND session_id <> '' AND revoked_at IS NULL AND expires_at > sqlc.arg(at_time);
+
+-- name: RecordSessionActivity :exec
+UPDATE refresh_tokens SET last_active_at = sqlc.arg(active_at)
+WHERE user_id = sqlc.arg(user_id) AND session_id = sqlc.arg(session_id)
+  AND session_id <> '' AND revoked_at IS NULL AND expires_at > sqlc.arg(active_at)
+  AND last_active_at < sqlc.arg(active_at);
+
+-- Include rotated history, so that kicked devices cannot trigger global replay detection.
+-- name: RevokeLoginSession :execrows
+UPDATE refresh_tokens
+SET revoked_at = COALESCE(revoked_at, sqlc.arg(revoked_at)),
+    expires_at = CASE WHEN expires_at > sqlc.arg(revoked_at)
+                      THEN sqlc.arg(revoked_at) ELSE expires_at END
+WHERE user_id = sqlc.arg(user_id) AND session_id = sqlc.arg(session_id)
+  AND session_id <> '' AND (revoked_at IS NULL OR expires_at > sqlc.arg(revoked_at));

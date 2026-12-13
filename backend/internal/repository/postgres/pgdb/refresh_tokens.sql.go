@@ -14,21 +14,26 @@ import (
 const createRefreshToken = `-- name: CreateRefreshToken :one
 
 INSERT INTO refresh_tokens (
-  user_id, token_hash, platform, device, expires_at, created_at
+  user_id, token_hash, platform, device, expires_at, created_at,
+  session_id, session_started_at, last_active_at
 ) VALUES (
   $1, $2, $3,
-  $4, $5, $6
+  $4, $5, $6,
+  $7, $8, $9
 )
-RETURNING id, user_id, token_hash, platform, device, expires_at, revoked_at, created_at
+RETURNING id, user_id, token_hash, platform, device, expires_at, revoked_at, created_at, session_id, session_started_at, last_active_at
 `
 
 type CreateRefreshTokenParams struct {
-	UserID    int64
-	TokenHash string
-	Platform  string
-	Device    string
-	ExpiresAt pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
+	UserID           int64
+	TokenHash        string
+	Platform         string
+	Device           string
+	ExpiresAt        pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	SessionID        string
+	SessionStartedAt pgtype.Timestamptz
+	LastActiveAt     pgtype.Timestamptz
 }
 
 // refresh_tokens: queries shared by BOTH dialects.
@@ -56,6 +61,9 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		arg.Device,
 		arg.ExpiresAt,
 		arg.CreatedAt,
+		arg.SessionID,
+		arg.SessionStartedAt,
+		arg.LastActiveAt,
 	)
 	var i RefreshToken
 	err := row.Scan(
@@ -67,6 +75,9 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.CreatedAt,
+		&i.SessionID,
+		&i.SessionStartedAt,
+		&i.LastActiveAt,
 	)
 	return i, err
 }
@@ -88,7 +99,7 @@ func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context, before pgtype.
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
-SELECT id, user_id, token_hash, platform, device, expires_at, revoked_at, created_at FROM refresh_tokens
+SELECT id, user_id, token_hash, platform, device, expires_at, revoked_at, created_at, session_id, session_started_at, last_active_at FROM refresh_tokens
 WHERE token_hash = $1
 `
 
@@ -104,8 +115,116 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.CreatedAt,
+		&i.SessionID,
+		&i.SessionStartedAt,
+		&i.LastActiveAt,
 	)
 	return i, err
+}
+
+const getSessionActivity = `-- name: GetSessionActivity :one
+SELECT last_active_at FROM refresh_tokens
+WHERE user_id = $1 AND session_id = $2
+  AND session_id <> '' AND revoked_at IS NULL AND expires_at > $3
+`
+
+type GetSessionActivityParams struct {
+	UserID    int64
+	SessionID string
+	AtTime    pgtype.Timestamptz
+}
+
+func (q *Queries) GetSessionActivity(ctx context.Context, arg GetSessionActivityParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getSessionActivity, arg.UserID, arg.SessionID, arg.AtTime)
+	var last_active_at pgtype.Timestamptz
+	err := row.Scan(&last_active_at)
+	return last_active_at, err
+}
+
+const listLoginSessions = `-- name: ListLoginSessions :many
+SELECT id, user_id, token_hash, platform, device, expires_at, revoked_at, created_at, session_id, session_started_at, last_active_at FROM refresh_tokens
+WHERE user_id = $1 AND session_id <> ''
+  AND revoked_at IS NULL AND expires_at > $2
+ORDER BY last_active_at DESC, id DESC
+`
+
+type ListLoginSessionsParams struct {
+	UserID int64
+	AtTime pgtype.Timestamptz
+}
+
+func (q *Queries) ListLoginSessions(ctx context.Context, arg ListLoginSessionsParams) ([]RefreshToken, error) {
+	rows, err := q.db.Query(ctx, listLoginSessions, arg.UserID, arg.AtTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RefreshToken{}
+	for rows.Next() {
+		var i RefreshToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TokenHash,
+			&i.Platform,
+			&i.Device,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.SessionID,
+			&i.SessionStartedAt,
+			&i.LastActiveAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordSessionActivity = `-- name: RecordSessionActivity :exec
+UPDATE refresh_tokens SET last_active_at = $1
+WHERE user_id = $2 AND session_id = $3
+  AND session_id <> '' AND revoked_at IS NULL AND expires_at > $1
+  AND last_active_at < $1
+`
+
+type RecordSessionActivityParams struct {
+	ActiveAt  pgtype.Timestamptz
+	UserID    int64
+	SessionID string
+}
+
+func (q *Queries) RecordSessionActivity(ctx context.Context, arg RecordSessionActivityParams) error {
+	_, err := q.db.Exec(ctx, recordSessionActivity, arg.ActiveAt, arg.UserID, arg.SessionID)
+	return err
+}
+
+const revokeLoginSession = `-- name: RevokeLoginSession :execrows
+UPDATE refresh_tokens
+SET revoked_at = COALESCE(revoked_at, $1),
+    expires_at = CASE WHEN expires_at > $1
+                      THEN $1 ELSE expires_at END
+WHERE user_id = $2 AND session_id = $3
+  AND session_id <> '' AND (revoked_at IS NULL OR expires_at > $1)
+`
+
+type RevokeLoginSessionParams struct {
+	RevokedAt pgtype.Timestamptz
+	UserID    int64
+	SessionID string
+}
+
+// Include rotated history, so that kicked devices cannot trigger global replay detection.
+func (q *Queries) RevokeLoginSession(ctx context.Context, arg RevokeLoginSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeLoginSession, arg.RevokedAt, arg.UserID, arg.SessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeRefreshToken = `-- name: RevokeRefreshToken :execrows

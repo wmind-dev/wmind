@@ -39,12 +39,21 @@ func mapSQLiteRefreshToken(v sqlitedb.RefreshToken) (*domain.RefreshToken, error
 	if err != nil {
 		return nil, err
 	}
+	started, err := parseSQLiteTime(v.SessionStartedAt)
+	if err != nil {
+		return nil, err
+	}
+	active, err := parseSQLiteTime(v.LastActiveAt)
+	if err != nil {
+		return nil, err
+	}
 	revokedAt, err := parseSQLiteTimePtr(v.RevokedAt)
 	if err != nil {
 		return nil, err
 	}
 	return &domain.RefreshToken{
 		ID: v.ID, UserID: v.UserID, TokenHash: v.TokenHash, Platform: v.Platform,
+		SessionID: v.SessionID, SessionStartedAt: started, LastActiveAt: active,
 		Device: v.Device, ExpiresAt: expiresAt, RevokedAt: revokedAt, CreatedAt: createdAt,
 	}, nil
 }
@@ -52,6 +61,7 @@ func mapSQLiteRefreshToken(v sqlitedb.RefreshToken) (*domain.RefreshToken, error
 func (r *RefreshTokenRepository) Create(ctx context.Context, in domain.CreateRefreshTokenInput) (*domain.RefreshToken, error) {
 	v, err := queries(ctx, r.db).CreateRefreshToken(ctx, sqlitedb.CreateRefreshTokenParams{
 		UserID: in.UserID, TokenHash: in.TokenHash, Platform: in.Platform,
+		SessionID: in.SessionID, SessionStartedAt: sqliteTime(in.SessionStartedAt), LastActiveAt: sqliteTime(in.Now),
 		Device: in.Device, ExpiresAt: sqliteTime(in.ExpiresAt), CreatedAt: sqliteTime(in.Now),
 	})
 	if err != nil {
@@ -66,6 +76,39 @@ func (r *RefreshTokenRepository) GetByHash(ctx context.Context, tokenHash string
 		return nil, mapSQLiteError(err)
 	}
 	return mapSQLiteRefreshToken(v)
+}
+
+func (r *RefreshTokenRepository) ListSessions(ctx context.Context, userID int64, at time.Time) ([]*domain.RefreshToken, error) {
+	rows, err := queries(ctx, r.db).ListLoginSessions(ctx, sqlitedb.ListLoginSessionsParams{UserID: userID, AtTime: sqliteTime(at)})
+	if err != nil {
+		return nil, mapSQLiteError(err)
+	}
+	out := make([]*domain.RefreshToken, 0, len(rows))
+	for _, row := range rows {
+		item, err := mapSQLiteRefreshToken(row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+func (r *RefreshTokenRepository) SessionActivity(ctx context.Context, userID int64, sid string, at time.Time) (time.Time, error) {
+	value, err := queries(ctx, r.db).GetSessionActivity(ctx, sqlitedb.GetSessionActivityParams{UserID: userID, SessionID: sid, AtTime: sqliteTime(at)})
+	if err != nil {
+		return time.Time{}, mapSQLiteError(err)
+	}
+	return parseSQLiteTime(value)
+}
+
+func (r *RefreshTokenRepository) TouchSession(ctx context.Context, userID int64, sid string, at time.Time) error {
+	return mapSQLiteError(queries(ctx, r.db).RecordSessionActivity(ctx, sqlitedb.RecordSessionActivityParams{UserID: userID, SessionID: sid, ActiveAt: sqliteTime(at)}))
+}
+
+func (r *RefreshTokenRepository) RevokeSession(ctx context.Context, userID int64, sid string, at time.Time) (int64, error) {
+	n, err := queries(ctx, r.db).RevokeLoginSession(ctx, sqlitedb.RevokeLoginSessionParams{UserID: userID, SessionID: sid, RevokedAt: sqliteRequiredNullableTime(at)})
+	return n, mapSQLiteError(err)
 }
 
 func (r *RefreshTokenRepository) Revoke(ctx context.Context, tokenHash string, at time.Time) (bool, error) {

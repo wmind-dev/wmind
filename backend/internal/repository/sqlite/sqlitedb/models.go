@@ -58,14 +58,17 @@ type MapRevision struct {
 }
 
 type RefreshToken struct {
-	ID        int64
-	UserID    int64
-	TokenHash string
-	Platform  string
-	Device    string
-	ExpiresAt string
-	RevokedAt *string
-	CreatedAt string
+	ID               int64
+	UserID           int64
+	TokenHash        string
+	Platform         string
+	Device           string
+	ExpiresAt        string
+	RevokedAt        *string
+	CreatedAt        string
+	SessionID        string
+	SessionStartedAt string
+	LastActiveAt     string
 }
 
 type Setting struct {

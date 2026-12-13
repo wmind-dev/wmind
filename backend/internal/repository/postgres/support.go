@@ -36,6 +36,7 @@ func NewAuditRepository(pool *pgxpool.Pool) *AuditRepository {
 func mapPGRefreshToken(v pgdb.RefreshToken) *domain.RefreshToken {
 	return &domain.RefreshToken{
 		ID: v.ID, UserID: v.UserID, TokenHash: v.TokenHash, Platform: v.Platform,
+		SessionID: v.SessionID, SessionStartedAt: v.SessionStartedAt.Time.UTC(), LastActiveAt: v.LastActiveAt.Time.UTC(),
 		Device: v.Device, ExpiresAt: v.ExpiresAt.Time.UTC(),
 		RevokedAt: fromPGTime(v.RevokedAt), CreatedAt: v.CreatedAt.Time.UTC(),
 	}
@@ -44,6 +45,7 @@ func mapPGRefreshToken(v pgdb.RefreshToken) *domain.RefreshToken {
 func (r *RefreshTokenRepository) Create(ctx context.Context, in domain.CreateRefreshTokenInput) (*domain.RefreshToken, error) {
 	v, err := queries(ctx, r.pool).CreateRefreshToken(ctx, pgdb.CreateRefreshTokenParams{
 		UserID: in.UserID, TokenHash: in.TokenHash, Platform: in.Platform,
+		SessionID: in.SessionID, SessionStartedAt: pgTime(in.SessionStartedAt), LastActiveAt: pgTime(in.Now),
 		Device: in.Device, ExpiresAt: pgTime(in.ExpiresAt), CreatedAt: pgTime(in.Now),
 	})
 	if err != nil {
@@ -58,6 +60,35 @@ func (r *RefreshTokenRepository) GetByHash(ctx context.Context, tokenHash string
 		return nil, mapPGError(err)
 	}
 	return mapPGRefreshToken(v), nil
+}
+
+func (r *RefreshTokenRepository) ListSessions(ctx context.Context, userID int64, at time.Time) ([]*domain.RefreshToken, error) {
+	rows, err := queries(ctx, r.pool).ListLoginSessions(ctx, pgdb.ListLoginSessionsParams{UserID: userID, AtTime: pgTime(at)})
+	if err != nil {
+		return nil, mapPGError(err)
+	}
+	out := make([]*domain.RefreshToken, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, mapPGRefreshToken(row))
+	}
+	return out, nil
+}
+
+func (r *RefreshTokenRepository) SessionActivity(ctx context.Context, userID int64, sid string, at time.Time) (time.Time, error) {
+	value, err := queries(ctx, r.pool).GetSessionActivity(ctx, pgdb.GetSessionActivityParams{UserID: userID, SessionID: sid, AtTime: pgTime(at)})
+	if err != nil {
+		return time.Time{}, mapPGError(err)
+	}
+	return value.Time.UTC(), nil
+}
+
+func (r *RefreshTokenRepository) TouchSession(ctx context.Context, userID int64, sid string, at time.Time) error {
+	return mapPGError(queries(ctx, r.pool).RecordSessionActivity(ctx, pgdb.RecordSessionActivityParams{UserID: userID, SessionID: sid, ActiveAt: pgTime(at)}))
+}
+
+func (r *RefreshTokenRepository) RevokeSession(ctx context.Context, userID int64, sid string, at time.Time) (int64, error) {
+	n, err := queries(ctx, r.pool).RevokeLoginSession(ctx, pgdb.RevokeLoginSessionParams{UserID: userID, SessionID: sid, RevokedAt: pgTime(at)})
+	return n, mapPGError(err)
 }
 
 func (r *RefreshTokenRepository) Revoke(ctx context.Context, tokenHash string, at time.Time) (bool, error) {

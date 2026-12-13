@@ -13,14 +13,17 @@ import (
 // RevokedAt 用软撤销而不是删行：轮换后旧令牌再次出现，是「令牌被复制」的
 // 唯一信号，删掉行就丢了这条证据（见 docs/04 §5.2 与 ADR 笔记）。
 type RefreshToken struct {
-	ID        int64
-	UserID    int64
-	TokenHash string
-	Platform  string
-	Device    string
-	ExpiresAt time.Time
-	RevokedAt *time.Time
-	CreatedAt time.Time
+	ID               int64
+	UserID           int64
+	TokenHash        string
+	SessionID        string
+	SessionStartedAt time.Time
+	Platform         string
+	Device           string
+	ExpiresAt        time.Time
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
+	LastActiveAt     time.Time
 }
 
 // Revoked 报告令牌是否已被撤销。
@@ -37,12 +40,14 @@ func (t *RefreshToken) Usable(at time.Time) bool { return !t.Revoked() && !t.Exp
 
 // CreateRefreshTokenInput 是签发刷新令牌的入参。
 type CreateRefreshTokenInput struct {
-	UserID    int64
-	TokenHash string
-	Platform  string
-	Device    string
-	ExpiresAt time.Time
-	Now       time.Time
+	UserID           int64
+	TokenHash        string
+	SessionID        string
+	SessionStartedAt time.Time
+	Platform         string
+	Device           string
+	ExpiresAt        time.Time
+	Now              time.Time
 }
 
 // RefreshTokenRepo 是刷新令牌仓储接口。
@@ -52,6 +57,12 @@ type CreateRefreshTokenInput struct {
 type RefreshTokenRepo interface {
 	Create(ctx context.Context, in CreateRefreshTokenInput) (*RefreshToken, error)
 	GetByHash(ctx context.Context, tokenHash string) (*RefreshToken, error)
+
+	// SessionID is public and insufficient on its own: all lookups also bind the owner.
+	ListSessions(ctx context.Context, userID int64, at time.Time) ([]*RefreshToken, error)
+	SessionActivity(ctx context.Context, userID int64, sid string, at time.Time) (time.Time, error)
+	TouchSession(ctx context.Context, userID int64, sid string, at time.Time) error
+	RevokeSession(ctx context.Context, userID int64, sid string, at time.Time) (int64, error)
 
 	// Revoke 撤销单个令牌，返回是否真的撤销了一行。
 	Revoke(ctx context.Context, tokenHash string, at time.Time) (bool, error)

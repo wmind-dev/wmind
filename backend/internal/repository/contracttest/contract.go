@@ -508,7 +508,7 @@ func Run(t *testing.T, r Repos) {
 		create := func(hash string, expiresAt time.Time) *domain.RefreshToken {
 			t.Helper()
 			v, err := r.Tokens.Create(ctx, domain.CreateRefreshTokenInput{
-				UserID: owner.ID, TokenHash: hash, Platform: "web", Device: "contract-test",
+				UserID: owner.ID, TokenHash: hash, SessionID: ulid.Make().String(), SessionStartedAt: now, Platform: "web", Device: "contract-test",
 				ExpiresAt: expiresAt, Now: now,
 			})
 			if err != nil {
@@ -581,6 +581,61 @@ func Run(t *testing.T, r Repos) {
 		// Only the expired row qualifies for cleanup; the rest expire in an hour.
 		if deleted, err := r.Tokens.DeleteExpired(ctx, now); err != nil || deleted != 1 {
 			t.Fatalf("DeleteExpired = %d, %v; want 1", deleted, err)
+		}
+	})
+
+	t.Run("login sessions only match an active family of this user", func(t *testing.T) {
+		owner, other := mustCreateUser(t, ctx, users, now), mustCreateUser(t, ctx, users, now)
+		family := ulid.Make().String()
+		create := func(userID int64, sid string, at time.Time) *domain.RefreshToken {
+			row, err := r.Tokens.Create(ctx, domain.CreateRefreshTokenInput{UserID: userID, TokenHash: ulid.Make().String(), SessionID: sid, SessionStartedAt: now, Now: at, ExpiresAt: at.Add(time.Hour), Platform: "desktop"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return row
+		}
+		first := create(owner.ID, family, now)
+		if _, err := r.Tokens.SessionActivity(ctx, other.ID, family, now); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("cross-owner read: %v", err)
+		}
+		if n, err := r.Tokens.RevokeSession(ctx, other.ID, family, now); err != nil || n != 0 {
+			t.Fatalf("cross-owner revoke: %d %v", n, err)
+		}
+		if ok, err := r.Tokens.Revoke(ctx, first.TokenHash, now); !ok || err != nil {
+			t.Fatal("rotation", err)
+		}
+		renewed := create(owner.ID, family, now.Add(time.Minute))
+		another := create(owner.ID, ulid.Make().String(), now)
+		create(other.ID, family, now)
+		at := now.Add(2 * time.Minute)
+		if err := r.Tokens.TouchSession(ctx, owner.ID, family, at); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := r.Tokens.ListSessions(ctx, owner.ID, at)
+		if err != nil || len(rows) != 2 || rows[0].ID != renewed.ID || !rows[0].LastActiveAt.Equal(at) || !rows[0].SessionStartedAt.Equal(now) {
+			t.Fatal("active families", err)
+		}
+		if n, err := r.Tokens.RevokeSession(ctx, owner.ID, family, at); n != 2 || err != nil {
+			t.Fatalf("revoke family: %d %v", n, err)
+		}
+		for _, v := range []*domain.RefreshToken{first, renewed} {
+			row, err := r.Tokens.GetByHash(ctx, v.TokenHash)
+			if err != nil || !row.Revoked() || !row.Expired(at) {
+				t.Fatal("replay not fenced", err)
+			}
+		}
+		if _, err := r.Tokens.SessionActivity(ctx, owner.ID, family, at); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("kicked: %v", err)
+		}
+		if _, err := r.Tokens.SessionActivity(ctx, other.ID, family, at); err != nil {
+			t.Fatalf("other owner kicked: %v", err)
+		}
+		rows, err = r.Tokens.ListSessions(ctx, owner.ID, at)
+		if err != nil || len(rows) != 1 || rows[0].ID != another.ID {
+			t.Fatal("other session kicked", err)
+		}
+		if rows, err = r.Tokens.ListSessions(ctx, owner.ID, another.ExpiresAt); err != nil || len(rows) != 0 {
+			t.Fatal("expired", err)
 		}
 	})
 

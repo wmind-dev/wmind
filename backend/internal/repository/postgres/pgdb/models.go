@@ -64,14 +64,17 @@ type MapRevision struct {
 }
 
 type RefreshToken struct {
-	ID        int64
-	UserID    int64
-	TokenHash string
-	Platform  string
-	Device    string
-	ExpiresAt pgtype.Timestamptz
-	RevokedAt pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
+	ID               int64
+	UserID           int64
+	TokenHash        string
+	Platform         string
+	Device           string
+	ExpiresAt        pgtype.Timestamptz
+	RevokedAt        pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	SessionID        string
+	SessionStartedAt pgtype.Timestamptz
+	LastActiveAt     pgtype.Timestamptz
 }
 
 type Setting struct {
