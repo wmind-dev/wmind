@@ -24,7 +24,7 @@ Web 版已经是一套完整的自托管服务：Go 模块化单体 + SQLite/Pos
 用 [egoist/mygo](https://github.com/egoist/mygo) 做壳：窗口里是系统 WebView（WKWebView / WebView2 / WebKitGTK），加载内嵌的现有 React SPA；同一进程里跑现有 gin router，数据落在本机 SQLite。
 
 ```
-mygo 窗口 ──fetch /api/v1/*──▶ 本机回环后端（现有 router/service/repository）
+mygo 窗口 ──fetch /api/v1/*──▶ 进程内协议处理器（现有 router/service/repository）
                                      ├─ 本地 SQLite（复用 migrations/sqlite）
                                      ├─ 本地 uploads（复用 storage.NewLocalStore）
                                      ├─ 同步引擎（新）──▶ 远端 /api/v1（JWT）
@@ -38,11 +38,13 @@ mygo 窗口 ──fetch /api/v1/*──▶ 本机回环后端（现有 router/se
 
 **发布**：M-D1~M-D4 一起发，不单独发纯离线版本；版本号与 `VERSION` 同号；macOS 与 Windows 首发，Linux 适配（`libwebkit2gtk-4.1` 与渲染性能）随发布后补齐。
 
-### 2. 前端只跟本机回环后端说话（本地 BFF）
+### 2. 前端只跟进程内后端说话（本地 BFF）
 
-云端的 HTTP 请求由**本地 Go 后端**代发，前端永远只访问 `http://127.0.0.1:<随机端口>/api/v1/*`。本机回环保留壳令牌与媒体鉴权；云端会话采用[桌面双令牌会话](2026-11-26-wmind-desktop-token-session.md)，通过 JSON 交换访问 JWT 与刷新令牌，不使用远端 Cookie，离线与在线仍是同一段前端代码。
+云端的 HTTP 请求由**本地 Go 后端**代发，页面由 MyGo 的 `wmind://localhost/` 统一提供，WebView2 将其映射为拦截的 `http://wmind.localhost/`。本机协议保留壳令牌与媒体鉴权；云端会话采用[桌面双令牌会话](2026-11-26-wmind-desktop-token-session.md)，通过 JSON 交换访问 JWT 与刷新令牌，不使用远端 Cookie，离线与在线仍是同一段前端代码。
 
-本地后端启动时生成一次性访问令牌注入页面（`window.__WMIND__`），并要求 `Origin` 匹配，避免本机其它进程读走接口。
+原来用随机端口提供同源资源，优点是浏览器 Cookie 与流式请求不需要适配，但故障代理可能接管整个界面，且随机源不能稳定复用偏好。因此改为 MyGo 0.8.3 的 `Protocol.Handle`，在创建窗口前注册，验证主页面、固定来源及导航边界，进程内注入壳令牌与仅限 `/uploads/` 的媒体凭据。访问令牌仍经 `window.__WMIND__` 交给前端。外部请求保留原代理配置；MCP HTTP 仍有独立的可选监听。不要关闭系统代理，也不回退到随机端口。
+
+验证：在错误代理下检查首页、深链刷新、列表、写入、媒体和拒绝跨源请求；实机另测 Windows WebView2、WKWebView 与 WebKitGTK 的文件上传、导出和本地存储。
 
 ### 3. 本地模式：单机单用户，免登录
 

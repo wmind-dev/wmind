@@ -11,7 +11,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"log/slog"
@@ -228,38 +227,22 @@ func start() error {
 		}
 	}()
 
-	ln, err := localserver.Listen()
-	if err != nil {
-		return fmt.Errorf("listen on loopback: %w", err)
+	// 在创建窗口前注册协议，先绑定唯一主页面再导航，避免冷启动竞态。
+	protocol := &appProtocol{local: local}
+	if err := mygo.Protocol.Handle(appScheme, protocol); err != nil {
+		return fmt.Errorf("注册本机协议失败: %w", err)
 	}
-	srv := &http.Server{Handler: local.Handler, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("local server stopped", "err", err)
+	defer func() {
+		if !ok {
+			mygo.Protocol.Unhandle(appScheme)
 		}
 	}()
-
-	// WMIND_DESKTOP_ROUTE 让窗口直接打开某个前端路由（如 /maps/<uid>），
-	// 只用于本地冒烟与截图核对，正常启动不设它就进首页。
-	route := strings.TrimSpace(os.Getenv("WMIND_DESKTOP_ROUTE"))
-	url := "http://" + ln.Addr().String() + "/" + strings.TrimPrefix(route, "/")
-	logger.Info("wmind desktop started", "url", url, "data", paths.Root)
-
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdownCtx)
-		local.MCP.Stop()
-		local.Close()
-		closeLog()
-	})
 
 	// 隐藏系统标题栏但保留红绿灯（hiddenInset）：页面自己画顶栏，红绿灯叠在
 	// 左上角。前端负责留出红绿灯区域并把顶栏声明为可拖拽（--app-region），
 	// 见 frontend/src/app/layouts.tsx 与 styles.css 的 .wmind-desktop。
 	window := mygo.NewWindow(mygo.WindowOptions{
 		Title:         "Wmind",
-		URL:           url,
 		Width:         1280,
 		Height:        800,
 		MinWidth:      1024,
@@ -269,7 +252,18 @@ func start() error {
 	if window == nil {
 		return fmt.Errorf("创建窗口失败：WebView 初始化未成功（Windows 需要 WebView2 运行时）")
 	}
+	protocol.page.Store(window.Page())
 	evalWindow = window
+	if err := loadApp(window, logger, os.Getenv("WMIND_DESKTOP_ROUTE")); err != nil {
+		return fmt.Errorf("打开本地界面失败: %w", err)
+	}
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		protocol.page.Store(nil)
+		mygo.Protocol.Unhandle(appScheme)
+		local.Close()
+		closeLog()
+	})
+	logger.Info("wmind desktop started", "origin", appOrigin)
 	ok = true
 	return nil
 }
@@ -278,8 +272,9 @@ func start() error {
 type localInstance struct {
 	// Handler 是内层 HTTP 服务：前端静态资源 + 后端 API + 桌面接口。
 	Handler http.Handler
-	// ShellToken 是桌面壳的访问令牌（页面 cookie）。
+	// ShellToken 和 MediaToken 仅注入进程内请求，不交给 WebView 存储。
 	ShellToken string
+	MediaToken string
 	// AccessToken 是注入页面的后端访问令牌。
 	AccessToken string
 	// Engine 是同步引擎（未连接云端时也能查状态）。
@@ -342,7 +337,7 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 		return nil, err
 	}
 	// 媒体会话：/uploads 的鉴权只认 refresh token 派生的媒体令牌，而本地模式
-	// 没有登录。这里替本机用户签发一次会话，把派生的媒体令牌下发成 cookie。
+	// 没有登录。这里替本机用户签发一次会话，在进程内按路径给媒体请求附上 cookie。
 	mediaToken := ""
 	if session, err := app.Auth.IssueLocalSession(ctx, user, service.SessionMeta{Platform: "desktop"}); err != nil {
 		logger.Warn("local media session failed; thumbnails and images will not load", "err", err)
@@ -420,10 +415,12 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 	return &localInstance{
 		Handler:     handler,
 		ShellToken:  shellToken,
+		MediaToken:  mediaToken,
 		AccessToken: accessToken,
 		Engine:      engine,
 		MCP:         mcpManager,
 		Close: func() {
+			mcpManager.Stop()
 			stopSync()
 			<-syncDone
 			app.Close()

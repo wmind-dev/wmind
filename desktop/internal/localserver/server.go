@@ -1,14 +1,5 @@
-// Package localserver 是桌面端的内层 HTTP 服务：把「前端静态资源」与
-// 「后端 API」放在同一个源（http://127.0.0.1:<port>）上。
-//
-// 为什么要自己起一层而不是让 webview 直接指向远端服务器：
-//
-//   - 同源。前端的本机壳令牌、相对路径 /api/v1/*、/uploads/* 全部照旧，
-//     不需要 CORS、不需要改前端代码；离线与在线是同一段前端代码。
-//   - 可注入。页面加载前把 window.__WMIND__（模式、版本、令牌）写进 HTML，
-//     前端据此知道自己跑在桌面壳里。
-//   - 可守门。回环端口虽然只监听 127.0.0.1，但本机其它进程照样能访问，
-//     所以除首屏 HTML 外，所有请求都要求带上启动时生成的令牌 cookie。
+// Package localserver 将嵌入的前端与现有 API 组装成同源 HTTP handler。
+// 桌面窗口通过 MyGo 自定义协议在进程内调用它，不开启网络监听。
 package localserver
 
 import (
@@ -17,15 +8,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"strings"
 )
 
 // CookieName 是桌面壳的访问令牌 cookie。
 //
-// 用 cookie 而不是自定义请求头：前端现有的 fetch 调用会自动带上同源
-// cookie，不需要为桌面版改一行请求代码。
+// 自定义协议不依赖 WebView 储存 cookie：校验调用页面后由 Go 进程内部附加。
 const CookieName = "wmind_desktop"
 
 // Config 是内层服务的组装参数。
@@ -150,7 +139,7 @@ func isDocumentRequest(r *http.Request) bool {
 		return false
 	}
 	path := r.URL.Path
-	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/uploads/") {
+	if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/uploads/") || strings.HasPrefix(path, "/desktop/") {
 		return false
 	}
 	pageLike := path == "/" || strings.HasSuffix(path, "/") ||
@@ -282,11 +271,4 @@ func sortStrings(s []string) {
 			s[j], s[j-1] = s[j-1], s[j]
 		}
 	}
-}
-
-// Listen 在回环地址上监听一个随机端口。
-//
-// 只绑 127.0.0.1：桌面端的服务不该被局域网访问。
-func Listen() (net.Listener, error) {
-	return net.Listen("tcp", "127.0.0.1:0")
 }
