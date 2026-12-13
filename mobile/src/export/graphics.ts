@@ -43,6 +43,7 @@ export function graphicPlan(doc: WmindDocument, sheetId: string, options: Graphi
       throw new ExportError('dimensions');
     for (const sz of layout.sizes.values()) {
       if (sz.image && !inlineImage(sz.image.src)) missingImages++;
+      if (sz.details?.media.some(art => art.kind === 'equation')) missingImages++;
     }
     return {
       x: offsetX - bounds.x, y: offsetY - bounds.y,

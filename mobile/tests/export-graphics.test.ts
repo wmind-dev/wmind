@@ -6,6 +6,7 @@ import { createSheet, createTopic } from '@/editor/model/create';
 import { createEditorStore } from '@/editor/store/editor-store';
 import { addBoundaryCommand, addSummaryCommand } from '@/editor/commands/annotation';
 import { jpegSize } from '@/editor/export/pdf';
+import { setMeasureBackend } from '@/editor/layout/measure';
 import { newMap, templates } from '../src/documents';
 import { graphicPlan, pixelSize, type GraphicOptions } from '../src/export/graphics';
 import { svgFile } from '../src/export/svg';
@@ -132,6 +133,27 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
     layer.delete();
   } finally {
     delete require.cache[entry];
+    setMeasureBackend(null);
     provider.dispose();
   }
+});
+
+test('SVG renders the same markers, built-in art and attachment names but not attachment bytes or untrusted equation SVG', () => {
+  const doc = newMap('样本');
+  const sheet = doc.sheets[0];
+  sheet.rootTopic.markers = [{ groupId: 'flag', markerId: 'flag-red' }];
+  sheet.rootTopic.content = {
+    sticker: 'rocket', illustration: 'growth',
+    attachments: [{ id: 'a', name: 'handout.pdf', data: 'YWJjMTIz', bytes: 6, kind: 'file' }],
+    equation: { src: 'data:image/svg+xml;base64,PHN2Zy8+', width: 24, height: 42, latex: 'x' },
+  };
+  const file = svgFile(doc, graphicPlan(doc, sheet.id, options));
+  const markup = text(file.bytes);
+  assert.equal(file.missingImages, 1);
+  assert.equal(markup.match(/xlink:href="data:image\/svg\+xml,/g)?.length, 2);
+  assert.match(markup, /⚑/);
+  assert.match(markup, /#C63B40/);
+  assert.match(markup, /handout\.pdf/);
+  assert.match(markup, /∑/);
+  assert.doesNotMatch(markup, /YWJjMTIz|PHN2Zy8\+/);
 });

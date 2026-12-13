@@ -179,8 +179,11 @@ export function record(scene: Scene, exportBudget?: ImageBudget) {
           canvas.scale(art.width / (art.kind === 'sticker' ? 56 : 160), art.height / (art.kind === 'sticker' ? 56 : 100));
           canvas.drawSvg(dom, art.kind === 'sticker' ? 56 : 160, art.kind === 'sticker' ? 56 : 100);
           canvas.restore();
-        }
-      } else label(canvas, '∑', box.x + box.width / 2, mediaY + art.height / 2, s.textColor);
+        } else budget.missing++;
+      } else {
+        budget.missing++;
+        label(canvas, '∑', box.x + box.width / 2, mediaY + art.height / 2, s.textColor);
+      }
       mediaY += art.height + 8;
     }
     for (const badge of sz.details?.badges ?? []) {

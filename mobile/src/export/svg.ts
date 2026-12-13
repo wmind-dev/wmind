@@ -1,3 +1,5 @@
+import { markerVisual } from '../editorContent';
+import { artwork, ILLUSTRATIONS, STICKERS } from '@/editor/model/insert-artwork';
 import { topicContentGeometry } from '@/editor/layout/topic-content';
 import type { NodeBox, Point, Rect } from '@/editor/layout/types';
 import type { ComputedStyle, LineEnd, WmindDocument } from '@/editor/model/types';
@@ -5,6 +7,12 @@ import { edgePath } from '@/editor/viewer/edges';
 import { paintOf } from '@/editor/viewer/shapes';
 import { encode, inlineImage, packageFile } from './file';
 import type { GraphicPlan } from './graphics';
+
+// The only nested SVGs are byte-for-byte matches for our built-in artwork.
+const trustedArt = new Set([
+  ...STICKERS.map(id => artwork('sticker', id)!.src),
+  ...ILLUSTRATIONS.map(id => artwork('illustration', id)!.src),
+]);
 
 // Static, inert XML only. No browser runtime, stylesheets, remote loads, links,
 // event handlers or untrusted markup. Text always goes through escaping.
@@ -109,9 +117,21 @@ export function svgFile(doc: WmindDocument, plan: GraphicPlan) {
       if (g.entryRect) layer.push(label('…', g.entryRect.x + 8, g.entryRect.y + 8, style.textColor, 16));
       for (const m of g.markerRects) {
         const r = m.size / 2, cx = m.x + r, cy = m.y + r;
-        layer.push(tag('circle', { cx, cy, r, fill: '#e28146' }), label(m.marker.markerId.match(/\d+$/)?.[0] ?? '•', cx, cy, '#ffffff', 10));
+        const { color, symbol } = markerVisual(m.marker.markerId);
+        layer.push(tag('circle', { cx, cy, r, fill: color }), label(symbol, cx, cy, '#ffffff', 10));
       }
-      sz.details?.lines.forEach((l, i) => layer.push(label(l.text, box.x + box.width / 2, g.detailsY + 14 + i * 16, style.textColor, 11)));
+      sz.details?.lines.forEach((l, i) => layer.push(label(l.text, box.x + box.width / 2, g.detailsY + 18 + i * 20, style.textColor, 11)));
+      let mediaY = g.detailsY + 8 + (sz.details?.lines.length ?? 0) * 20;
+      for (const art of sz.details?.media ?? []) {
+        if (trustedArt.has(art.src)) {
+          layer.push(tag('image', { x: box.x + (box.width - art.width) / 2, y: mediaY,
+            width: art.width, height: art.height, 'xlink:href': art.src }));
+        } else {
+          // Native editor shows equations as a symbol, never parses authored SVG.
+          layer.push(label('∑', box.x + box.width / 2, mediaY + art.height / 2, style.textColor));
+        }
+        mediaY += art.height + 8;
+      }
       for (const badge of sz.details?.badges ?? []) {
         const x = box.x + badge.x, y = box.y + box.height + badge.y;
         layer.push(tag('rect', { x, y, width: badge.width, height: badge.height, rx: 6, fill: '#e6edf5' }),
