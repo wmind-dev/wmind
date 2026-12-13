@@ -289,13 +289,62 @@ test('三种 Android 安装包与 SHA256SUMS 必须同版齐全才切换下载�
   }
 })
 
+test('六页主导航的功能介绍直达当前语言的首页顶部，仅当前菜单项高亮', () => {
+  for (const { name, prefix, source, url } of pages) {
+    const nav = source.match(/<header\b[^>]*>[\s\S]*?<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1]
+    const items = [...nav.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)]
+    assert.deepEqual(items.map(m => m[3]), prefix ? ['Features', 'Guide', 'Self-host'] : ['功能介绍', '使用说明', '部署说明'])
+    assert.equal(new URL(items[0][1], url).href, base + prefix, url)
+    const active = items.filter(m => m[2].includes('aria-current="page"'))
+    assert.deepEqual(active.map(m => new URL(m[1], url).href), [url], name)
+  }
+})
+
+test('中英文首页的静态常见问题可直接展开并链接本语言的使用和部署说明', () => {
+  for (const { prefix, source } of pages.filter(p => p.name === 'index.html')) {
+    const faq = source.match(/<section\b[^>]*id="faq"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+    assert.ok(faq, prefix + 'index.html')
+    assert.ok(faq.includes(prefix ? 'Frequently asked questions' : '常见问题'))
+    const answers = [...faq.matchAll(/<details>\s*<summary>([^<]+)<\/summary>\s*<p>([\s\S]*?)<\/p>\s*<\/details>/g)]
+    assert.ok(answers.length >= 7)
+    assert.equal(new Set(answers.map(m => m[1])).size, answers.length)
+    for (const [, question, answer] of answers) {
+      assert.match(question, prefix ? /\?$/ : /？$/)
+      assert.ok(answer.trim())
+    }
+    for (const token of ['GitHub', 'MIT', 'Android', 'iOS', 'XMind', 'AI', './guide.html#ios', './guide.html#files', './deploy.html#upgrade']) {
+      assert.ok(faq.includes(token), token)
+    }
+    assert.doesNotMatch(faq, /<script\b|\bonclick=|\bhidden=/)
+  }
+})
+
+test('两种语言都介绍登录安全、备份策略、平台差异和同步边界', () => {
+  for (const { prefix, source } of pages.filter(p => p.name === 'index.html')) {
+    const main = source.match(/<main\b[\s\S]*?<\/main>/)[0]
+    const features = main.split('id="faq"')[0]
+    const values = features.match(/<section class="wrap values"[^>]*>([\s\S]*?)<\/section>/)[1]
+    assert.equal(values.match(/<article>/g)?.length, 3)
+    for (const token of prefix ? ['offline', 'Privacy', 'No ads', 'memberships'] : ['离线', '隐私', '无广告', '无需会员']) {
+      assert.ok(values.includes(token), token)
+    }
+    for (const token of ['2FA', 'S3', 'WebDAV', '30', '22', 'Android', 'MCP', 'PDF', 'XMind', 'id="security"']) {
+      assert.ok(features.includes(token), token)
+    }
+    for (const token of prefix
+      ? ['recovery code', 'devices', 'backups', 'server version', 'off by default', 'encryption key']
+      : ['恢复码', '登录设备', '自动备份', '云端版本', '默认关闭', '加密密钥']) {
+      assert.ok(main.includes(token), token)
+    }
+  }
+})
+
 test('阅读指南和部署页时保留全部导航，下载和功能始终指向本语言首页', () => {
   for (const prefix of ['', 'en/']) {
     const pages = ['index.html', 'guide.html', 'deploy.html'].map(name => readFileSync(new URL(prefix + name, page), 'utf8'))
     const headers = pages.map(source => source.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)[1])
     for (const header of headers) {
       assert.equal(header.match(/aria-current="page"/g)?.length, 1)
-      assert.ok(header.includes('href="./index.html#features"'))
       assert.ok(header.includes('href="./index.html#download"'))
       assert.ok(header.includes('href="./guide.html"'))
       assert.ok(header.includes('href="./deploy.html"'))

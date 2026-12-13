@@ -93,9 +93,9 @@ ${product(description, url)}
 <body id="top">
   <a class="skip" href="#main">${en ? 'Skip to content' : '跳到正文'}</a>
   <header class="wrap">
-    <a class="brand" href="./index.html"${active('index.html')}><img src="${path}assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <a class="brand" href="./index.html"><img src="${path}assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="${en ? 'Main navigation' : '主导航'}">
-      <a href="./index.html#features">${en ? 'Features' : '功能介绍'}</a>
+      <a href="./"${active('index.html')}>${en ? 'Features' : '功能介绍'}</a>
       <a href="./guide.html"${active('guide.html')}>${guide}</a>
       <a href="./deploy.html"${active('deploy.html')}>${deploy}</a>
     </nav>

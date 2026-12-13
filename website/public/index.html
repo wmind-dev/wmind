@@ -64,9 +64,9 @@
 <body id="top">
   <a class="skip" href="#main">跳到正文</a>
   <header class="wrap">
-    <a class="brand" href="./index.html" aria-current="page"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <a class="brand" href="./index.html"><img src="./assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="主导航">
-      <a href="./index.html#features">功能介绍</a>
+      <a href="./" aria-current="page">功能介绍</a>
       <a href="./guide.html">使用说明</a>
       <a href="./deploy.html">部署说明</a>
     </nav>
@@ -105,10 +105,29 @@
       </a>
     </section>
 
+    <section class="wrap values" aria-labelledby="values-title">
+      <h2 class="sr" id="values-title">为什么选择 Wmind</h2>
+      <article>
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M4 15V9a3 3 0 0 1 3-3h9l5 5h12a3 3 0 0 1 3 3v5M5 34 2 17h36l-3 17H5Z"/><path d="M16 25.5 19 28l5-5"/></svg>
+        <h3>本地优先</h3>
+        <p>桌面和 Android 版不登录也能离线画图。导图保存在设备上，还能导出 .wmind 文件，换台设备接着改。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="7" y="17" width="26" height="19" rx="5"/><path d="M12 17v-5a8 8 0 0 1 16 0v5m-8 8v4"/><circle cx="20" cy="25" r="1"/></svg>
+        <h3>隐私由你掌握</h3>
+        <p>需要同步时，可部署自己的 Wmind 服务器。自己决定哪些导图上传、哪些内容分享给别人。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect x="3" y="6" width="34" height="28" rx="5"/><path d="M10 19h5q5 0 5-3t5-3h5m-15 6q5 0 5 4t5 4h5"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg>
+        <h3>无广告，无需会员</h3>
+        <p>专心画图，不被广告打断。模板、编辑和导出都免费，源代码按 MIT 许可证开放。</p>
+      </article>
+    </section>
+
     <section class="wrap story playground" id="features" aria-labelledby="feature-title">
       <div class="copy">
         <h2 id="feature-title">同一个想法，<br>换个角度看。</h2>
-        <p>从 22 套模板中挑一张，用思维导图整理想法，用流程图梳理步骤，或用气泡图探索关联。</p>
+        <p>从 22 套模板开始，试试 9 种树形布局。用流程图画出判断分支和回路，或用气泡图梳理关联。</p>
         <fieldset class="layouts">
           <legend class="sr">切换布局示例</legend>
           <label><input type="radio" name="layout" value="mind" checked>思维导图</label>
@@ -162,32 +181,88 @@
     <div class="wrap tools">
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3m10 0h3a2 2 0 0 1 2 2v3m0 10v3a2 2 0 0 1-2 2h-3m-10 0H6a2 2 0 0 1-2-2v-3M9 10h10M9 14h10M9 18h6"/></svg>
-        <h3>从大纲切回画布</h3>
-        <p>先在大纲里写下要点，再回到画布拖动分支。两种视图同步更新，一份文档还能放下多张画布。</p>
+        <h3>大纲与画布联动</h3>
+        <p>先列要点，再拖动分支调整顺序。用联系线串起相关主题，给任务加备注和附件。一份导图里可以放多张画布。</p>
       </article>
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7 24H5a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h4m5 16h9a2 2 0 0 0 2-2V9l-6-6h-5a2 2 0 0 0-2 2v17a2 2 0 0 0 2 2ZM19 3v6h6m-9 5h5m-5 4h3"/></svg>
-        <h3>导入旧图，导出新稿</h3>
-        <p>导入 XMind、FreeMind、MindManager、MindMup 和百度脑图。可导出 XMind、Markdown 和 OPML，也可保存为 PNG、JPEG、SVG 或 PDF。</p>
+        <h3>先全屏看，再导入</h3>
+        <p>在桌面全屏预览 XMind、FreeMind、MindManager、MindMup 和百度脑图文件。可导出 XMind、Markdown、OPML、PNG、JPEG、SVG 或 PDF。</p>
       </article>
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12 4c1.5 7 3 9 10 10-7 1.5-8.5 3-10 10C10.5 17 9 15.5 2 14c7-1 8.5-3 10-10ZM22 2v6m-3-3h6m-2 15v5m-2.5-2.5h5"/></svg>
-        <h3>按需接入 AI 和 MCP</h3>
-        <p>启用 AI 后，所选素材会发给你配置的模型，生成可编辑的导图。也可通过 MCP 授权 AI 客户端读写导图。</p>
+        <h3>用 AI 整理素材</h3>
+        <p>桌面和网页可从文字、文档或图片生成导图。Android 支持通过已启用 AI 的服务器将文字转成导图。桌面和服务器还可开启 MCP，授权 AI 客户端读写导图。</p>
       </article>
     </div>
 
     <section class="wrap story sharing" id="sync" aria-labelledby="sync-title">
       <div class="copy">
         <h2 id="sync-title">先存在本地，<br>需要时再同步。</h2>
-        <p>桌面和 Android 版不用注册就能开始。连接自己的 Wmind 服务器后，在电脑上整理一张导图，出门前把它同步到手机。</p>
-        <p>想请别人看看？发一条只读链接，设置密码和有效期。访客能否下载、能否查看备注，都由你决定。</p>
+        <p>电脑上传一张导图，手机就能下载。Android 版逐图手动同步。两端都改过时，可以先另存本机副本，保留两份修改。</p>
+        <p>用只读链接分享，设置密码和有效期，选择是否显示下载入口和主题备注。分享结束后，随时撤销链接。</p>
         <a class="text-link" href="./guide.html#sync">了解桌面同步与分享 →</a>
       </div>
       <div class="share-frame">
         <a class="screenshot" href="./assets/share.webp" aria-label="查看只读分享页大图">
           <img src="./assets/share.webp" width="1600" height="1000" fetchpriority="low" alt="产品发布计划的只读分享页，访客可切换画布、缩放查看分支">
         </a>
+      </div>
+    </section>
+
+    <section class="wrap tools" id="security" aria-labelledby="security-title">
+      <h2 class="sr" id="security-title">账号安全与数据备份</h2>
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.5c3 2.4 6.2 3.3 9.5 3.8v6.3c0 6-4 10-9.5 12.9C8.5 22.6 4.5 18.6 4.5 12.6V6.3C7.8 5.8 11 4.9 14 2.5ZM9.5 13.5l3 3 6-6"/></svg>
+        <h3>双因素认证（2FA）</h3>
+        <p>在网页版为账号开启两步验证。输入密码后，再用验证器的六位动态码登录。手机不在身边时，可用一次性恢复码。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M13 19.5H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2V8M10 19.5v4m-4 0h8M18.5 11h5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-11a1.5 1.5 0 0 1 1.5-1.5ZM20.5 22h1"/></svg>
+        <h3>管理登录设备</h3>
+        <p>在网页、桌面或 Android 上查看登录设备和最近活动时间。忘了在别处退出？单独让那台设备退出登录，不删除它的本地导图。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 5v6h6M3.5 11a11 11 0 1 1 .8 8M14 8v6l4 2.5"/></svg>
+        <h3>自动备份与恢复</h3>
+        <p>管理员可开启定时备份，将数据库和上传文件保存到服务器目录、S3 或 WebDAV。默认保留 30 份，也可选择只在数据变化时备份。</p>
+      </article>
+    </section>
+
+    <section class="wrap story faq" id="faq" aria-labelledby="faq-title">
+      <div class="copy">
+        <h2 id="faq-title">常见问题</h2>
+        <a class="text-link" href="./guide.html">查看使用说明 →</a>
+      </div>
+      <div>
+        <details>
+          <summary>Wmind 免费吗？需要开通会员吗？</summary>
+          <p>Wmind 按 <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT 许可证</a>开源，免费使用，无需会员。若租用服务器、云存储或接入收费的 AI 模型，费用由相应服务商收取。</p>
+        </details>
+        <details>
+          <summary>Wmind 会在什么时候联网？</summary>
+          <p>本地编辑不需要网络。官网和应用会向 GitHub 查询版本，检查更新不会上传导图。同步和链接分享会连接你配置的服务器；使用 AI 时，选定的素材会发给配置的模型服务。</p>
+        </details>
+        <details>
+          <summary>支持哪些系统？iPhone 和 iPad 能用吗？</summary>
+          <p>可直接下载 Windows、macOS、Linux 和 Android 版。暂时没有官方 iOS 安装包。可在 Mac 上用 Xcode <a href="./guide.html#ios">自行编译并签名</a>，安装到自己的 iPhone 或 iPad。</p>
+        </details>
+        <details>
+          <summary>电脑和手机都改了同一张图，怎么办？</summary>
+          <p>先暂停两边的编辑。如果<a href="./guide.html#sync">同步时遇到冲突</a>，选「另存本机副本」保留两份：原图采用云端版本，本机修改单独保存，再对照整理。直接选一侧会覆盖另一侧。</p>
+        </details>
+        <details>
+          <summary>导入 XMind 会改动原文件吗？</summary>
+          <p>不会。桌面版可先只读预览，再转换为可编辑的 Wmind 副本。图片、样式、附件或复杂注解可能有差异，请保留原件并在<a href="./guide.html#files">转换后核对</a>。</p>
+        </details>
+        <details>
+          <summary>需要自建服务器吗？离线导图会自动备份吗？</summary>
+          <p>仅在本机使用不需要服务器。要跨设备同步，可<a href="./deploy.html">自托管 Wmind</a>。定时备份默认关闭，不包含未上传的本机导图，请另行导出。<a href="./deploy.html#storage">恢复站点备份</a>需要相同的数据库类型、迁移版本和原加密密钥，密钥须单独保存。</p>
+        </details>
+        <details>
+          <summary>如何更新到新版本？</summary>
+          <p>桌面版和 Android 会自动检查更新，由你确认安装。桌面版点右上角「升级」，Android 可在首页右上角手动检查。自托管站点请先验证备份，再按<a href="./deploy.html#upgrade">升级说明</a>同时更新 API 和网页端。</p>
+        </details>
       </div>
     </section>
 

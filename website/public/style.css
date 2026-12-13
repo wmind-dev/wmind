@@ -98,6 +98,33 @@ h1 span {
   outline: 6px solid #ffffff80;
 }
 
+/* Three local-first promises, in the same palette as the hero branches. */
+.values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.625rem);
+  padding-block: 1.5rem;
+}
+.values article {
+  --tone: #15785e;
+  padding: clamp(1.25rem, 2.3vw, 2rem);
+  border-radius: 1.375rem;
+  background: #ecfaf4;
+}
+.values article:nth-of-type(2) { --tone: #346bb9; background: #eff6ff; }
+.values article:nth-of-type(3) { --tone: var(--accent); background: #fff4ea; }
+.values svg {
+  display: block;
+  color: var(--tone);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.values h3 { font-size: clamp(1.125rem, 1.8vw, 1.375rem); line-height: 1.4; margin-block: 1.25rem .625rem; }
+.values p { color: #505360; line-height: 1.75; }
+
 /* Interactive layout and color samples; system radio groups work without JS. */
 .story {
   display: grid;
@@ -174,6 +201,37 @@ label:hover { color: var(--ink); }
 .share-frame .screenshot { border-radius: .7rem; box-shadow: 0 18px 40px -15px #3c507941, 0 0 0 1px #36406510; }
 .text-link { display: inline-block; margin-top: 1.25rem; color: var(--accent); font-weight: 600; }
 .text-link:hover, .version a:hover, footer a:not(.brand):hover { text-decoration: underline; text-underline-offset: .25em; }
+
+/* Native disclosure controls keep questions and links usable without scripts. */
+.faq { align-items: start; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.125rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  font-size: clamp(1rem, 1.55vw, 1.2rem);
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:focus-visible { outline: 3px solid #1673e9; outline-offset: 2px; }
+.faq summary:hover, .faq details[open] summary { color: var(--accent); }
+.faq summary::after {
+  content: "";
+  flex: 0 0 .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  margin: 0 .25rem .25rem 0;
+  transform: rotate(45deg);
+}
+.faq details[open] summary::after { transform: rotate(225deg); margin-block: .25rem 0; }
+.faq details:first-child summary { padding-top: .5rem; }
+.faq details p { margin-bottom: 1.25rem; line-height: 1.8; }
+.faq details a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 
 /* Every platform and architecture stays available without detection. */
 .downloads { color: white; background: #1c1c20; padding: clamp(4rem, 6vw, 6rem) 0 3.75rem; }
@@ -256,7 +314,9 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
   .editor { margin-top: 2.75rem; width: 91%; outline-width: 3px; }
   .screenshot, .share-frame .screenshot { border-radius: .55rem; }
   .story { padding-block: 3.75rem; }
-  .playground { padding-top: 1rem; }
+  .values { grid-template-columns: 1fr; padding-block: 0; }
+  .values svg { float: left; width: 1.75rem; height: 1.75rem; margin-right: .75rem; }
+  .values h3 { margin-block: 0 .875rem; line-height: 1.75rem; }
   .copy h2 { font-size: clamp(1.75rem, 7.25vw, 2rem); }
   .copy p { margin-top: 1rem; font-size: 1rem; }
   .demo, .share-frame { border-radius: 1rem; }
