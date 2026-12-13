@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AccountButton, CloudProvider, SynchronizationButton } from './Cloud';
 import { LibraryScreen } from './Library';
 import { useUpdateChip } from './UpdateChip';
 import { Editor } from './Editor';
@@ -95,16 +96,19 @@ function Workspace() {
     });
   }
 
-  return <SafeAreaView style={s.page}>
-    {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
-      : <LibraryScreen update={update} list={list} load={() => void load()}
-          create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
-          open={open}
-          remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
-    {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
-      <View style={[s.glass, { padding: 22 }]}><BrandingLoader label={t[busy]} /></View>
-    </View>}
-  </SafeAreaView>;
+  return <CloudProvider library={library} refresh={() => refresh(library.list())}>
+    <SafeAreaView style={s.page}>
+      {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
+        : <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
+            update={update} list={list} load={() => void load()}
+            create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
+            open={open}
+            remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
+      {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={[s.glass, { padding: 22 }]}><BrandingLoader label={t[busy]} /></View>
+      </View>}
+    </SafeAreaView>
+  </CloudProvider>;
 }
 
 // Give native UI one frame before synchronous SQLite setup, without an arbitrary splash delay.

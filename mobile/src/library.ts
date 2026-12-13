@@ -13,7 +13,7 @@ export interface Storage {
 export type Entry = { key: string; title: string; updated: number; nodes: number; rev: number; sheets: number };
 const conflict = 'conflict';
 
-function columns(doc: WmindDocument) {
+export function columns(doc: WmindDocument) {
   const count = checkDocument(doc);
   const json = JSON.stringify(doc);
   if (new TextEncoder().encode(json).length > maxBytes) throw Error('saveLimit');
@@ -61,7 +61,7 @@ export function openLibrary(db: Storage) {
     });
     return { key, store, save, close };
   }
-  return { list, insert, remove, edit };
+  return { list, insert, remove, edit, db };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;

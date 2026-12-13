@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
 import { updateChecker, type Update } from './updates';
 import Feather from '@expo/vector-icons/Feather';
@@ -7,7 +8,7 @@ import { GlassAlert as Alert, useResponsive, useUI } from './ui';
 import { strings } from './strings';
 
 const version = nativeApplicationVersion;
-const check = Platform.OS === 'android' && version ? updateChecker(version) : null;
+const check = Platform.OS === 'android' && version ? updateChecker(version, fetch, Date.now, 8500, supportedCpuArchitectures) : null;
 
 export function useUpdateChip() {
   const { lang, colors, s } = useUI();

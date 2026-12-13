@@ -1,0 +1,68 @@
+import { createContext, type ReactNode, useContext, useEffect, useReducer, useState } from 'react';
+import { Button, GlassAlert, useUI, type Icon } from './ui';
+import type { Entry, Library } from './library';
+import { CloudError } from './cloud/client';
+import { nativeClient } from './cloud/native';
+import { openSync, type Status, type Sync } from './cloud/sync';
+import { cloudStrings } from './cloudStrings';
+import { CloudSheet } from './cloud/CloudSheet';
+
+type Context = { open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
+const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
+type Props = { library: Library; refresh: () => void; children: ReactNode };
+
+export function CloudProvider({ library, refresh, children }: Props) {
+  const [, redraw] = useReducer(n => n + 1, 0);
+  const [client] = useState(() => nativeClient(redraw));
+  const [sync, setSync] = useState<Sync>();
+  const [request, setRequest] = useState<{ entry?: Entry }>();
+  const [pending, setPending] = useState(true);
+  const { lang } = useUI();
+  const t = cloudStrings[lang];
+
+  // Neither unavailable keychain services nor a failed cloud schema can block local editing.
+  async function initialize() {
+    setPending(true);
+    try {
+      const value = openSync(library, client);
+      if (!client.identity()) await client.restore();
+      setSync(value);
+      return value;
+    } finally { setPending(false); }
+  }
+  useEffect(() => {
+    void initialize().catch(() => { /* Report errors only if the user asks to connect. */ });
+  }, [client, library]);
+
+  function open(entry?: Entry) {
+    if (pending) return;
+    if (sync) { setRequest({ entry }); return; }
+    void initialize().then(() => setRequest({ entry })).catch(e =>
+      GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
+  }
+  return <Context.Provider value={{ open, sync, signedIn: !!client.identity(), ready: !pending }}>
+    {children}
+    {request && sync && <CloudSheet library={library} client={client} sync={sync} initial={request.entry}
+      refresh={() => { refresh(); redraw(); }} close={() => setRequest(undefined)} />}
+  </Context.Provider>;
+}
+
+export function AccountButton() {
+  const { open, signedIn, ready } = useContext(Context);
+  const { lang, colors } = useUI();
+  return <Button testID="cloud-account" label={cloudStrings[lang].account} icon={signedIn ? 'user-check' : 'user'}
+    color={signedIn ? colors.accent : colors.ink} disabled={!ready} action={() => open()} />;
+}
+const icons: Record<Status, Icon> = {
+  unbound: 'cloud', other: 'lock', synced: 'check-circle', pending: 'upload-cloud', modified: 'refresh-cw', conflict: 'alert-triangle',
+};
+export function SynchronizationButton({ entry }: { entry: Entry }) {
+  const { open, sync, ready, signedIn } = useContext(Context);
+  const { lang, colors } = useUI();
+  const t = cloudStrings[lang];
+  let state: Status = 'unbound';
+  try { if (signedIn && sync) state = sync.status(entry); } catch { /* Local files still work. */ }
+  const color = state === 'conflict' ? colors.red : state === 'unbound' || state === 'other' ? colors.dim : colors.accent;
+  return <Button label={t.sync + ' · ' + entry.title + ' · ' + t[state]} testID={'cloud-sync-' + entry.key}
+    icon={icons[state]} color={color} disabled={!ready} action={() => open(entry)} />;
+}
