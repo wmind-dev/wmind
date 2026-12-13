@@ -61,6 +61,38 @@ class AndroidSmokeTests(unittest.TestCase):
                 smoke.home("44", "reopen", "zh", dark=False)
         screenshot.assert_called_once()
 
+    @patch("android_smoke.tap")
+    @patch("android_smoke.home")
+    @patch("android_smoke.shell")
+    def test_wide_avd_works_when_rotation_lock_is_ignored(self, shell, home, _tap):
+        device = {"size": "1080x2400", "density": "500"}
+        captures = []
+
+        def apply(*args):
+            if args[:2] in (("wm", "size"), ("wm", "density")):
+                if len(args) == 3:
+                    device[args[1]] = args[2]
+                return device[args[1]]
+
+        def record(*args, wide=False, **kwargs):
+            captures.append((wide, device["size"], device["density"]))
+
+        shell.side_effect = apply
+        home.side_effect = record
+        smoke.appearance("44")
+        self.assertEqual(captures[3:5], [(True, "1920x1200", "300")] * 2)
+        self.assertEqual(captures[5], (False, "1080x2400", "500"))
+
+    @patch("android_smoke.time.sleep")
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.wait_for", return_value=(800, 320))
+    def test_wide_home_rejects_a_letterboxed_phone_window(self, wait, _screen, _sleep):
+        with self.assertRaisesRegex(RuntimeError, "wide layout"):
+            smoke.home("44", "wide", "zh", dark=True, wide=True)
+        self.assertEqual(wait.call_args.args[1], "#home-import")
+        wait.return_value = (1419, 320)
+        smoke.home("44", "wide", "zh", dark=True, wide=True)
+
     def test_rendered_theme_and_orientation_cannot_be_ignored(self):
         smoke.check_frame((1080, 2400, 245), dark=False, wide=False)
         smoke.check_frame((2400, 1080, 38), dark=True, wide=True)

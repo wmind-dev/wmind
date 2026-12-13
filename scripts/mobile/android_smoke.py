@@ -147,15 +147,26 @@ def diagnostics(pid):
 
 def home(pid, name, lang, *, dark, wide=False):
     for attempt in range(3):
-        wait_for(pid, "#home-new", "#home-import", "#language-settings", *HOME[lang])
+        import_x, _ = wait_for(pid, "#home-import", "#home-new", "#language-settings", *HOME[lang])
         try:
+            # A wide display with a centered portrait-only app is not a wide layout.
+            if wide and import_x < 1920 * 2 // 3:
+                raise RuntimeError(f"Expected wide layout; home-import center x={import_x}")
             screenshot(name, dark=dark, wide=wide)
             return
         except RuntimeError:
-            # uiMode/rotation can briefly retain the old surface after the tree changes.
+            # uiMode/resizing can briefly retain the old surface after the tree changes.
             if attempt == 2:
                 raise
             time.sleep(0.5)
+
+
+def viewport(*, wide):
+    # AOSP headless AVDs can accept a rotation request but stay portrait.
+    # Use logical window dimensions: 1024 x 640 dp or 346 x 768 dp.
+    shell("wm", "size", "1920x1200" if wide else "1080x2400")
+    shell("wm", "density", "300" if wide else "500")
+    print(shell("wm", "size"), shell("wm", "density"), flush=True)
 
 
 def appearance(pid):
@@ -165,12 +176,11 @@ def appearance(pid):
     tap(pid, "#language-settings")
     tap(pid, "#language-zh", "#language-system", "#language-en", "简体中文")
     home(pid, "03-zh-dark-narrow", "zh", dark=True)
-    shell("wm", "density", "380")
-    shell("wm", "user-rotation", "lock", "1")
+    viewport(wide=True)
     home(pid, "04-zh-dark-wide", "zh", dark=True, wide=True)
     shell("cmd", "uimode", "night", "no")
     home(pid, "05-zh-light-wide", "zh", dark=False, wide=True)
-    shell("wm", "user-rotation", "lock", "0")
+    viewport(wide=False)
     home(pid, "06-zh-light-phone", "zh", dark=False)
 
 
@@ -216,10 +226,9 @@ def main():
     if os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Run only on a fresh GitHub Actions emulator")
     OUT.mkdir(parents=True, exist_ok=True)
-    # 1080 x 2400 at 500 dpi = 346 dp narrow; rotated at 380 dpi = 1011 dp wide.
-    shell("wm", "size", "1080x2400")
+    shell("wm", "fixed-to-user-rotation", "enabled")
     shell("wm", "user-rotation", "lock", "0")
-    shell("wm", "density", "500")
+    viewport(wide=False)
     shell("cmd", "uimode", "night", "no")
     exercise(reopen=False)
     exercise(reopen=True)
