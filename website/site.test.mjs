@@ -359,3 +359,18 @@ test('英文首页刷新桌面版本不会切回中文', async () => {
   const result = await simulate(() => ({ ok: true, json: () => [release('90.0.0')] }), 'https:', 'Desktop')
   assert.equal(result.label.textContent, 'Desktop v90.0.0')
 })
+
+test('双语指南中的自编译标签和部署镜像与相应的固定下载版本一致', () => {
+  const server = links.find(href => href.startsWith(repo + '/releases/tag/v')).split('/').at(-1)
+  for (const prefix of ['./', './en/']) {
+    const setup = readFileSync(new URL(prefix + 'deploy.html', page), 'utf8')
+    const manual = readFileSync(new URL(prefix + 'guide.html', page), 'utf8')
+    assert.ok(setup.includes('WMIND_VERSION=' + server + '</code>'))
+    for (const image of ['api', 'web']) {
+      assert.ok(setup.split('\n').some(line => line.trim() === image + '=ghcr.io/woliubang256/wmind-' + image + ':' + server))
+    }
+    assert.ok(setup.includes('0007_login_sessions'))
+    assert.ok(manual.includes('git clone --branch mobile-v' + androidPinned + ' ' + repo + '.git'))
+    assert.ok(manual.includes(repo + '/releases/download/mobile-v' + androidPinned + '/SHA256SUMS'))
+  }
+})
