@@ -22,10 +22,12 @@ run(async () => {
     }
     const open = async (page) => {
       await uiLogin(page, fixture);
-      const reply = page.waitForResponse(res => new URL(res.url()).pathname === '/api/v1/auth/sessions' && res.status() === 200);
       await page.getByRole('button', { name: '用户菜单', exact: true }).click();
-      await page.getByRole('menuitem', { name: '个人设置', exact: true }).click();
-      const response = await reply;
+      // The account link also exposes the application version.
+      const [response] = await Promise.all([
+        page.waitForResponse(res => new URL(res.url()).pathname === '/api/v1/auth/sessions' && res.status() === 200),
+        page.getByRole('menuitem', { name: /^个人设置/ }).click(),
+      ]);
       const bearer = await response.request().headerValue('authorization');
       assert.ok(bearer?.startsWith('Bearer '), 'Settings must use the signed-in session');
       const sessions = (await response.json()).data.sessions;
