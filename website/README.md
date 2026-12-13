@@ -25,6 +25,6 @@
 
 - 服务端固定到 [v1.2.0](https://github.com/woliubang256/wmind/releases/tag/v1.2.0)。更新时一起核对首页服务端标签、`deploy.html` 的 Linux x64/ARM64 部署包、SHA256SUMS、解压命令和 Compose 配置，不按源码版本切换。
 - 桌面版保留 [desktop-v1.2.0](https://github.com/woliubang256/wmind/releases/tag/desktop-v1.2.0) 的 10 条直链。只有新版 `desktop-vX.Y.Z` 提供完整一组安装包才会整组替换。
-- Android 只匹配 `mobile-vX.Y.Z` 正式版的 `Wmind-X.Y.Z-android-release.apk`。未核实公开附件时不放静态 APK 直链，不使用 Actions 临时链接。iOS 没有安装入口。
+- Android 保留 [mobile-v1.3.0](https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.0) 的签名 APK 直链。只匹配 `mobile-vX.Y.Z` 正式版的 `Wmind-X.Y.Z-android-release.apk`。更换固定版本时同步核实 `guide.html` 的系统要求、架构、大小和校验文件。不使用 Actions 临时链接，iOS 没有安装入口。
 - 仅 HTTPS 首页查询 GitHub 公开 Releases 最近 20 条记录一次（不附带凭据或来源地址）。独立选择桌面和 Android 的更新版本，拒绝草稿、预发布、空文件、上传未完成、文件名或地址不匹配的附件。脚本禁用、超时、限流时仍可使用页面中的固定链接。更换静态版本前先核对真实资产，再同步更新标签、文字、下载地址和测试。
 - Logo 由 `docs/wmind_logo.png` 缩放成 160×160 WebP。两张截图从 `docs/screenshots/` 无损转码，保留 1600×1000 原尺寸。原图不动，发布目录不使用符号链接。示例图使用项目配色表中的黎明、玫瑰和岛屿。

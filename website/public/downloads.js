@@ -45,15 +45,12 @@ async function refreshDownloads() {
   }
 
   const tag = document.querySelector('#android-version')
-  const mobile = findRelease(list, 'mobile-v', tag.href.split('mobile-v').at(-1) || '0.0.0',
+  const mobile = findRelease(list, 'mobile-v', tag.href.split('mobile-v').at(-1),
     version => [`Wmind-${version}-android-release.apk`])
   if (mobile) {
-    const apk = document.querySelector('#android-apk')
-    apk.href = mobile.urls[0]
-    apk.textContent = '下载 Android APK'
+    document.querySelector('#android-apk').href = mobile.urls[0]
     tag.href = mobile.href
     tag.textContent = 'Android v' + mobile.version
-    tag.hidden = false
   }
 }
 

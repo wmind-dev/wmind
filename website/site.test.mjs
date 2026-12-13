@@ -89,12 +89,9 @@ function androidRelease(version) {
 }
 
 function androidSnapshot(version) {
-  return version ? {
+  return {
     apk: { href: androidRelease(version).assets[0].browser_download_url, textContent: '下载 Android APK' },
-    mobile: { href: repo + '/releases/tag/mobile-v' + version, textContent: 'Android v' + version, hidden: false }
-  } : {
-    apk: { href: '', textContent: 'Android 暂不可下载' },
-    mobile: { href: '', textContent: '', hidden: true }
+    mobile: { href: repo + '/releases/tag/mobile-v' + version, textContent: 'Android v' + version }
   }
 }
 
@@ -150,15 +147,14 @@ test('外部地址、空文件、未完成上传、旧版本与异常响应均�
   assert.deepEqual(await simulate(() => Promise.reject(new Error('offline'))), snapshot(pinned))
 })
 
-test('离线移动端只保留已核实版本，暂未发布时无虚构 APK', async () => {
-  if (androidPinned) {
-    assert.equal(apkLink, androidRelease(androidPinned).assets[0].browser_download_url)
-    assert.ok(html.includes('id="android-apk" href="' + apkLink + '">下载 Android APK</a>'))
-    assert.ok(html.includes('id="android-version" href="' + androidTag + '">Android v' + androidPinned + '</a>'))
-  } else {
-    assert.equal(apkLink, undefined)
-    assert.ok(html.includes('id="android-apk">Android 暂不可下载</a>'))
-  }
+test('无脚本也提供已发布的正式 Android APK，校验文件与版本匹配', async () => {
+  assert.match(androidPinned, /^\d+\.\d+\.\d+$/)
+  assert.equal(apkLink, androidRelease(androidPinned).assets[0].browser_download_url)
+  assert.ok(html.includes('id="android-apk" href="' + apkLink + '">下载 Android APK</a>'))
+  assert.ok(html.includes('id="android-version" href="' + androidTag + '">Android v' + androidPinned + '</a>'))
+  assert.ok(guide.includes(androidTag))
+  assert.ok(guide.includes(repo + '/releases/download/mobile-v' + androidPinned + '/SHA256SUMS'))
+  assert.doesNotMatch(html, /暂不可下载|actions\/runs|releases\/latest/)
   assert.deepEqual(await simulate(() => assert.fail('HTTP 不应访问 API'), 'http:'), snapshot(pinned))
 })
 
