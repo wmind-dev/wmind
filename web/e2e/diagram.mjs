@@ -172,6 +172,23 @@ run(async () => {
     await topic('归档').waitFor();
     assert.equal(await edges.count(), 6);
     check('气泡环形排布、追加子层、保存刷新及跨画布切换', true);
+    await page.setViewportSize({ width: 375, height: 840 });
+    const footer = page.locator('footer');
+    const list = footer.getByRole('tablist');
+    assert.ok(await list.evaluate(el => el.clientWidth >= 120));
+    assert.ok(await footer.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await tab('画布').click();
+    await topic('演示').waitFor();
+    await tab('气泡图').click();
+    await topic('黑巧').waitFor();
+    await button('新建流程图画布').click();
+    await topic('审核通过？').waitFor();
+    assert.equal(await list.getByRole('tab').count(), 4);
+    assert.ok(await list.getByRole('tab', { selected: true }).evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el === document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    }));
+    check('375px 窗口可切换多种画布，新建画布后活动标签不被遮挡', true);
     assert.deepEqual(errors, []);
   } catch (error) {
     if (process.env.DIAGRAM_OUTPUT) await page.screenshot({path: process.env.DIAGRAM_OUTPUT + '/fail.png'});

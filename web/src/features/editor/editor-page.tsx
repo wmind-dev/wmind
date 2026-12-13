@@ -1639,7 +1639,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         编辑」的全部意思就是除了画布什么都不剩。
       */}
       {zen ? null : (
-      <footer className="flex min-w-0 items-center gap-3 border-t border-border/70 bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
+      <footer className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
       {!preview ? (
         <SheetTabs
           sheets={sheets}
@@ -1659,7 +1659,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         />
       ) : null}
 
-        <div className="ml-auto flex shrink-0 items-center gap-3 whitespace-nowrap">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 whitespace-nowrap">
         <span>{t('editor.nodeCount', { count: nodeCount })}</span>
         <Select
           aria-label={t('editor.zoomPresets')}

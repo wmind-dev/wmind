@@ -171,14 +171,27 @@ try {
     check('toolbar can horizontally scroll', await toolbar.evaluate((element) => element.scrollWidth > element.clientWidth));
     const labels = await toolbar.locator('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
     const seen = new Set();
+    // Native swipe momentum can travel farther than one toolbar width. Sample during
+    // the gesture too, and only count buttons fully visible inside the scrollport.
+    const collectVisible = async () => {
+      const visible = await toolbar.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return [...element.querySelectorAll('button')].filter(button => {
+          const r = button.getBoundingClientRect();
+          return r.left >= Math.max(0, bounds.left) && r.right <= Math.min(innerWidth, bounds.right);
+        }).map(button => button.getAttribute('aria-label'));
+      });
+      for (const label of visible) seen.add(label);
+    };
     for (let attempt = 0; attempt < 8; attempt += 1) {
-      for (const label of await toolbar.locator('button').evaluateAll((buttons) => buttons.filter((button) => {
-        const r = button.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth;
-      }).map((button) => button.getAttribute('aria-label')))) seen.add(label);
+      await collectVisible();
       if (await toolbar.evaluate((element) => element.scrollLeft >= element.scrollWidth - element.clientWidth - 2)) break;
       const r = await toolbar.boundingBox();
       await touch('touchStart', [{ x: r.x + r.width - 35, y: r.y + r.height / 2 }]);
-      for (let step = 1; step <= 6; step += 1) await touch('touchMove', [{ x: r.x + r.width - 35 - 230 * step / 6, y: r.y + r.height / 2 }]);
+      for (let step = 1; step <= 6; step += 1) {
+        await touch('touchMove', [{ x: r.x + r.width - 35 - 230 * step / 6, y: r.y + r.height / 2 }]);
+        await collectVisible();
+      }
       await touch('touchEnd', []);
       await page.waitForTimeout(120);
     }
@@ -236,8 +249,12 @@ try {
     { name: 'maximum', zoom: 4, factor: 2, dx: -18 },
     { name: 'minimum', zoom: 0.2, factor: 0.2, dx: 18 },
   ]) {
-    await scenario(`two-finger pan at ${name}`, {}, async ({ viewport, pinch }) => {
-      for (let attempt = 0; attempt < 5 && !closeTo((await viewport()).zoom, zoom, 0.0001); attempt += 1) await pinch({ factor });
+    await scenario(`two-finger pan at ${name}`, {}, async ({ viewport, pinch, waitForCanvasSettled }) => {
+      await waitForCanvasSettled();
+      for (let attempt = 0; attempt < 5 && !closeTo((await viewport()).zoom, zoom, 0.0001); attempt += 1) {
+        await pinch({ factor });
+        await waitForCanvasSettled();
+      }
       const before = await viewport();
       check(`${name} pan fixture starts at its zoom boundary`, closeTo(before.zoom, zoom, 0.0001));
       await pinch({ factor: 1, dx, dy: 12 });

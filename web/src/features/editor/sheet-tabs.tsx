@@ -78,7 +78,12 @@ export function SheetTabs({
       case 'saveAs': onSaveAs(target.id); break;
     }
   };
-  useEffect(() => { setMenu(null); }, [activeId]);
+  const activeTab = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setMenu(null);
+    // 新建或撤销切换时不抢画布焦点，也要把当前标签和它的菜单一起露出来。
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId]);
   /** 改名结束后要把焦点还给标签，否则焦点掉到 body 上，键盘操作就断了。 */
   const restoreFocusId = useRef<string | null>(null);
 
@@ -168,7 +173,8 @@ export function SheetTabs({
   };
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    // 预留至少一个标签和三个新建入口，底栏放不下时让右侧状态换行。
+    <div className="flex min-w-0 grow basis-52 items-center gap-1 sm:basis-80">
       <div
         role="tablist"
         aria-label={t('editor.sheets.label')}
@@ -180,6 +186,7 @@ export function SheetTabs({
           return (
             <div
               key={sheet.id}
+              ref={active ? activeTab : null}
               role="presentation"
               draggable={!isRenaming && sheets.length > 1}
               onDragStart={(event) => {
