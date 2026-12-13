@@ -305,14 +305,14 @@ export function AppLayout() {
     ) : null;
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
+    <div className="min-h-svh bg-background text-foreground [--wmind-header-height:3.125rem]">
       <header
-        className="sticky top-0 z-20 border-b border-border/70 bg-background/90 backdrop-blur"
+        className="sticky top-0 z-20 h-[var(--wmind-header-height)] border-b border-border/70 bg-background/90 backdrop-blur"
         style={titlebarStyle}
       >
-        <div className="flex h-14 items-center gap-2 px-3 sm:px-4">
+        <div className="flex h-full items-center gap-1 px-2 sm:gap-2 sm:px-4">
           {titlebarInset('left')}
-          <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+          <Link to="/" aria-label={config.siteName} className={`flex shrink-0 items-center gap-2 font-semibold tracking-tight ${localDesktop ? 'max-[359px]:hidden' : ''}`}>
             <LoadingImage src={config.logoUrl || publicAssetUrl('/wmind-logo.jpg')} alt="" containerClassName="size-8 overflow-hidden rounded-lg shadow-sm" className="size-full object-cover" />
             <span className="hidden max-w-40 truncate sm:inline">{config.siteName}</span>
           </Link>
@@ -379,7 +379,7 @@ export function AppLayout() {
             >
               <Icon name="menu" className="size-5" />
             </Button>
-            <LocaleSwitcher className="max-sm:[&_[role=combobox]>span]:hidden" />
+            <LocaleSwitcher className="max-sm:[&_[role=combobox]>span]:hidden max-[359px]:[&>svg]:hidden" />
             <ThemeToggle />
             <Button
               variant="ghost"

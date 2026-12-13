@@ -1152,9 +1152,9 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         'relative flex flex-col overflow-hidden bg-card',
         zen
           ? 'fixed inset-0 z-50 h-svh min-h-0'
-          // 顶栏是 3.5rem（h-14），内容区不再套内边距：编辑器要吃掉整块屏幕，
+          // 复用布局实际的顶栏高度（含分隔线），编辑器要吃掉整块屏幕，
           // 圆角与边框留给面板内部的小卡片。
-          : 'h-[calc(100svh-3.5rem)] min-h-[420px]',
+          : 'h-[calc(100svh-var(--wmind-header-height,3.125rem))] min-h-[420px]',
       ].join(' ')}
     >
       {zen ? null : (
