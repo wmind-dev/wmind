@@ -196,3 +196,21 @@ test('fold, landscape and tablet geometry preserve world centre, edits and selec
   }
   undo(); assert.notEqual(scene().layout.styles.get(a.id)?.fontSize,24);
 });
+
+import { addSiblingCommand } from '@/editor/commands/topic';
+test('floating descendants keep their actual parent on add sibling and delete, with references intact on undo', () => {
+  const { dispatch,store,current,undo,a } = setup();
+  dispatch(addFloatingTopicCommand('Floating'));
+  const id = store.getState().selection[0];
+  dispatch(addChildCommand(id,'Child'));
+  const child = store.getState().selection[0];
+  dispatch(addRelationshipCommand({fromId:child,toId:a.id}));
+  dispatch(removeTopicsCommand([child]));
+  assert.equal(current().floatingTopics[0].children.attached.length,0);
+  assert.equal(current().relationships.length,0);
+  undo();
+  assert.equal(current().relationships.length,1);
+  dispatch(addSiblingCommand(child,'Sibling'));
+  assert.equal(current().floatingTopics.length,1);
+  assert.deepEqual(current().floatingTopics[0].children.attached.map(t => t.title),['Child','Sibling']);
+});

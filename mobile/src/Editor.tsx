@@ -211,7 +211,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
           <Tool label={t.connect} icon="corner-down-right" disabled={!single && !summary} action={() => linking(active || root)} />
         </> : <>
           <Tool testID="editor-add-child" label={t.child} icon="git-branch" color={accent} disabled={!single || limit || found.depth >= maxDepth} action={() => add()} />
-          <Tool label={t.sibling} icon="list" disabled={!single || limit || topic.id === root || (found.isFloating && !!found.parent)} action={() => add(true)} />
+          <Tool label={t.sibling} icon="list" disabled={!single || limit || topic.id === root} action={() => add(true)} />
         </>}
         <Tool label={t.insert} icon="plus" testID="editor-insert" color={accent} action={() => openInsert('menu')} />
         <Tool label={t.edit} icon="edit-3" disabled={!single && !summary} action={() => summary ? annotate({kind:'summary',id:active}) : rename(topic.id)} />
