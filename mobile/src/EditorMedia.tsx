@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Text, View } from 'react-native';
+import { GlassAlert as Alert } from './ui';
+import { Image, Text, View } from 'react-native';
 import { Skia } from '@shopify/react-native-skia';
 import { getDocumentAsync } from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';

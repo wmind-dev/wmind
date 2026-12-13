@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { GlassAlert as Alert } from './ui';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { updateContentCommand, type ContentPatch } from '@/editor/commands/content';
 import { clearMarkersCommand, toggleMarkerCommand } from '@/editor/commands/marker';
 import { MARKER_GROUPS } from '@/editor/import/markers';
@@ -142,12 +143,12 @@ export function InsertPanel({ session, topics, initial, jump, close, readOnly, a
   const save: Save = patch => { if (apply(patch)) { close(); return true; } return false; };
   return <Panel title={label(mode) + (topics.length > 1 ? ' · ' + topics.length : '')} close={close}>
     {mode === 'menu' && <>
-      {!topics.length && <Text style={s.small}>{shared(lang, state.selection.length ? 'content.reason.topics' : 'content.reason.selection')}</Text>}
-      <Wrap>{(Object.keys(tools) as (keyof typeof tools)[]).map(key => <Chip key={key}
+      {!readOnly && !topics.length && <Text style={s.small}>{shared(lang, state.selection.length ? 'content.reason.topics' : 'content.reason.selection')}</Text>}
+      <Wrap>{(Object.keys(tools) as (keyof typeof tools)[]).filter(key => !readOnly || key === 'note' || key === 'link' && !!topic.href || key === 'attachment' && !!topic.content?.localLink).map(key => <Chip key={key}
         testID={'editor-insert-' + key} icon={tools[key]} label={label(key)}
         disabled={!topics.length || (!single && !['label','marker','todo','sticker','illustration'].includes(key))}
         onPress={() => setMode(key)} />)}</Wrap>
-      {actions}
+      {!readOnly && actions}
     </>}
     {single && (mode === 'image' || mode === 'attachment') &&
       <MediaEditor topic={topic} image={mode === 'image'} apply={apply} readOnly={readOnly} />}

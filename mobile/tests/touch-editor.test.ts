@@ -100,3 +100,99 @@ test('content guards reject malformed inputs before touching history', () => {
   assert.throws(() => dispatch(updateContentCommand([a.id],{notes:{plain:'x'.repeat(8*1024*1024),html:''}})));
   assert.equal(store.getState().past.length,0);
 });
+
+import { addBoundaryCommand, addRelationshipCommand, addSummaryCommand, removeAnnotationCommand, renameAnnotationCommand,
+  summaryTarget, updateRelationshipStyleCommand } from '@/editor/commands/annotation';
+import { addChildCommand, addFloatingTopicCommand, removeTopicsCommand } from '@/editor/commands/topic';
+import { center, dropCommand, selectionBox, touchAt, viewportOnResize } from '../src/editorInteraction';
+import { world } from '../src/geometry';
+import { topicContentGeometry } from '@/editor/layout/topic-content';
+import { layoutFor } from '../src/appearance';
+
+test('tap targets use the painted geometry of image, to-do, entry, boundary, summary and line', () => {
+  const { a,b,dispatch,scene,current,desktop,store,undo,redo } = setup();
+  dispatch(updateContentCommand([a.id],{content:{todo:false}, notes:{plain:'test',html:''}, image:{src:'file:///no',width:50,height:50}}));
+  const view = scene(), box = view.layout.boxes.get(a.id)!, size = view.layout.sizes.get(a.id)!;
+  const g = topicContentGeometry(box,view.layout.styles.get(a.id)!,size.lines,size.image,size.markers,size.details);
+  assert.equal(touchAt(view,center(g.todoRect!),1)?.kind,'todo');
+  assert.equal(touchAt(view,center(g.entryRect!),1)?.kind,'entry');
+  assert.equal(touchAt(view,{x:g.imageX+25,y:g.imageY+25},1)?.kind,'image');
+  dispatch(addBoundaryCommand({range:[a.id,b.id],title:'group'}));
+  const boundary = scene().annotations.boundaries[0].rect;
+  assert.equal(touchAt(scene(),{x:boundary.x, y:boundary.y+20},1)?.kind,'boundary');
+  dispatch(addChildCommand(a.id,'A.child'));
+  const ids = [store.getState().selection[0],b.id];
+  const target = summaryTarget(current(),ids)!;
+  assert.deepEqual(target.range,ids);
+  assert.equal(target.topicId,current().rootTopic.id);
+  dispatch(addSummaryCommand({...target,title:'Group'}));
+  const id = current().summaries[0].id;
+  dispatch(addSummaryCommand({...target,range:ids.slice().reverse(),title:'Ignored'}));
+  assert.equal(current().summaries.length,1);
+  const rect = selectionBox(scene(),id)!;
+  assert.deepEqual(touchAt(scene(),center(rect),1),{id,kind:'summary'});
+  dispatch(renameAnnotationCommand('summary',id,''));
+  assert.equal(desktop().summaries[0].title,'');
+  assert.equal(desktop().rootTopic.summaries[0].title,'');
+  assert.equal(touchAt(scene(),center(selectionBox(scene(),id)!),1)?.id,id);
+  dispatch(addRelationshipCommand({fromId:b.id,toId:id}));
+  const line = current().relationships[0].id;
+  dispatch(updateRelationshipStyleCommand(line,{lineColor:'#123456',lineWidth:4,lineStart:'dot',lineEnd:'arrow'}));
+  const rel = scene().annotations.relationships[0];
+  assert.equal(rel.lineStart,'dot'); assert.equal(rel.lineEnd,'arrow');
+  assert.equal(desktop().relationships[0].style?.lineColor,'#123456');
+  assert.equal(touchAt(scene(),rel.label,2)?.id,line);
+  dispatch(renameAnnotationCommand('relationship',line,'Hi'));
+  const pos = scene().annotations.relationships[0].label;
+  assert.equal(touchAt(scene(),{x:pos.x,y:pos.y-10},2)?.id,line);
+  store.getState().select([id,a.id]);
+  dispatch(removeTopicsCommand([id,a.id]));
+  assert.equal(current().relationships.length,0);
+  assert.equal(current().summaries.length,0);
+  undo(); assert.equal(current().relationships.length,1);
+  assert.deepEqual(store.getState().selection,[id,a.id]);
+  redo(); undo();
+  dispatch(removeAnnotationCommand('boundary',current().boundaries[0].id));
+  assert.equal(current().boundaries.length,0);
+});
+
+test('selected anchor governs cancellation; reparent, detach and position are atomic', () => {
+  const { a,b,root,dispatch,scene,current,store,undo } = setup();
+  const before = scene();
+  const anchor = center(before.layout.boxes.get(b.id)!);
+  const drag = { anchor:b.id, point:anchor,delta:{x:0,y:0},zoom:2 };
+  assert.equal(dropCommand(before,current(),[a.id,b.id],drag),undefined);
+  assert.equal(dropCommand(before,current(),[root.id,b.id],drag),undefined);
+  const cmd = dropCommand(before,current(),[b.id],{...drag,point:center(before.layout.boxes.get(a.id)!)});
+  dispatch(cmd!);
+  assert.equal(current().rootTopic.children.attached[0].children.attached[0].id,b.id);
+  assert.equal(dropCommand(scene(),current(),[a.id],{...drag,anchor:a.id,point:center(scene().layout.boxes.get(b.id)!)}),undefined);
+  undo(); assert.equal(current().rootTopic.children.attached.length,2);
+  const moved = { ...drag, point:{x:2000,y:1900}, delta:{x:1000,y:1200} };
+  dispatch(dropCommand(scene(),current(),[b.id],moved)!);
+  assert.equal(current().floatingTopics[0].id,b.id);
+  const old = current().floatingTopics[0].position!;
+  dispatch(dropCommand(scene(),current(),[b.id],moved)!);
+  assert.equal(current().floatingTopics[0].position!.x,old.x+1000);
+  undo(); undo();
+  dispatch(addFloatingTopicCommand('floating'));
+  assert.ok(scene().layout.boxes.has(store.getState().selection[0]));
+});
+
+test('fold, landscape and tablet geometry preserve world centre, edits and selection', () => {
+  const { store,a,dispatch,scene,undo } = setup();
+  store.getState().select([a.id]);
+  dispatch(updateStyleCommand([a.id],{fontSize:24}));
+  const view = {x:32,y:77,zoom:1.2};
+  const prev = {width:320,height:700};
+  const original = world(view,{x:160,y:350});
+  for (const [width,height] of [[300,800],[730,380],[1024,768],[768,1024],[400,640],[1600,900]]) {
+    const next = layoutFor({width,height,fontScale:1});
+    const moved = viewportOnResize(view,prev,next);
+    assert.deepEqual(world(moved,{x:width/2,y:height/2}),original);
+    assert.equal(moved.zoom,view.zoom);
+    assert.equal(scene().layout.styles.get(a.id)?.fontSize,24);
+    assert.deepEqual(store.getState().selection,[a.id]);
+  }
+  undo(); assert.notEqual(scene().layout.styles.get(a.id)?.fontSize,24);
+});
