@@ -13,7 +13,7 @@ interface ModalProps {
   /** 关闭回调。`dismissible=false` 时不响应遮罩点击与 Esc（用于一次性密码展示）。 */
   onClose: () => void;
   dismissible?: boolean;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
 }
 
 /**
@@ -51,7 +51,10 @@ export function Modal({ open, title, description, children, footer, onClose, dis
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      onClose={onClose}
+      onClose={(event) => {
+        // React 也会把子对话框的 close 事件交给父层；Esc 只能关闭当前预览。
+        if (event.target === event.currentTarget) onClose();
+      }}
       onClick={(event) => {
         // 点击遮罩时 target 是 dialog 本身（内容在子元素里）。
         if (dismissible && event.target === ref.current) onClose();
@@ -63,6 +66,7 @@ export function Modal({ open, title, description, children, footer, onClose, dis
         'm-auto max-h-[90vh] w-[min(92vw,32rem)] rounded-2xl border border-border bg-card p-0 text-card-foreground',
         'backdrop:bg-black/40 backdrop:backdrop-blur-sm',
         size === 'lg' && 'w-[min(94vw,44rem)]',
+        size === 'xl' && 'w-[min(94vw,72rem)]',
       )}
     >
       <div className={cn('flex items-start justify-between gap-4 px-5 py-4', hasBody && 'border-b border-border')}>

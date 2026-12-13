@@ -185,10 +185,10 @@ async function transferChecks(page, t, locale) {
   await page.getByRole('button', { name: t('maps.create'), exact: true }).first().click();
   const picker = page.getByRole('dialog', { name: t('templates.picker.title'), exact: true });
   await picker.waitFor();
-  verify('模板无泛化副标题但保留点击后果', await picker.getAttribute('aria-describedby') === null && await picker.getByText(t('templates.picker.hint'), { exact: true }).isVisible() && await fits(picker));
+  verify('模板无泛化副标题但保留点击后果', await picker.getAttribute('aria-describedby') === null && await picker.getByText(t('templates.actions.create'), { exact: true }).first().isVisible() && await fits(picker));
   const search = picker.getByRole('textbox', { name: t('templates.picker.search'), exact: true });
   await search.fill(t('templates.builtin.fishbone'));
-  const template = picker.getByRole('button').filter({ hasText: t('templates.builtin.fishbone') });
+  const template = picker.getByRole('button', { name: t('templates.actions.use', { title: t('templates.builtin.fishbone') }), exact: true });
   await template.locator('svg text').first().waitFor();
   verify('模板搜索与实际预览仍有效', await template.count() === 1 && await template.locator('svg text').count() >= 5);
   await template.click();

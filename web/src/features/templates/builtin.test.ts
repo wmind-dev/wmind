@@ -9,7 +9,15 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { parseDocument } from '@/editor/model/validate';
-import { BUILTIN_TEMPLATES, asStructureClass, buildTemplateDocument } from './builtin';
+import { renameTopicCommand } from '@/editor/commands/topic';
+import { buildExportContext, DEFAULT_EXPORT_OPTIONS } from '@/editor/export/context';
+import { exportMarkdown, exportOpml } from '@/editor/export/text';
+import { buildXmind } from '@/editor/export/xmind';
+import { importRegistry } from '@/editor/import/builtins';
+import { layoutMindmap } from '@/editor/layout/mindmap';
+import type { Topic } from '@/editor/model/types';
+import { createEditorStore } from '@/editor/store/editor-store';
+import { BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES, asStructureClass, buildTemplateDocument } from './builtin';
 
 const STRUCTURES = new Set([
   'mindmap', 'logic-right', 'logic-left', 'org-chart', 'tree-right',
@@ -31,9 +39,14 @@ describe('内置模板', () => {
     expect(document.theme.id).toBe('vivid-dawn');
     expect(document.theme.centralTopic?.fill).toBe('#FFFFFF');
   });
-  it('恰好 8 个，且 uid 不重复', () => {
-    expect(BUILTIN_TEMPLATES).toHaveLength(8);
-    expect(new Set(BUILTIN_TEMPLATES.map((item) => item.uid)).size).toBe(8);
+  it('基础类一一覆盖布局，场景类各有实用示例，uid 不重复', () => {
+    const basic = BUILTIN_TEMPLATES.filter((def) => def.category === 'basic');
+    expect(new Set(basic.map((def) => def.structure))).toEqual(STRUCTURES);
+    expect(basic).toHaveLength(STRUCTURES.size);
+    expect(new Set(BUILTIN_TEMPLATES.map((def) => def.uid)).size).toBe(BUILTIN_TEMPLATES.length);
+    for (const key of TEMPLATE_CATEGORIES) {
+      expect(BUILTIN_TEMPLATES.filter((def) => def.category === key).length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it.each(BUILTIN_TEMPLATES.map((def) => [def.uid, def] as const))('%s：文档能过 parseDocument', (_uid, def) => {
@@ -47,8 +60,8 @@ describe('内置模板', () => {
 
   it.each(BUILTIN_TEMPLATES.map((def) => [def.uid, def] as const))('%s：结构在前端支持范围内', (_uid, def) => {
     expect(STRUCTURES.has(def.structure)).toBe(true);
-    // 配色 id 必须真实存在，否则 themeById 会抛。
-    expect(() => buildTemplateDocument(def, i18n.t.bind(i18n))).not.toThrow();
+    // themeById 遇到不认识的配色会静默回退。
+    expect(buildTemplateDocument(def, i18n.t.bind(i18n)).theme.id).toBe(def.paletteId);
   });
 
   it.each(BUILTIN_TEMPLATES.map((def) => [def.uid, def] as const))('%s：至少三层，且每层都有文案', (_uid, def) => {
@@ -102,5 +115,58 @@ describe('内置模板', () => {
     expect(asStructureClass('brace')).toBe('brace');
     expect(asStructureClass('something-new')).toBe('mindmap');
     expect(asStructureClass('')).toBe('mindmap');
+  });
+});
+
+function flatten(topic: Topic): Topic[] {
+  return [topic, ...topic.children.attached.flatMap(flatten)];
+}
+
+function outline(topic: Topic): unknown {
+  return [topic.title, topic.children.attached.map(outline)];
+}
+
+describe.each(['zh-CN', 'en-US'])('%s 模板实际内容', (language) => {
+  const t = i18n.getFixedT(language);
+  it.each(BUILTIN_TEMPLATES)('$uid：预览和新图同形不同 ID，可编辑撤销并经三种文档格式往返', (def) => {
+    const preview = buildTemplateDocument(def, t);
+    const doc = parseDocument(buildTemplateDocument(def, t)).document;
+    const sheet = doc.sheets[0]!;
+    const original = preview.sheets[0]!;
+    const ids = new Set([preview.id, original.id, ...flatten(original.rootTopic).map((topic) => topic.id)]);
+    const nodes = flatten(sheet.rootTopic);
+    const createdIds = [doc.id, sheet.id, ...nodes.map((topic) => topic.id)];
+    expect(createdIds.some((id) => ids.has(id))).toBe(false);
+    expect(new Set(createdIds).size).toBe(createdIds.length);
+    expect(sheet.title).toBe(t('editor.sheets.defaultTitle', { index: 1 }));
+    expect(outline(sheet.rootTopic)).toEqual(outline(original.rootTopic));
+    for (const title of [doc.title, sheet.title, ...nodes.map((node) => node.title)]) {
+      expect(title.trim()).not.toBe('');
+      expect(title).not.toMatch(/{{|templates\.|editor\./);
+      if (language === 'en-US') expect(title).not.toMatch(/[一-鿿]/);
+    }
+
+    const layout = layoutMindmap({ sheet: original, theme: preview.theme });
+    const context = buildExportContext(doc, sheet.id, DEFAULT_EXPORT_OPTIONS);
+    expect(layout.boxes.size).toBe(nodes.length);
+    expect(context.sheets[0]!.layout.bounds).toEqual(layout.bounds);
+    const store = createEditorStore({ doc });
+    const branch = sheet.rootTopic.children.attached[0]!;
+    store.getState().dispatch(renameTopicCommand(branch.id, 'Revision'));
+    expect(store.getState().doc.sheets[0]!.rootTopic.children.attached[0]!.title).toBe('Revision');
+    store.getState().undo();
+    expect(outline(store.getState().doc.sheets[0]!.rootTopic)).toEqual(outline(original.rootTopic));
+
+    const files = {
+      xmind: buildXmind(doc, context, new Map()).bytes,
+      md: new TextEncoder().encode(exportMarkdown(doc, sheet.id)),
+      opml: new TextEncoder().encode(exportOpml(doc, sheet.id)),
+    };
+    for (const [extension, bytes] of Object.entries(files)) {
+      const imported = importRegistry.run({ fileName: `template.${extension}`, bytes });
+      const result = imported.document.sheets[0]!;
+      expect(outline(result.rootTopic), extension).toEqual(outline(sheet.rootTopic));
+      if (extension === 'xmind') expect(result.structure).toBe(def.structure);
+    }
   });
 });

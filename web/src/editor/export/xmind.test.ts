@@ -163,13 +163,22 @@ describe('往返：内容与层级', () => {
     expect(sheet.rootTopic.children.attached.map((t) => t.title)).toEqual(['分支 A', '分支 B']);
   });
 
-  it('结构写在根主题上，读回来仍是那个结构', () => {
+  it.each([null, 'logic-left'] as const)('画布结构优先于根主题的空值或旧值（%s）', (original) => {
     const doc = fixture();
-    doc.sheets[0]!.structure = 'logic-right';
-    doc.sheets[0]!.rootTopic.structure = 'logic-right';
+    const source = doc.sheets[0]!;
+    source.structure = 'logic-right';
+    source.rootTopic.structure = original;
+    source.rootTopic.children.attached[0]!.structure = 'brace';
 
-    const { sheet } = exportThenImport(doc);
+    const { sheet, result } = exportThenImport(doc);
+    expect(entry(result.bytes, 'content.json')).toMatchObject([{
+      rootTopic: {
+        structureClass: 'org.xmind.ui.logic.right',
+        children: { attached: [{ structureClass: 'org.xmind.ui.brace.right' }, { title: '分支 B' }] },
+      },
+    }]);
     expect(sheet.structure).toBe('logic-right');
+    expect(source.rootTopic.structure).toBe(original);
   });
 });
 

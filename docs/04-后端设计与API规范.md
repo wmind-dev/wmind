@@ -542,7 +542,7 @@ router   := httpapi.NewRouter(httpapi.Deps{Auth: authSvc, Map: mapSvc, ...})
 
 ### 5.4 模板接口
 
-**内置的 8 个模板不经过这里**：它们编译进前端包
+**内置模板不经过这里**：它们编译进前端包
 （`web/src/features/templates/builtin.ts`）。三条理由：
 
 1. 选择对话框要渲染**实时预览**，预览需要文档，所以文档必须在请求回来之前就存在；

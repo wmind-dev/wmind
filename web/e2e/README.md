@@ -89,7 +89,7 @@ node e2e/audit-logs.mjs          # 可读日志及完整查询（独立接口夹
 | `two-factor.mjs` | 8 | 验证器绑定、两步登录、恢复码登录、重新生成恢复码、关闭验证、中英文与手机布局 |
 | `login-encryption.mjs` | 9 | 真实浏览器密文请求、既有账号会话、重放拒绝、明文拒绝、错密重试新挑战、Web Crypto 缺失与无效公钥无明文回退 |
 | `annotation-delete.mjs` | 11 | 联系与边界的画布选中、Delete/Backspace、控制柄焦点、Esc、工具栏删除、撤销重做及切换清理 |
-| `templates.mjs` | 27 | 8 个内置模板各建一次图且结构对得上、模板预览是真渲染、我的模板增删改、站点开关关闭后的三处表现 |
+| `templates.mjs` | 47 | 逐套核对预览与建图、重复点击、预览缩放与返回、分类搜索、我的模板管理、站点开关 |
 | `canvas.mjs` | 25 | 多画布新建/切换/持久化、大纲与画布双向同步、`Ctrl+]` 降级、折叠隐藏后代、ZEN 模式进出 |
 | `a11y.mjs` | 23 | 画布是不是一棵可读的树（`role=tree` / `treeitem` / `aria-level` / `aria-expanded`）、方向键后 `aria-activedescendant` 换人、播报文案、只读预览降级成一个 `img`、两个键盘陷阱 |
 | `type-to-edit.mjs` | 55 | 单选主题直接替换标题、首字符与连续输入、F2/双击、取消/撤销/保存刷新、中文组合/229/死键、ZEN、换行/Tab/导航、表单/概要/大纲焦点隔离、空格平移与预览/分享只读；独立内存 API，只需前端 |

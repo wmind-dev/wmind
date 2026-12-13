@@ -1,5 +1,5 @@
 /**
- * 八个内置模板。
+ * 内置模板：按结构或用途选择，离线可用。
  *
  * 它们是**前端静态资源**，不经过服务端，与内置配色同一个理由
  * （见 `db/queries/shared/themes.sql` 的文件头与 ADR-019）：
@@ -9,9 +9,7 @@
  * 3. 骨架由 `createDocument` / `createTopic` 构造，文档模型新增必填字段时
  *    这里自动跟上，而不是悄悄产出一份非法骨架。
  *
- * 示例文案用**共享词表**（`templates.sample.*`）而不是每模板一套长句：模板的
- * 价值在于「这一层该放什么东西」，而 8 套各写 10 句产品文案既翻不好，也会在
- * 用户改第一个字的时候就消失。
+ * 基础类用共享词表，场景类用各自的示例；两种语言共用骨架而不共用文案。
  */
 
 import type { TFunction } from 'i18next';
@@ -27,7 +25,11 @@ interface SkeletonNode {
   children?: SkeletonNode[];
 }
 
+export const TEMPLATE_CATEGORIES = ['basic', 'work', 'education', 'analysis', 'knowledge', 'life'] as const;
+export type TemplateCategory = typeof TEMPLATE_CATEGORIES[number];
+
 export interface BuiltinTemplate {
+  category: TemplateCategory;
   /** 稳定标识，同时用作 React key 与埋点。 */
   uid: string;
   /** `templates.builtin.*` 下的名字键。 */
@@ -50,8 +52,26 @@ function branches(count: number, childrenPer: number, childKey = 'point'): Skele
   }));
 }
 
+/** 工作与学习等场景的每一行是一个主分支，其余键按顺序生成子主题。 */
+function example(
+  uid: string, category: Exclude<TemplateCategory, 'basic'>, structure: StructureClass,
+  paletteId: string, rows: [string, ...string[]][],
+): BuiltinTemplate {
+  return {
+    uid, category, structure, paletteId, nameKey: `templates.builtin.${uid}`,
+    skeleton: {
+      key: `${uid}.root`,
+      children: rows.map(([branch, ...points]) => ({
+        key: `${uid}.${branch}`,
+        children: points.map((key) => ({ key: `${uid}.${key}` })),
+      })),
+    },
+  };
+}
+
 export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
   {
+    category: 'basic',
     uid: 'mindmap',
     nameKey: 'templates.builtin.mindmap',
     structure: 'mindmap',
@@ -59,6 +79,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     skeleton: { key: 'topic', children: branches(4, 2) },
   },
   {
+    category: 'basic',
     uid: 'logic',
     nameKey: 'templates.builtin.logic',
     structure: 'logic-right',
@@ -73,6 +94,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'brace',
     nameKey: 'templates.builtin.brace',
     structure: 'brace',
@@ -87,6 +109,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'org',
     nameKey: 'templates.builtin.org',
     structure: 'org-chart',
@@ -101,6 +124,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'tree',
     nameKey: 'templates.builtin.tree',
     structure: 'tree-right',
@@ -115,6 +139,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'timeline',
     nameKey: 'templates.builtin.timeline',
     structure: 'timeline',
@@ -129,6 +154,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'fishbone',
     nameKey: 'templates.builtin.fishbone',
     structure: 'fishbone',
@@ -143,6 +169,7 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     },
   },
   {
+    category: 'basic',
     uid: 'treetable',
     nameKey: 'templates.builtin.treetable',
     structure: 'tree-table',
@@ -156,6 +183,85 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
       })),
     },
   },
+  {
+    category: 'basic',
+    uid: 'logicLeft',
+    nameKey: 'templates.builtin.logicLeft',
+    structure: 'logic-left',
+    paletteId: 'classic-coral',
+    skeleton: { key: 'topic', children: branches(3, 2) },
+  },
+  example('delivery', 'work', 'mindmap', 'vivid-kimono', [
+    ['scope', 'included', 'excluded'],
+    ['prototype', 'flow', 'signOff'],
+    ['build', 'client', 'api'],
+    ['test', 'limit', 'restore'],
+    ['launch', 'access', 'support'],
+    ['change', 'estimate', 'approval'],
+  ]),
+  example('estimate', 'work', 'logic-right', 'vivid-code', [
+    ['boundary', 'search', 'notIncluded'],
+    ['prerequisite', 'spec', 'samples'],
+    ['effort', 'design', 'dev', 'qa'],
+    ['terms', 'formula', 'excluded'],
+    ['acceptance', 'check', 'unavailable'],
+  ]),
+  example('meeting', 'work', 'tree-right', 'classic-greentea', [
+    ['attendees', 'when', 'who'],
+    ['issue', 'backlog', 'cause'],
+    ['decision', 'rule', 'date'],
+    ['actions', 'product', 'support'],
+    ['followUp', 'metric', 'question'],
+  ]),
+  example('study', 'education', 'brace', 'classic-champagne', [
+    ['question', 'compare', 'known'],
+    ['concept', 'formula', 'units'],
+    ['example', 'input', 'output'],
+    ['mistake', 'pause', 'average'],
+    ['practice', 'prompt', 'answer'],
+  ]),
+  example('exam', 'education', 'timeline', 'vivid-vitality', [
+    ['diagnose', 'mock', 'tag'],
+    ['practice', 'daily', 'weak'],
+    ['simulate', 'time', 'compare'],
+    ['review', 'repeat', 'prep'],
+  ]),
+  example('retro', 'analysis', 'mindmap', 'classic-rainbow', [
+    ['goal', 'metric', 'window'],
+    ['actual', 'result', 'drop'],
+    ['wins', 'steps', 'valid'],
+    ['change', 'test', 'check'],
+  ]),
+  example('diagnosis', 'analysis', 'fishbone', 'classic-rose', [
+    ['stock', 'sync', 'compare'],
+    ['process', 'batch', 'cutoff'],
+    ['team', 'shift', 'training'],
+    ['system', 'retry', 'sample'],
+  ]),
+  example('knowledge', 'knowledge', 'tree-right', 'vivid-mint', [
+    ['address', 'name', 'resolve'],
+    ['connect', 'identity', 'secure'],
+    ['request', 'path', 'response'],
+    ['render', 'html', 'assets'],
+  ]),
+  example('reading', 'knowledge', 'logic-left', 'classic-cream', [
+    ['source', 'chapter', 'ask'],
+    ['claim', 'cost', 'method'],
+    ['reflect', 'case', 'exception'],
+    ['trial', 'plan', 'check'],
+  ]),
+  example('trip', 'life', 'mindmap', 'classic-flowers', [
+    ['travel', 'ticket', 'stay'],
+    ['route', 'first', 'second'],
+    ['pack', 'weather', 'luggage'],
+    ['backup', 'indoor', 'booking'],
+  ]),
+  example('budget', 'life', 'tree-table', 'classic-zen', [
+    ['income', 'salary', 'other'],
+    ['fixed', 'rent', 'bills'],
+    ['variable', 'food', 'transport'],
+    ['balance', 'reserve', 'trip'],
+  ]),
 ] as const;
 
 /** 按 uid 取一个内置模板。 */
@@ -179,10 +285,23 @@ export function asStructureClass(value: string): StructureClass {
   return KNOWN_STRUCTURES.has(value) ? (value as StructureClass) : 'mindmap';
 }
 
+function sampleTitle(t: TFunction, node: SkeletonNode) {
+  return t(`templates.sample.${node.key}`, node.n === undefined ? undefined : { n: node.n });
+}
+
+/** 搜索只走骨架文案，不为视口外的卡片分配文档和节点 ID。 */
+export function templateSearchText(def: BuiltinTemplate, t: TFunction): string {
+  const titles = [t(def.nameKey), t(`templates.tab.${def.category}`), t(`editor.structures.${def.structure}`)];
+  function visit(node: SkeletonNode) {
+    titles.push(sampleTitle(t, node));
+    node.children?.forEach(visit);
+  }
+  visit(def.skeleton);
+  return titles.join(' ').toLowerCase();
+}
+
 function buildTopic(t: TFunction, node: SkeletonNode): Topic {
-  const topic = createTopic({
-    title: t(`templates.sample.${node.key}`, node.n === undefined ? undefined : { n: node.n }),
-  });
+  const topic = createTopic({ title: sampleTitle(t, node) });
   topic.children.attached = (node.children ?? []).map((child) => buildTopic(t, child));
   return topic;
 }
@@ -202,6 +321,9 @@ export function buildTemplateDocument(def: BuiltinTemplate, t: TFunction): Wmind
     theme: themeById(def.paletteId),
   });
   const sheet = document.sheets[0];
-  if (sheet) sheet.rootTopic = buildTopic(t, def.skeleton);
+  if (sheet) {
+    sheet.title = t('editor.sheets.defaultTitle', { index: 1 });
+    sheet.rootTopic = buildTopic(t, def.skeleton);
+  }
   return document;
 }

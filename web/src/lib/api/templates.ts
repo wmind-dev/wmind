@@ -1,7 +1,7 @@
 /**
  * 用户模板接口。
  *
- * 内置的 8 个模板**不走这里**：它们编译进前端包
+ * 内置模板**不走这里**：它们编译进前端包
  * （`features/templates/builtin.ts`），因为选择对话框要渲染实时预览，
  * 文档得在请求回来之前就存在。这里只管「用户把自己的导图另存为模板」。
  *
@@ -34,7 +34,7 @@ export interface TemplateDetail extends TemplateSummary {
 const enc = encodeURIComponent;
 
 export const templateApi = {
-  /** 当前用户的模板（不含内置的 8 个）。 */
+  /** 当前用户的模板（不含内置模板）。 */
   list: (): Promise<TemplateSummary[]> => api.get<TemplateSummary[]>('/templates'),
 
   get: (uid: string): Promise<TemplateDetail> => api.get<TemplateDetail>(`/templates/${enc(uid)}`),

@@ -367,6 +367,8 @@ function sheetToXmind(
   const root = topicToXmind(
     {
       ...sheet.rootTopic,
+      // 模板建图和切换结构仅写画布，根主题可能为空或仍保留导入时的旧值。
+      structure: sheet.structure,
       children: { attached: sheet.rootTopic.children.attached, detached: sheet.floatingTopics },
     },
     maps,
