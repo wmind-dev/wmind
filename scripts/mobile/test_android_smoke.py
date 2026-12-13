@@ -1,6 +1,9 @@
 """UI selector and crash-path fixtures. Run without a device."""
 
 from pathlib import Path
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +46,32 @@ class AndroidSmokeTests(unittest.TestCase):
         self.assertIn("TypeError", log)
         for private in ("sdcard", "@", "dummy", "fake"):
             self.assertNotIn(private, log)
+
+    def test_android_tools_are_resolved_before_the_build(self):
+        workflow = Path(".github/workflows/mobile-smoke.yml").read_text()
+        avd = workflow.split("- name: Create clean Android 35 AVD")[1].split("- name:")[0]
+        script = textwrap.dedent(avd.split("run: |\n")[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"ANDROID_HOME": tmp, "PATH": "/usr/bin:/bin",
+                   "GITHUB_PATH": str(root / "paths"), "GITHUB_ENV": str(root / "env")}
+            for tool in ("platform-tools/adb", "emulator/emulator", "cmdline-tools/9.0/bin/sdkmanager",
+                         "cmdline-tools/12.0/bin/sdkmanager", "cmdline-tools/12.0/bin/avdmanager"):
+                file = root / tool
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('#!/bin/bash\necho "$0 $*"\n')
+                file.chmod(0o755)
+            image = root / "system-images/android-35/default/x86_64/package.xml"
+            image.parent.mkdir(parents=True)
+            image.touch()
+            for version in ("12.0", "latest"):
+                if version == "latest":
+                    (root / "cmdline-tools/latest").symlink_to("12.0")
+                setup = subprocess.check_output(["bash", "-c", script], cwd=root, env=env, text=True)
+                self.assertIn(f"{version}/bin/sdkmanager", setup)
+                self.assertIn(f"{version}/bin/avdmanager", setup)
+                self.assertIn(f"{root}/platform-tools", (root / "paths").read_text())
+        self.assertLess(workflow.index("Create clean Android 35 AVD"), workflow.index(":app:assembleRelease"))
 
     def test_dedicated_workflow_has_no_release_or_signing_access(self):
         workflow = Path(".github/workflows/mobile-smoke.yml").read_text()
