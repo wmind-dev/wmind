@@ -149,7 +149,7 @@ export class CloudClient {
   }
   get generation() { return this.epoch; }
   get verifying() { return !!this.pending; }
-  cancelVerification() { this.pending = undefined; }
+  cancelVerification() { this.pending = undefined; this.changed(); }
 
   // Only one credential transition may write the keychain at a time.
   private async transition<T>(fn: () => Promise<T>) {

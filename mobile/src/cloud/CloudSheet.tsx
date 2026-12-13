@@ -1,0 +1,399 @@
+import { type ReactNode, useRef, useState } from 'react';
+import { Keyboard, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import type { WmindDocument } from '@/editor/model/types';
+import { BrandingLoader } from '../BrandingLoader';
+import { cloudStrings } from '../cloudStrings';
+import type { Entry, Library } from '../library';
+import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from '../ui';
+import { CloudClient, CloudError, ensure, type ErrorCode } from './client';
+import { type CloudMap, type Conflict, type Decision, type Outcome, pageSize, type Sync } from './sync';
+import {
+  createLink, devices, generate, links, restoreMap, revokeDevice, revokeLink, security, trash,
+  type ShareLink, type ShareSettings,
+} from './actions';
+
+type Page = 'account' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai';
+type Props = {
+  client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
+};
+type TextKey = keyof typeof cloudStrings.en;
+
+function Line({ icon, label, detail, action, danger, disabled }: {
+  icon: Icon; label: string; detail?: string; action: () => void; danger?: boolean; disabled?: boolean;
+}) {
+  const { s, colors } = useUI();
+  return <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
+    accessibilityState={{ disabled }} onPress={action} style={({ pressed }) => [s.row, { padding: 14,
+      minHeight: 48, borderRadius: 18, gap: 12, backgroundColor: pressed ? colors.pressed : colors.field }]}>
+    <Feather name={icon} size={20} color={danger ? colors.red : colors.accent} />
+    <View style={{ flex: 1 }}>
+      <Text style={[s.body, { color: danger ? colors.red : colors.ink }]}>{label}</Text>
+      {!!detail && <Text style={s.small}>{detail}</Text>}
+    </View>
+    {!disabled && <Feather name="chevron-right" size={18} color={colors.dim} />}
+  </Pressable>;
+}
+
+export function CloudSheet({ library, client, sync, initial, refresh, close }: Props) {
+  const { s, colors, lang } = useUI();
+  const t = cloudStrings[lang];
+  const [server, setServer] = useState(client.identity()?.server ?? '');
+  const [name, setName] = useState('');
+  const [pass, setPass] = useState('');
+  const [code, setCode] = useState('');
+  const [page, setPage] = useState<Page>(initial ? 'sync' : 'account');
+  const [entry, setEntry] = useState(initial);
+  const [conflict, setConflict] = useState<Conflict>();
+  const [items, setItems] = useState<CloudMap[]>([]);
+  const [deleted, setDeleted] = useState<Awaited<ReturnType<typeof trash>>>([]);
+  const [sessions, setSessions] = useState<Awaited<ReturnType<typeof devices>>>([]);
+  const [factor, setFactor] = useState<Awaited<ReturnType<typeof security>>>();
+  const [shares, setShares] = useState<ShareLink[]>([]);
+  const [settings, setSettings] = useState<ShareSettings>({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
+  const [prompt, setPrompt] = useState('');
+  const [preview, setPreview] = useState<WmindDocument>();
+  const [number, setNumber] = useState(1);
+  const [error, setError] = useState<ErrorCode>();
+  const [success, setSuccess] = useState<TextKey>();
+  const [busy, setBusy] = useState<'request' | 'account'>();
+  const lock = useRef(false);
+  const user = client.identity();
+  const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
+  const date = (time: string | number) => new Date(time).toLocaleString(locale);
+  const clearMessages = () => { setError(undefined); setSuccess(undefined); };
+  function navigate(to: Page) {
+    clearMessages();
+    setConflict(undefined);
+    setSettings({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
+    setPage(to);
+  }
+  function leave() {
+    if (lock.current) return;
+    client.cancelVerification();
+    close();
+  }
+  function run(task: () => Promise<void>, auth = false) {
+    if (lock.current) return;
+    Keyboard.dismiss();
+    lock.current = true;
+    clearMessages();
+    setBusy(auth ? 'account' : 'request');
+    void Promise.resolve().then(task).catch(e => {
+      setError(e instanceof CloudError ? e.code : 'saveFailed');
+      if (e instanceof CloudError && e.code === 'changed') setConflict(undefined);
+      if (!client.identity()) {
+        // Do not render cached data from a previous account after remote revocation.
+        setPage('account'); setEntry(undefined); setSessions([]); setShares([]);
+        setItems([]); setDeleted([]); setFactor(undefined); setPrompt(''); setPreview(undefined);
+        setSettings(value => ({ ...value, password: '' }));
+      }
+    }).finally(() => {
+      lock.current = false;
+      setBusy(undefined);
+      try {
+        refresh();
+        const latest = library.list();
+        setEntry(previous => previous && latest.find(row => row.key === previous.key));
+      } catch { setError('saveFailed'); }
+    });
+  }
+  function confirm(title: string, text: string, action: () => void, destructive = false) {
+    Keyboard.dismiss();
+    GlassAlert.alert(title, text, [{ text: t.cancel, style: 'cancel' },
+      { text: title, onPress: action, style: destructive ? 'destructive' : 'default' }]);
+  }
+  function card(children: ReactNode, id?: string) {
+    return <View key={id} style={[s.card, { gap: 6 }]}>{children}</View>;
+  }
+  function field(label: string, value: string, set: (v: string) => void, kind?: 'secret' | 'url' | 'long' | 'code') {
+    const multi = kind === 'long';
+    return <TextInput style={[s.input, multi && { minHeight: 100, maxHeight: 200, textAlignVertical: 'top' }]}
+      multiline={multi} maxLength={multi ? 10000 : 500} autoComplete="off" importantForAutofill="no"
+      autoCapitalize="none" autoCorrect={false} keyboardType={kind === 'url' ? 'url' : 'default'}
+      secureTextEntry={kind === 'secret' || kind === 'code'} placeholder={label} accessibilityLabel={label}
+      placeholderTextColor={colors.dim} selectionColor={colors.accent} value={value} onChangeText={set} />;
+  }
+  function doLogin() {
+    if (client.verifying) {
+      setCode('');
+      run(async () => { await client.verify(code); setSuccess('signedIn'); }, true);
+    } else {
+      setPass('');
+      run(async () => { await client.login(server, name, pass); if (!client.verifying) setSuccess('signedIn'); }, true);
+    }
+  }
+  function signIn() {
+    if (client.verifying) return <>
+      <Text style={s.small}>{name} · {server}</Text>
+      {field(t.code, code, setCode, 'code')}
+      <BrandButton label={t.verify} action={doLogin} disabled={!code.trim()} />
+      <Line icon="arrow-left" label={t.back} action={() => { client.cancelVerification(); setCode(''); clearMessages(); setPage('account'); }} />
+    </>;
+    return <>
+      <Text style={s.small}>{t.loginHint}</Text>
+      {field(t.server, server, setServer, 'url')}
+      {field(t.user, name, setName)}
+      {field(t.pass, pass, setPass, 'secret')}
+      <BrandButton icon="log-in" label={t.login} action={doLogin} disabled={!name.trim() || !pass || !server.trim()} />
+    </>;
+  }
+
+  function loadMaps(n: number, bin = false) {
+    run(async () => {
+      if (bin) setDeleted(await trash(client, n));
+      else setItems(await sync.list(n));
+      setNumber(n);
+      navigate(bin ? 'trash' : 'maps');
+    });
+  }
+  function paging(length: number, bin = false) {
+    return <View style={[s.row, { justifyContent: 'space-between' }]}>
+      <Button label={t.prev} disabled={number <= 1} icon="chevron-left" action={() => loadMaps(number - 1, bin)} />
+      <Text style={s.small}>{number}</Text>
+      <Button label={t.refresh} icon="refresh-ccw" action={() => loadMaps(number, bin)} />
+      <Button label={t.next} disabled={length < pageSize} icon="chevron-right" action={() => loadMaps(number + 1, bin)} />
+    </View>;
+  }
+  function showMap(key: string) {
+    const value = library.list().find(v => v.key === key);
+    ensure(value, 'changed');
+    setEntry(value);
+    navigate('sync');
+  }
+  function showResult(result: Outcome) {
+    showMap(result.key);
+    if (result.kind === 'conflict') setConflict(result);
+    else setSuccess(result.kind);
+  }
+  function mapList() {
+    return <>
+      {paging(items.length)}
+      {!items.length && <Text style={s.body}>{t.empty}</Text>}
+      {items.map(item => {
+        const key = sync.find(item.uid);
+        return <Line key={item.uid} icon={key ? 'refresh-cw' : 'download-cloud'} label={item.title}
+          detail={(key ? t.sync : t.download) + ' · v' + item.version + ' · ' + date(item.updatedAt)}
+          action={() => key ? run(async () => showMap(key)) : confirm(t.download, item.title, () =>
+            run(async () => showResult(await sync.download(item.uid))))} />;
+      })}
+    </>;
+  }
+  function binList() {
+    return <>
+      {paging(deleted.length, true)}
+      {!deleted.length && <Text style={s.body}>{t.empty}</Text>}
+      {deleted.map(item => <Line key={item.uid} icon="rotate-ccw" label={item.title}
+        detail={t.restore + (item.expiresAt ? ' · ' + t.expires + ' ' + date(item.expiresAt) : '')}
+        action={() => confirm(t.restore, item.title, () => run(async () => {
+          await restoreMap(client, item.uid);
+          setDeleted(deleted.filter(v => v.uid !== item.uid));
+          setSuccess('restored');
+        }))} />)}
+    </>;
+  }
+  function showDevices() {
+    run(async () => {
+      const data = await devices(client);
+      setSessions(data);
+      setFactor(await security(client));
+      navigate('devices');
+    });
+  }
+  function deviceList() {
+    return <>
+      {factor && card(<>
+        <Text style={s.body}>{t.twoFactor} · {factor.enabled ? t.enabled : t.disabled}</Text>
+        {factor.enabled && <Text style={s.small}>{t.remaining} · {factor.remaining}</Text>}
+      </>)}
+      {sessions.map(item => card(<>
+        <Text style={s.body}>{item.device}{item.current ? ' · ' + t.thisDevice : ''}</Text>
+        <Text style={s.small}>{t.lastSeen} · {date(item.lastActiveAt)}</Text>
+        {!item.current && <Line icon="log-out" label={t.revokeDevice} danger action={() => confirm(t.revokeDevice,
+          item.device + '\n' + t.revokeHint, () => run(async () => {
+            await revokeDevice(client, item); setSessions(sessions.filter(v => v.id !== item.id));
+          }), true)} />}
+      </>, item.id))}
+      <Line icon="refresh-cw" label={t.refresh} action={showDevices} />
+    </>;
+  }
+  function account() {
+    const recent = sync.recent();
+    return <>
+      <BrandButton label={t.maps} icon="cloud" action={() => loadMaps(1)} />
+      <Line label={t.devices} icon="shield" action={showDevices} />
+      <Line label={t.trash} icon="trash-2" action={() => loadMaps(1, true)} />
+      <Line label={t.ai} icon="zap" action={() => navigate('ai')} />
+      {!!recent.length && <Text style={s.label}>{t.recent}</Text>}
+      {recent.map(item => <Line key={item.local} label={item.title} icon="clock" detail={'v' + item.version + ' · ' + date(item.syncedAt)}
+        action={() => run(async () => showMap(item.local))} />)}
+      <Line label={t.logout} icon="log-out" danger action={() => confirm(t.logout, t.logoutHint, () => run(async () => {
+        const remote = await client.logout();
+        setEntry(undefined); setShares([]); setSessions([]); setItems([]); setDeleted([]);
+        setPreview(undefined); setPrompt(''); setName(''); setFactor(undefined);
+        navigate('account');
+        setSuccess(remote ? 'signedOut' : 'offlineLogout');
+      }, true), true)} />
+    </>;
+  }
+  function loadShares(key: string) {
+    run(async () => { setShares(await links(client, sync, key)); navigate('links'); });
+  }
+  function mapPanel(item: Entry) {
+    const state = sync.status(item);
+    const localOnly = state === 'unbound' || state === 'pending';
+    const binding = localOnly || state === 'other' ? undefined : sync.owned(item.key);
+    const resolve = (snapshot: Conflict, choice: Decision) => {
+      const title = choice === 'local' ? t.localChoice : choice === 'cloud' ? t.cloudChoice : t.copyChoice;
+      const note = choice === 'local' ? t.localHint : choice === 'cloud' ? t.cloudHint : t.copyHint;
+      confirm(title, note, () => run(async () => showResult(await sync.resolve(snapshot, choice, item.title + ' · ' + t.suffix))),
+        choice !== 'copy');
+    };
+    return <>
+      {card(<>
+        <Text style={s.label}>{t.local} · {t[state]}</Text>
+        <Text style={s.body}>{item.title}</Text>
+        <Text style={s.small}>{item.nodes} {t.nodes} · {date(item.updated)}</Text>
+        {!!binding?.syncedAt && <Text style={s.small}>{t.lastSync} · v{binding.version} · {date(binding.syncedAt)}</Text>}
+      </>)}
+      {state === 'other' ? <Text style={s.small}>{t.wrongAccount}</Text> : conflict ? <>
+        {card(<>
+          <Text style={s.label}>{t.cloud} · v{conflict.remote.version}</Text>
+          <Text style={s.body}>{conflict.remote.title}</Text>
+          <Text style={s.small}>{conflict.remote.nodeCount} {t.nodes} · {date(conflict.remote.updatedAt)}</Text>
+        </>)}
+        <BrandButton icon="copy" label={t.copyChoice} action={() => resolve(conflict, 'copy')} />
+        <Line icon="upload-cloud" label={t.localChoice} detail={t.localHint} action={() => resolve(conflict, 'local')} />
+        <Line icon="download-cloud" label={t.cloudChoice} detail={t.cloudHint} action={() => resolve(conflict, 'cloud')} />
+      </> : <>
+        <Text style={s.small}>{localOnly ? t.uploadHint : t.syncHint}</Text>
+        <BrandButton icon={localOnly ? 'upload-cloud' : 'refresh-cw'} label={localOnly ? t.upload : t.sync} action={() => {
+          const doSync = () => run(async () => showResult(await sync.sync(item.key, localOnly)));
+          if (localOnly) confirm(t.upload, item.title + '\n' + user?.server + '\n' + t.uploadHint, doSync);
+          else doSync();
+        }} />
+      </>}
+      {!!binding?.version && <Line icon="link" label={t.links} action={() => loadShares(item.key)} />}
+    </>;
+  }
+
+  function shareList(item: Entry) {
+    const ready = sync.status(item) === 'synced';
+    return <>
+      <Text style={s.body}>{item.title}</Text>
+      {!ready && <Text style={s.small}>{t.notSynced}</Text>}
+      <BrandButton icon="plus" label={t.newLink} disabled={!ready} action={() => navigate('newLink')} />
+      {shares.map(link => {
+        const expired = link.expires !== null && !(Date.parse(link.expires) > Date.now());
+        return card(<>
+          <Text style={s.body}>{link.hasPassword ? t.locked : t.unlocked} · {date(link.created)}</Text>
+          <Text style={s.small}>{[link.allowDownload && t.allowDownload, link.showNotes && t.showNotes,
+            expired ? t.expiredLink : link.expires && t.expires + ' ' + date(link.expires)].filter(Boolean).join(' · ')}</Text>
+          {!expired && <Text selectable style={s.small}>{link.url}</Text>}
+          <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
+            {!expired && <Button label={t.share} icon="share" action={() => {
+              void Share.share({ message: link.url }).catch(() => setError('unsupported'));
+            }} />}
+            <Button label={t.revoke} icon="trash-2" color={colors.red} action={() =>
+              confirm(t.revoke, t.revokeLinkHint, () => run(async () => {
+                await revokeLink(client, sync, item.key, link);
+                setShares(shares.filter(v => v.uid !== link.uid));
+              }), true)} />
+          </View>
+        </>, link.uid);
+      })}
+      <Line icon="refresh-ccw" label={t.refresh} action={() => loadShares(item.key)} />
+    </>;
+  }
+  function shareEditor(item: Entry) {
+    const hint = settings.password ? t.lockedHint : t.publicHint;
+    return <>
+      <Text style={s.body}>{item.title}</Text>
+      <Text style={s.small}>{t.shareHint}</Text>
+      {field(t.linkPass, settings.password, password => setSettings({ ...settings, password }), 'secret')}
+      <Text style={s.small}>{hint}</Text>
+      <Text style={s.label}>{t.validity}</Text>
+      <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
+        {([1, 7, 30] as const).map(days => <Pressable key={days} accessibilityRole="radio"
+          accessibilityState={{ checked: settings.expiresInDays === days }} onPress={() => setSettings({ ...settings, expiresInDays: days })}
+          style={[s.row, { minHeight: 44, paddingHorizontal: 14, borderRadius: 16,
+            backgroundColor: settings.expiresInDays === days ? colors.tint : colors.field }]}>
+          <Text style={[s.body, { color: settings.expiresInDays === days ? colors.accent : colors.ink }]}>
+            {days} {t.days}
+          </Text>
+        </Pressable>)}
+      </View>
+      {(['showNotes', 'allowDownload'] as const).map(key => <View key={key} style={[s.row, { minHeight: 44 }]}>
+        <Text style={[s.body, { flex: 1 }]}>{t[key]}</Text>
+        <Switch accessibilityLabel={t[key]} value={settings[key]} onValueChange={value => setSettings({ ...settings, [key]: value })} />
+      </View>)}
+      <BrandButton label={t.newLink} icon="link" action={() => confirm(t.create,
+        [item.title, user?.server, hint, t.shareHint, settings.expiresInDays + ' ' + t.days,
+          settings.showNotes && t.showNotes, settings.allowDownload && t.allowDownload].filter(Boolean).join('\n'), () => {
+          setSettings({ ...settings, password: '' });
+          run(async () => {
+            const link = await createLink(client, sync, item.key, settings);
+            setShares([link, ...shares]); navigate('links'); setSuccess('linkCreated');
+          });
+        })} />
+    </>;
+  }
+  function ai() {
+    return <>
+      <Text style={s.small}>{t.aiHint}</Text>
+      {field(t.aiInput, prompt, value => { setPrompt(value); setPreview(undefined); }, 'long')}
+      <BrandButton icon="zap" label={t.aiSubmit} disabled={!prompt.trim()} action={() =>
+        confirm(t.aiSubmit, user?.server + '\n' + t.aiHint, () => run(async () => {
+          setPreview(undefined); setPreview(await generate(client, prompt));
+        }))} />
+      {preview && <>
+        {card(<>
+          <Text style={s.label}>{t.aiPreview}</Text>
+          <Text style={s.h2}>{preview.title}</Text>
+          {preview.sheets[0].rootTopic.children.attached.slice(0, 12).map(child =>
+            <Text key={child.id} style={s.body}>• {child.title}</Text>)}
+        </>)}
+        <Line icon="save" label={t.aiSave} action={() => run(async () => {
+          if (preview) library.insert(preview);
+          setPreview(undefined); setPrompt(''); navigate('account'); setSuccess('aiSaved');
+        })} />
+      </>}
+    </>;
+  }
+  function renderPanel() {
+    try { return contents(); }
+    catch { return <Text style={[s.body, { color: colors.red }]}>{t.saveFailed}</Text>; }
+  }
+  function contents() {
+    if (!user) return signIn();
+    switch (page) {
+      case 'maps': return mapList();
+      case 'trash': return binList();
+      case 'devices': return deviceList();
+      case 'sync': return entry ? mapPanel(entry) : account();
+      case 'links': return entry ? shareList(entry) : account();
+      case 'newLink': return entry ? shareEditor(entry) : account();
+      case 'ai': return ai();
+      default: return account();
+    }
+  }
+  const back = page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
+  return <Panel title={!user ? t.connect : t[page]} close={leave}>
+    {user && <View style={[s.row, { gap: 8 }]}>
+      {page !== 'account' && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
+      <View style={{ flex: 1 }}>
+        <Text style={s.body}>{user.username}</Text>
+        <Text style={s.small}>{user.server}</Text>
+      </View>
+    </View>}
+    {!!error && <Text accessibilityRole="alert" style={[s.body, { color: colors.red }]}>{t[error]}</Text>}
+    {!!success && <Text accessibilityLiveRegion="polite" style={[s.body, { color: colors.accent }]}>{t[success]}</Text>}
+    {busy ? <>
+      <View style={[s.row, { padding: 12, gap: 12 }]}>
+        <BrandingLoader label={t.working} size="small" />
+        <Text style={s.body}>{t.working}</Text>
+      </View>
+      {busy === 'request' && <Line label={t.stop} icon="x-circle" action={() => client.cancelRequests()} />}
+    </> : renderPanel()}
+  </Panel>;
+}
