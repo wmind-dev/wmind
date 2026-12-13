@@ -437,6 +437,9 @@
     "export.fontEmbedded": "内嵌字体 {{size}}（{{count}} 个分片）",
     "untitledMap": "未命名导图",
     "save.failedGeneric": "保存失败，请稍后重试。",
+    "drag.before": "插到前面",
+    "drag.after": "插到后面",
+    "drag.child": "设为子主题",
     "drag.self": "不能放到自己身上",
     "drag.descendant": "不能放到自己的子节点里",
     "drag.root": "中心主题不能移动",
@@ -1644,7 +1647,7 @@
     },
     "shortcuts": {
       "title": "快捷键速查",
-      "hint": "编辑文字时整张表都不生效，按键交还给输入框。",
+      "hint": "输入时按 Enter 提交，Esc 取消。连续输入可用下面的 Tab 和 Ctrl / ⌘ + Enter。",
       "group": {
         "edit": "编辑",
         "navigate": "导航与视图"
@@ -1655,6 +1658,7 @@
       },
       "items": {
         "newChild": "新建子主题并进入编辑",
+        "continueSibling": "提交文字并新建同级主题",
         "newSibling": "新建同级主题并进入编辑",
         "editTitle": "编辑选中主题的文字",
         "lineBreak": "主题内换行",

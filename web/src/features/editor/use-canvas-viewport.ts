@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type Ref
 import type { CanvasView } from '@/editor/model/types';
 import type { Rect } from '@/editor/layout/types';
 import type { Viewport } from '@/editor/viewer/viewer-types';
-import { fittedViewport, restoredViewport, savedCanvasView } from './canvas-navigation';
+import { fittedViewport, revealedViewport, restoredViewport, savedCanvasView } from './canvas-navigation';
 
 /** 作者和访客共用同一套视角，只有作者宿主提供 onSave。自动布局与 resize 不写文档。 */
 export function useCanvasViewport(options: {
@@ -62,5 +62,11 @@ export function useCanvasViewport(options: {
     return () => observer.disconnect();
   }, [options.canvasRef, options.ready, options.sheetId, options.surfaceKey, options.resetKey, apply]);
 
-  return { viewport, setViewport, fit };
+  // 方向键浏览只移动当前视图，不把浏览行为写入文档或触发同步。
+  const revealTopic = useCallback((box: Rect) => {
+    const next = revealedViewport(current.current, box, size.current);
+    if (next !== current.current) apply(next);
+  }, [apply]);
+
+  return { viewport, setViewport, fit, revealTopic };
 }

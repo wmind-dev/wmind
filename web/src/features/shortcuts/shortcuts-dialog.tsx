@@ -29,6 +29,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       entries: [
         { keys: 'Tab', label: t('desktop.shortcuts.items.newChild') },
         { keys: 'Enter', label: t('desktop.shortcuts.items.newSibling') },
+        { keys: `${mod} + Enter`, label: t('desktop.shortcuts.items.continueSibling') },
         { keys: 'F2', label: t('desktop.shortcuts.items.editTitle') },
         { keys: 'Shift + Enter', label: t('desktop.shortcuts.items.lineBreak') },
         { keys: 'Esc', label: t('desktop.shortcuts.items.deselect') },
@@ -53,7 +54,8 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         { keys: `${mod} + 0`, label: t('desktop.shortcuts.items.zoomReset') },
         { keys: `${mod} + 1`, label: t('desktop.shortcuts.items.zoomFit') },
         { keys: `${mod} + F`, label: t('desktop.shortcuts.items.searchCanvas') },
-        { keys: t('desktop.shortcuts.keys.wheel'), label: t('desktop.shortcuts.items.zoom') },
+        { keys: `${mod} + ${t('desktop.shortcuts.keys.wheel')}`, label: t('desktop.shortcuts.items.zoom') },
+        { keys: t('desktop.shortcuts.keys.wheel'), label: t('desktop.shortcuts.items.pan') },
         { keys: t('desktop.shortcuts.keys.spaceDrag'), label: t('desktop.shortcuts.items.pan') },
         { keys: 'Shift + Tab', label: t('desktop.shortcuts.items.blurCanvas') },
       ],

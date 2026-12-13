@@ -437,6 +437,9 @@
     "export.fontEmbedded": "{{count}} font shard(s) embedded ({{size}})",
     "untitledMap": "Untitled map",
     "save.failedGeneric": "Could not save. Try again later.",
+    "drag.before": "Insert before",
+    "drag.after": "Insert after",
+    "drag.child": "Make a child",
     "drag.self": "Cannot drop a topic onto itself",
     "drag.descendant": "Cannot drop a topic inside its own descendant",
     "drag.root": "The central topic cannot be moved",
@@ -1644,7 +1647,7 @@
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
-      "hint": "While editing text the whole table is disabled and keys go to the input.",
+      "hint": "While typing, press Enter to confirm or Esc to cancel. Continue with Tab or Ctrl / ⌘ + Enter.",
       "group": {
         "edit": "Editing",
         "navigate": "Navigation and view"
@@ -1655,6 +1658,7 @@
       },
       "items": {
         "newChild": "New child topic and edit it",
+        "continueSibling": "Commit text and add a sibling",
         "newSibling": "New sibling topic and edit it",
         "editTitle": "Edit the selected topic",
         "lineBreak": "Line break inside a topic",

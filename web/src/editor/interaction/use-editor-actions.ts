@@ -39,6 +39,7 @@ export interface EditorActionDeps {
   onSearch?(): void;
   /** 立即保存（Ctrl+S）。M2.6 接入自动保存后换成真正的 flush。 */
   onSave?(): void;
+  onNavigate?(topicId: string): void;
   onDeleteSelection?(): void;
   onClearSelection?(): void;
 }
@@ -50,6 +51,7 @@ export function useEditorActions({
   onFit,
   onSearch,
   onSave,
+  onNavigate,
   onDeleteSelection,
   onClearSelection,
 }: EditorActionDeps): HotkeyHandlers {
@@ -104,7 +106,9 @@ export function useEditorActions({
 
   return useMemo<HotkeyHandlers>(() => {
     const move = (id: string | null) => {
-      if (id) store.getState().select([id]);
+      if (!id) return;
+      store.getState().select([id]);
+      onNavigate?.(id);
     };
 
     return {
@@ -187,5 +191,5 @@ export function useEditorActions({
       'view.search': () => onSearch?.(),
       'doc.save': () => onSave?.(),
     };
-  }, [store, sheet, layout, activeId, selectedTopics, styleTargets, computedStyle, onResetZoom, onFit, onSearch, onSave, onDeleteSelection, onClearSelection]);
+  }, [store, sheet, layout, activeId, selectedTopics, styleTargets, computedStyle, onResetZoom, onFit, onSearch, onSave, onNavigate, onDeleteSelection, onClearSelection]);
 }

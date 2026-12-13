@@ -60,7 +60,7 @@ const REASON_KEY: Record<DropRejection, string> = {
 
 export function DragPlugin() {
   const { t } = useTranslation();
-  const { svgRef, layout } = useViewer();
+  const { svgRef, layout, viewport } = useViewer();
   const latest = useLatest(useViewer());
 
   const session = useRef(new PointerSession<DragSession>());
@@ -274,6 +274,9 @@ export function DragPlugin() {
   if (!view) return null;
 
   const { candidate } = view;
+  const feedback = candidate?.valid && candidate.mode !== 'reposition'
+    ? candidate.noop ? 'restore' : candidate.mode === 'detach' ? 'toFloating' : candidate.mode
+    : null;
   const color = candidate && candidate.valid ? ACCENT : DANGER;
   const target = candidate?.targetId ? layout.boxes.get(candidate.targetId) : undefined;
 
@@ -353,32 +356,12 @@ export function DragPlugin() {
         </>
       ) : null}
 
-      {/* 脱离与回归都明确显示松手结果，预览和实际提交使用同一落点。 */}
-      {candidate?.mode === 'detach' || candidate?.mode === 'restore' ? (
-        <text
-          x={view.pointer.x + 14}
-          y={view.pointer.y - 10}
-          style={{ fontSize: 12, fontWeight: 600, fill: ACCENT }}
-          stroke="#FFFFFF"
-          strokeWidth={3}
-          paintOrder="stroke"
-        >
-          {t(candidate.mode === 'restore' ? 'editor.drag.restore' : 'editor.drag.toFloating')}
-        </text>
-      ) : null}
-
-      {view.ids.length > 1 ? (
-        <text
-          x={view.pointer.x + 14}
-          y={view.pointer.y + 16}
-          style={{ fontSize: 12, fontWeight: 600, fill: color }}
-          stroke="#FFFFFF"
-          strokeWidth={3}
-          paintOrder="stroke"
-        >
-          {t('editor.drag.selectedCount', { count: view.ids.length })}
-        </text>
-      ) : null}
+      {/* 与松手共用落点；文字维持屏幕字号，缩小大图时也能分清排序与换父级。 */}
+      <g transform={`translate(${view.pointer.x} ${view.pointer.y}) scale(${1 / viewport.zoom})`}
+        style={{ fontSize: 12, fontWeight: 600, fill: color }} stroke="#FFFFFF" strokeWidth={3} paintOrder="stroke">
+        {feedback ? <text x={14} y={-10}>{t(`editor.drag.${feedback}`)}</text> : null}
+        {view.ids.length > 1 ? <text x={14} y={16}>{t('editor.drag.selectedCount', { count: view.ids.length })}</text> : null}
+      </g>
     </g>
   );
 }

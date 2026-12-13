@@ -104,7 +104,7 @@ import {
 import { SheetTabs } from './sheet-tabs';
 import { CanvasScrollbars } from './canvas-scrollbars';
 import { CanvasSearchBar } from './canvas-search-bar';
-import { centeredViewport } from './canvas-navigation';
+import { centeredViewport, revealedViewport } from './canvas-navigation';
 import { useCanvasViewport } from './use-canvas-viewport';
 import { downloadBlob } from '@/editor/export/download';
 import type { Sheet } from '@/editor/model/types';
@@ -518,7 +518,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     [layout.bounds, annotations.bounds],
   );
 
-  const { viewport, setViewport, fit } = useCanvasViewport({
+  const { viewport, setViewport, fit, revealTopic } = useCanvasViewport({
     canvasRef, sheetId, bounds: contentBounds, savedView: doc.viewState?.sheets[sheetId],
     ready: fonts.ready, surfaceKey: view, resetKey: documentLoadGeneration,
     onSave: preview ? undefined : (id, view) => store.getState().saveCanvasView(id, view),
@@ -853,6 +853,10 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     onResetZoom: resetZoom,
     onSearch: openSearch,
     onSave: save,
+    onNavigate: (id) => {
+      const box = layout.boxes.get(id);
+      if (box && view === 'canvas') revealTopic(box);
+    },
     onDeleteSelection: deleteSelection,
     onClearSelection: () => {
       setActiveAnnotation(null);
@@ -982,29 +986,8 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     const element = canvasRef.current;
     if (!box || !element) return;
     const rect = element.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    const padding = 64;
-
-    setViewport((prev) => {
-      const left = prev.x + box.x * prev.zoom;
-      const top = prev.y + box.y * prev.zoom;
-      const right = left + box.width * prev.zoom;
-      const bottom = top + box.height * prev.zoom;
-
-      let dx = 0;
-      let dy = 0;
-      // 右边优先：新节点通常从右侧溢出，先保证右边看得见。
-      if (right > rect.width - padding) dx = rect.width - padding - right;
-      if (left + dx < padding) dx = padding - left;
-      if (bottom > rect.height - padding) dy = rect.height - padding - bottom;
-      if (top + dy < padding) dy = padding - top;
-
-      // 没有位移就返回原对象，让 React 跳过重渲染（否则每次布局变化
-      // 都会写一次 viewport，滚轮位置被反复重置）。
-      if (dx === 0 && dy === 0) return prev;
-      return { ...prev, x: prev.x + dx, y: prev.y + dy };
-    });
-  }, [editingId, layout]);
+    setViewport((prev) => revealedViewport(prev, box, rect, 64));
+  }, [editingId, layout, setViewport]);
 
   // 编辑态整张键位表都关掉：输入框自己处理 Esc / Enter / Shift+Enter / Tab，
   // 导图再插手就会把用户的换行吞成「新建主题」。
@@ -1468,8 +1451,9 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                   // 键盘提交后输入框卸载，焦点会掉到 body 上，键盘导航就断了。
                   // 失焦提交（点了别处）不能抢焦点，否则那次点击等于没生效。
                   if (options?.restoreFocus) canvasRef.current?.focus({ preventScroll: true });
-                  // 编辑中按 Tab：先落字，再在这个节点下新建子主题并继续编辑。
-                  if (options?.addChild) store.getState().dispatch(addChildCommand(id));
+                  // 连续录入仍走既有命令，撤销新主题不会顺带丢掉上一条标题。
+                  if (options?.continueWith === 'child') store.getState().dispatch(addChildCommand(id));
+                  if (options?.continueWith === 'sibling') store.getState().dispatch(addSiblingCommand(id));
                 }}
                 onMoveTopics={(ids, parentId, index) => {
                   store.getState().dispatch(moveTopicsCommand(ids, parentId, index));

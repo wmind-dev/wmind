@@ -827,7 +827,8 @@ function EditingOverlay({
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
           event.stopPropagation();
-          settle(true, { restoreFocus: true });
+          const next = (event.ctrlKey || event.metaKey) && !event.altKey;
+          settle(true, { restoreFocus: true, continueWith: next ? 'sibling' : undefined });
           return;
         }
         // Tab 在编辑态 = 「落字并在当前节点下新建子主题」。不吞掉的话
@@ -835,7 +836,7 @@ function EditingOverlay({
         if (event.key === 'Tab') {
           event.preventDefault();
           event.stopPropagation();
-          settle(true, { addChild: !event.shiftKey, restoreFocus: true });
+          settle(true, { continueWith: event.shiftKey ? undefined : 'child', restoreFocus: true });
         }
       }}
       spellCheck={false}

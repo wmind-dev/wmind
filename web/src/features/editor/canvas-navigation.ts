@@ -11,6 +11,19 @@ export function scrollAxis(start: number, length: number, size: number, offset: 
   return { min, range, fraction: range ? (-offset - min) / range : 0, visible: size / total };
 }
 
+/** 只移动被遮住的一边。小窗口缩减留白；节点过大时优先露出文字开头。 */
+export function revealedViewport(view: Viewport, box: Rect, size: { width: number; height: number }, padding = 16): Viewport {
+  if (size.width <= 0 || size.height <= 0) return view;
+  const reveal = (offset: number, start: number, length: number, extent: number) => {
+    const margin = Math.min(padding, extent / 4);
+    const end = extent - margin - (start + length) * view.zoom;
+    return Math.max(margin - start * view.zoom, Math.min(offset, end));
+  };
+  const x = reveal(view.x, box.x, box.width, size.width);
+  const y = reveal(view.y, box.y, box.height, size.height);
+  return x === view.x && y === view.y ? view : { x, y, zoom: view.zoom };
+}
+
 export function centeredViewport(viewport: Viewport, root: Rect, size: { width: number; height: number }): Viewport {
   return { ...viewport, x: size.width / 2 - (root.x + root.width / 2) * viewport.zoom,
     y: size.height / 2 - (root.y + root.height / 2) * viewport.zoom };
