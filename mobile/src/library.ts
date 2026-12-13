@@ -1,3 +1,4 @@
+import { changeTitleCommand } from '@/editor/commands/document';
 import { ulid } from '@/editor/model/ids';
 import type { WmindDocument } from '@/editor/model/types';
 import { createEditorStore } from '@/editor/store/editor-store';
@@ -34,6 +35,22 @@ export function openLibrary(db: Storage) {
       key, ...columns(doc));
     return key;
   }
+  function snapshot(entry: Entry) {
+    const row = db.getFirstSync<{ body: string }>('SELECT body FROM maps WHERE key=? AND rev=?', entry.key, entry.rev);
+    if (!row) throw Error(conflict);
+    const result = decodeMap(row.body);
+    if (result.warnings.length) throw Error('unsupported');
+    return result.document;
+  }
+  function rename(entry: Entry, input: string) {
+    const title = input.trim();
+    if (!title || title === entry.title) return;
+    const store = createEditorStore({ doc: snapshot(entry) });
+    store.getState().dispatch(changeTitleCommand(title));
+    const next = store.getState().doc;
+    if (!db.runSync('UPDATE maps SET rev=rev+1,title=?,updated=?,nodes=?,sheets=?,body=? WHERE key=? AND rev=?',
+      ...columns(next), entry.key, entry.rev).changes) throw Error(conflict);
+  }
   function remove(entry: Entry) {
     if (!db.runSync('DELETE FROM maps WHERE key=? AND rev=?', entry.key, entry.rev).changes) throw Error(conflict);
   }
@@ -61,7 +78,7 @@ export function openLibrary(db: Storage) {
     });
     return { key, store, save, close };
   }
-  return { list, insert, remove, edit, db };
+  return { list, insert, remove, edit, db, snapshot, rename };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;

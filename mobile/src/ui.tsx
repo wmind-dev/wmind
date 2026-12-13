@@ -109,13 +109,15 @@ export function BrandButton({ label, action, disabled, icon, testID }: Omit<Butt
   </Pressable>;
 }
 
-export function Panel({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Panel({ title, close, children, visible = true, onDismiss }: {
+  title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void;
+}) {
   const inset = useSafeAreaInsets();
   const [host] = useState(() => Symbol());
   const reduceMotion = useMotionPreference();
   const dismiss = () => { const front = GlassAlert.current(host); if (front && !front.toast) GlassAlert.choose(front); else close(); };
   const { s, colors, lang } = useUI();
-  return <Modal transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={dismiss}>
+  return <Modal transparent visible={visible} onDismiss={onDismiss} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={dismiss}>
     <DialogHost id={host}>
     <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.veil,
       paddingHorizontal: 9, paddingBottom: Math.max(10, inset.bottom) }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -123,7 +125,7 @@ export function Panel({ title, close, children }: { title: string; close: () => 
       <View accessibilityViewIsModal style={[s.glass, { alignSelf: 'center', width: '100%', maxWidth: 660, maxHeight: '90%',
         borderRadius: 28, paddingHorizontal: 18, paddingBottom: 10 }]}>
         <View style={[s.row, { marginVertical: 8 }]}>
-          <Text style={[s.h2, { flex: 1 }]}>{title}</Text>
+          <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
           <Button action={close} icon="x" label={strings[lang].close} />
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>{children}</ScrollView>

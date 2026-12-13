@@ -1,5 +1,5 @@
-import { type ReactNode, useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,9 @@ import { categoryName, newMap, templateName, templates } from './documents';
 import type { Entry } from './library';
 import { fit, sceneFor } from './geometry';
 import { record } from './render';
+import { MapMenu } from './MapMenu';
 import { Boundary } from './Boundary';
-import { BrandGradient, Button, confirmRemoval, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
+import { BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
 import { languageOptions } from './appearance';
 import { strings } from './strings';
 
@@ -49,6 +50,8 @@ type Props = {
   open: (key: string) => void;
   load: () => void;
   remove: (entry: Entry) => void;
+  rename: (entry: Entry, title: string) => void;
+  shareCopy: (entry: Entry) => void;
 };
 
 function Action({ label, icon, action, primary, testID, grow, narrow }: {
@@ -84,7 +87,7 @@ function LanguagePicker() {
   </>;
 }
 
-export function LibraryScreen({ list, update, create, open, load, remove, account, sync }: Props) {
+export function LibraryScreen({ list, update, create, open, load, remove, rename, shareCopy, account, sync }: Props) {
   const { lang, s, colors } = useUI();
   const { width, fontScale, compact, widthLimit } = useResponsive();
   const safe = useSafeAreaInsets();
@@ -93,6 +96,18 @@ export function LibraryScreen({ list, update, create, open, load, remove, accoun
   const { inset, columns, stack, narrow } = homeLayout(view, Math.min(widthLimit, width - safe.left - safe.right), fontScale);
   const t = strings[lang];
   const [query, search] = useState('');
+  const [menu, setMenu] = useState<Entry>();
+  const holding = useRef(false);
+  function showMenu(item: Entry) {
+    if (holding.current) return;
+    holding.current = true;
+    Keyboard.dismiss();
+    setMenu(item);
+  }
+  function dismissMenu() {
+    holding.current = false;
+    setMenu(undefined);
+  }
   const [category, choose] = useState<string>('basic');
   const [request, ask] = useState<Request | null>(null);
   const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
@@ -119,7 +134,12 @@ export function LibraryScreen({ list, update, create, open, load, remove, accoun
       <Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={22} color={colors.accent} />
     </View>;
     return <View key={item.key} style={[grid ? styles.card : [s.row, styles.file], { backgroundColor: colors.card }]}>
-      <Pressable testID={'home-open-' + index} accessibilityRole="button" onPress={() => open(item.key)}
+      <Pressable testID={'home-open-' + index} accessibilityRole="button" accessibilityHint={t.hold}
+        onPress={() => { if (!holding.current) open(item.key); }}
+        onLongPress={() => showMenu(item)} delayLongPress={450}
+        onPointerDown={({ nativeEvent: e }) => {
+          if (e.pointerType === 'mouse' && e.button === 2) showMenu(item);
+        }}
         accessibilityLabel={item.title + ' · ' + detail + ' · ' + date}
         style={({ pressed }) => [grid ? { flexGrow: 1 } : [s.row, { flex: 1 }], { gap: 10, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
         {(grid || !compact) && tile}
@@ -131,9 +151,8 @@ export function LibraryScreen({ list, update, create, open, load, remove, accoun
       </Pressable>
       <View style={[s.row, grid && { justifyContent: 'space-between' }]}>
         {sync?.(item)}
-        <Button label={t.removeCopy} icon="trash-2" color={colors.dim}
-          action={() => confirmRemoval(lang === 'zh' ? '删除「' + item.title + '」？' : 'Delete “' + item.title + '”?',
-            t.removeText, () => remove(item), lang)} />
+        <Button testID={'home-more-' + index} label={t.more + ' · ' + item.title}
+          icon="more-horizontal" color={colors.dim} action={() => showMenu(item)} />
       </View>
     </View>;
   }
@@ -190,6 +209,8 @@ export function LibraryScreen({ list, update, create, open, load, remove, accoun
         {row.map((item, offset) => renderMap(item, index * columns + offset))}
         {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
       </View>} />
+    {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}
+      rename={entry => ask({ label: t.rename, initial: entry.title, submit: title => rename(entry, title) })} />}
     {request && <Prompt request={request} close={() => ask(null)} />}
   </View>;
 }

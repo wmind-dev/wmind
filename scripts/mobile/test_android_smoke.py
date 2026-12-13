@@ -73,7 +73,13 @@ class AndroidSmokeTests(unittest.TestCase):
                             resource="cloud-sync-key").replace("[12,20][132,60]", "[202,20][262,60]") + "</root>")
         editor = ("<root>" + screen("查找与大纲", resource="editor-outline")
                   + screen("返回文件库", resource="editor-back") + screen("已保存到本机") + "</root>")
-        frames = iter([library, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
+        grid = library.replace("</root>", screen("切换到列表视图", resource="home-view")
+                               + screen("最近导图 (1)", resource="home-count")
+                               + screen("更多操作", resource="home-more-0") + "</root>")
+        menu = "<root>" + "".join(screen(name, resource="home-menu-" + name)
+                                    for name in ("open", "rename", "sync", "share", "delete")) + "</root>"
+        rows = grid.replace("切换到列表视图", "切换到宫格视图")
+        frames = iter([grid, menu, grid, rows, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
         taps = []
 
         def respond(*args):
@@ -87,8 +93,10 @@ class AndroidSmokeTests(unittest.TestCase):
 
         shell.side_effect = respond
         smoke.exercise(reopen=True)
-        self.assertEqual(taps[0], ("72", "40"))
-        self.assertEqual(len(taps), 2)
+        shell.assert_any_call("input", "swipe", "72", "40", "72", "40", "750")
+        shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
+        self.assertEqual(taps[1], ("72", "40"))
+        self.assertEqual(len(taps), 3)
 
     @patch("android_smoke.tap")
     @patch("android_smoke.home")

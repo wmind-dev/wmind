@@ -3,6 +3,7 @@ import type { Language } from './appearance';
 const zh = {
   newMap: '新建', importFile: '导入', templates: '从模板开始',
   mapName: '导图名称', untitled: '未命名导图', search: '搜索本地导图', clearSearch: '清空搜索', results: '搜索结果', recent: '最近导图',
+  open: '打开', rename: '重命名', more: '更多操作', shareCopy: '分享 .wmind 文件', hold: '长按查看更多操作',
   toGrid: '切换到宫格视图', toList: '切换到列表视图', temporaryView: '视图偏好无法保存，本次使用仍有效。',
   noMatch: '没有匹配的导图', otherSearch: '试试其他关键词。', empty: '你的第一张导图会出现在这里',
   emptyDetail: '更改自动保存在本机。换设备或卸载前，别忘了导出文件。', removeCopy: '删除本地副本', removeText: '本地副本将永久删除，原文件不受影响。',
@@ -26,6 +27,7 @@ const zh = {
 const en: Record<keyof typeof zh, string> = {
   newMap: 'New', importFile: 'Import', templates: 'From a template',
   mapName: 'Map name', untitled: 'Untitled map', search: 'Search local maps', clearSearch: 'Clear search', results: 'Search results', recent: 'Recent maps',
+  open: 'Open', rename: 'Rename', more: 'More actions', shareCopy: 'Share .wmind file', hold: 'Long press for more actions',
   toGrid: 'Switch to grid view', toList: 'Switch to list view', temporaryView: 'Could not save your layout. This choice applies for now.',
   noMatch: 'No matching maps', otherSearch: 'Try a different search.', empty: 'Your first map will appear here',
   emptyDetail: 'Changes are saved on this device. Export your files before switching devices or uninstalling.',
