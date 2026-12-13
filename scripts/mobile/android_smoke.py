@@ -1,5 +1,6 @@
 """Black-box smoke test for a fresh, offline CI AVD. No physical device targets."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -11,8 +12,14 @@ APP = "app.wmind.mobile"
 OUT = Path("dist/android-smoke")
 ERRORS = (
     "无法显示内容", "文件库暂时无法打开", "导图暂时无法显示", "模板预览不可用",
-    "操作未完成", "未保存", "点此重试", "保存失败",
+    "操作未完成", "未保存", "点此重试", "保存失败", "语言偏好无法保存",
+    "Cannot open the library", "Cannot display this map", "Preview unavailable",
+    "Action failed", "Could not save", "Not saved", "Tap to retry",
 )
+HOME = {
+    "en": ("New map", "Import file", "From a template"),
+    "zh": ("新建导图", "导入文件", "从模板开始"),
+}
 CHILD = "WmindSmoke"
 ADB = ["adb", "-s", "emulator-5554"]
 
@@ -32,10 +39,16 @@ def labels(xml):
             if error in text:
                 raise RuntimeError("Error screen: " + error)
         bounds = re.fullmatch(r"\[(\d+),(\d+)]\[(\d+),(\d+)]", node.get("bounds", ""))
-        if text and bounds and node.get("enabled") != "false":
+        if bounds and node.get("enabled") != "false":
             left, top, right, bottom = map(int, bounds.groups())
             if right > left and bottom > top:
-                nodes.append((text, ((left + right) // 2, (top + bottom) // 2)))
+                center = ((left + right) // 2, (top + bottom) // 2)
+                if text:
+                    nodes.append((text, center))
+                # RN exposes testID as a raw resource-id or an Android-qualified path.
+                test_id = node.get("resource-id", "").rsplit("/", 1)[-1]
+                if test_id:
+                    nodes.append(("#" + test_id, center))
     return nodes
 
 
@@ -45,32 +58,73 @@ def scrub(log):
     return "\n".join(line[:400] for line in log.splitlines()[-120:])
 
 
-def screenshot(name):
-    # Only this synthetic app, never the launcher, settings or another window.
-    if not any(APP + "/" in line and "mCurrentFocus=" in line
-               for line in shell("dumpsys", "window", "windows").splitlines()):
-        return
+def frame_stats(png):
+    # Read the original screencap with Expo's locked pngjs dependency. No upload
+    # of modified images and no additional Python or npm installation on the runner.
+    return json.loads(subprocess.check_output(["node", "-e", """
+const {width, height, data} = require('pngjs').PNG.sync.read(require('node:fs').readFileSync(0));
+const samples = [];
+for (let y = Math.floor(height / 10); y < height * 0.9; y += 12) {
+  for (let x = 0; x < width; x += 12) {
+    const i = 4 * (y * width + x);
+    samples.push(Math.round((data[i] * 3 + data[i + 1] * 6 + data[i + 2]) / 10));
+  }
+}
+samples.sort((a, b) => a - b);
+console.log(JSON.stringify([width, height, samples[Math.floor(samples.length / 2)]]));
+"""], input=png, cwd="mobile", timeout=12))
+
+
+def check_frame(stats, *, dark, wide):
+    width, height, median = stats
+    if (width > height) != wide:
+        raise RuntimeError(f"Unexpected orientation: {width}x{height}; wide={wide}")
+    if (dark and median > 115) or (not dark and median < 155):
+        raise RuntimeError(f"Wrong rendered home theme: median={median}; dark={dark}")
+
+
+def screenshot(name, *, dark=None, wide=False, optional=False):
+    print(f"Capturing {name}", flush=True)
+    # Never capture the launcher, keyboard settings or another app's window.
+    focus = shell("dumpsys window | grep 'mCurrentFocus=' || true")
+    if APP + "/" not in focus:
+        if optional:
+            return
+        raise RuntimeError(f"{name}: Wmind does not have window focus")
     data = subprocess.check_output([*ADB, "exec-out", "screencap", "-p"], timeout=12)
-    if data.startswith(b"\x89PNG"):
-        (OUT / f"{name}.png").write_bytes(data)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError(f"{name}: no PNG returned")
+    (OUT / f"{name}.png").write_bytes(data)
+    if dark is not None:
+        stats = frame_stats(data)
+        print(f"{name}: {stats[0]}x{stats[1]}, median luminance={stats[2]}", flush=True)
+        check_frame(stats, dark=dark, wide=wide)
 
 
 def wait_for(pid, *expected):
     deadline = time.monotonic() + 40
+    missing = list(expected)
+    visible = []
+    print("Waiting for", *expected, flush=True)
     while time.monotonic() < deadline:
         if shell(f"pidof {APP} || true") != pid:
             raise RuntimeError("App process disappeared or restarted")
         # Ignore transient dumps during launch/modal transitions, not error labels.
         try:
-            xml = shell("uiautomator dump /sdcard/wmind-smoke.xml >/dev/null && cat /sdcard/wmind-smoke.xml")
+            xml = shell(": >/sdcard/wmind-smoke.xml && uiautomator dump /sdcard/wmind-smoke.xml "
+                        ">/dev/null && cat /sdcard/wmind-smoke.xml")
             nodes = labels(xml)
         except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             time.sleep(0.5)
             continue
-        if all(any(word in text for text, _ in nodes) for word in expected):
-            return next(center for text, center in nodes if expected[0] in text)
+        visible = [text for text, _ in nodes if text.startswith("#")]
+        matches = {word: center for word in expected for text, center in nodes
+                   if (word == text if word.startswith("#") else word in text)}
+        missing = [word for word in expected if word not in matches]
+        if not missing:
+            return matches[expected[0]]
         time.sleep(0.5)
-    raise RuntimeError("Timed out waiting for: " + ", ".join(expected))
+    raise RuntimeError(f"Timed out waiting for {missing}; visible test IDs: {visible}")
 
 
 def tap(pid, *expected):
@@ -91,6 +145,35 @@ def diagnostics(pid):
         raise RuntimeError("Native or JS failure in filtered app log")
 
 
+def home(pid, name, lang, *, dark, wide=False):
+    for attempt in range(3):
+        wait_for(pid, "#home-new", "#home-import", "#language-settings", *HOME[lang])
+        try:
+            screenshot(name, dark=dark, wide=wide)
+            return
+        except RuntimeError:
+            # uiMode/rotation can briefly retain the old surface after the tree changes.
+            if attempt == 2:
+                raise
+            time.sleep(0.5)
+
+
+def appearance(pid):
+    home(pid, "01-en-light-narrow", "en", dark=False)
+    shell("cmd", "uimode", "night", "yes")
+    home(pid, "02-en-dark-narrow", "en", dark=True)
+    tap(pid, "#language-settings")
+    tap(pid, "#language-zh", "#language-system", "#language-en", "简体中文")
+    home(pid, "03-zh-dark-narrow", "zh", dark=True)
+    shell("wm", "density", "380")
+    shell("wm", "user-rotation", "lock", "1")
+    home(pid, "04-zh-dark-wide", "zh", dark=True, wide=True)
+    shell("cmd", "uimode", "night", "no")
+    home(pid, "05-zh-light-wide", "zh", dark=False, wide=True)
+    shell("wm", "user-rotation", "lock", "0")
+    home(pid, "06-zh-light-phone", "zh", dark=False)
+
+
 def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
@@ -103,24 +186,27 @@ def exercise(reopen):
         pid = shell(f"pidof {APP} || true")
         if not pid.isdigit():
             raise RuntimeError(f"{stage}: missing app process")
-        wait_for(pid, "新建导图", "导入文件", "从模板开始")
-        screenshot(stage)
         if reopen:
+            # System is still English; do not choose Chinese again after restart.
+            home(pid, "07-zh-after-restart", "zh", dark=False)
             tap(pid, "未命名导图")
         else:
-            tap(pid, "新建导图")
-            tap(pid, "完成", "导图名称", "未命名导图")
-            tap(pid, "子主题", "返回文件库", "适应画布")
-            wait_for(pid, "添加子主题")
+            appearance(pid)
+            tap(pid, "#home-new")
+            tap(pid, "#prompt-done", "#prompt-input", "导图名称", "未命名导图", "完成")
+            tap(pid, "#editor-add-child", "#editor-back", "#editor-fit")
+            tap(pid, "#prompt-input", "添加子主题")
             shell("input", "text", CHILD)
-            tap(pid, "完成", CHILD)
-        wait_for(pid, "查找与大纲", "返回文件库", "已保存到本机")
+            tap(pid, "#prompt-done", CHILD)
+        wait_for(pid, "#editor-outline", "#editor-back", "已保存到本机")
         screenshot(f"{stage}-editor")
-        tap(pid, "查找与大纲")
+        tap(pid, "#editor-outline")
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")
-    except Exception:
-        screenshot(f"{stage}-failure")
+    except Exception as err:
+        with (OUT / "diagnostics.txt").open("a") as stream:
+            print(f"{stage}: {scrub(str(err))}", file=stream)
+        screenshot(f"{stage}-failure", optional=True)
         raise
     finally:
         diagnostics(pid)
@@ -130,9 +216,14 @@ def main():
     if os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Run only on a fresh GitHub Actions emulator")
     OUT.mkdir(parents=True, exist_ok=True)
+    # 1080 x 2400 at 500 dpi = 346 dp narrow; rotated at 380 dpi = 1011 dp wide.
+    shell("wm", "size", "1080x2400")
+    shell("wm", "user-rotation", "lock", "0")
+    shell("wm", "density", "500")
+    shell("cmd", "uimode", "night", "no")
     exercise(reopen=False)
     exercise(reopen=True)
-    print("Verified first launch, editing and persistence after process restart.")
+    print("Verified English, Chinese, light/dark, narrow/wide, editing and persisted data/settings.")
 
 
 if __name__ == "__main__":

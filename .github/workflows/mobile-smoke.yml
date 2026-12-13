@@ -104,7 +104,7 @@ jobs:
           unzip -tqq "$apk" assets/index.android.bundle 'lib/x86_64/libhermes*.so'
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" \
             | grep -Fi 'CN=Android Debug'
-      - name: Cold start, edit, force-stop and reopen offline
+      - name: Cold start, verify languages and themes, edit and reopen offline
         timeout-minutes: 12
         shell: bash
         run: |
@@ -137,8 +137,6 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global "$scale" 0
           done
-          adb shell wm size 1080x2400
-          adb shell wm density 380
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb install --no-streaming mobile/android/app/build/outputs/apk/release/app-release.apk

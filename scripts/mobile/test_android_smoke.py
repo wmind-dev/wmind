@@ -10,14 +10,16 @@ from unittest.mock import patch
 import android_smoke as smoke
 
 
-def screen(text, *, package=smoke.APP, attr="text", enabled="true"):
+def screen(text, *, package=smoke.APP, attr="text", enabled="true", resource=""):
     return (f'<hierarchy><node package="{package}" {attr}="{text}" '
-            f'enabled="{enabled}" bounds="[12,20][132,60]" /></hierarchy>')
+            f'resource-id="{resource}" enabled="{enabled}" bounds="[12,20][132,60]" /></hierarchy>')
 
 
 class AndroidSmokeTests(unittest.TestCase):
     def test_error_boundary_and_template_fallback_are_failures(self):
-        for message in ("无法显示内容", "文件库暂时无法打开", "导图暂时无法显示", "模板预览不可用"):
+        for message in ("无法显示内容", "文件库暂时无法打开", "导图暂时无法显示", "模板预览不可用",
+                        "Cannot open the library", "Cannot display this map", "Preview unavailable",
+                        "Action failed", "Could not save"):
             with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message):
                 smoke.labels(screen(message))
 
@@ -34,6 +36,38 @@ class AndroidSmokeTests(unittest.TestCase):
         ]
         with patch("android_smoke.time.sleep"):
             self.assertEqual(smoke.wait_for("44", "新建导图", "导入文件"), (72, 40))
+
+    @patch("android_smoke.shell")
+    def test_testid_is_exact_even_if_current_text_is_english(self, shell):
+        shell.side_effect = [
+            "44", screen("New map", resource="home-new-other"),
+            "44", screen("New map", attr="content-desc", resource=smoke.APP + ":id/home-new"),
+        ]
+        with patch("android_smoke.time.sleep"):
+            self.assertEqual(smoke.wait_for("44", "#home-new", "New map"), (72, 40))
+        self.assertEqual(shell.call_count, 4)
+        self.assertEqual(smoke.labels(screen("", resource="prompt-input")), [("#prompt-input", (72, 40))])
+
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.shell")
+    def test_english_home_does_not_satisfy_chinese_reopen(self, shell, screenshot):
+        xml = "<root>" + "".join(screen(label, resource=resource) for label, resource in zip(
+            (*smoke.HOME["en"], "Language settings"), ("home-new", "home-import", "", "language-settings")
+        )) + "</root>"
+        shell.side_effect = ["44", xml, "44", xml]
+        smoke.home("44", "boot", "en", dark=False)
+        with patch("android_smoke.time.monotonic", side_effect=[0, 1, 42]), patch("android_smoke.time.sleep"):
+            with self.assertRaisesRegex(RuntimeError, "新建导图"):
+                smoke.home("44", "reopen", "zh", dark=False)
+        screenshot.assert_called_once()
+
+    def test_rendered_theme_and_orientation_cannot_be_ignored(self):
+        smoke.check_frame((1080, 2400, 245), dark=False, wide=False)
+        smoke.check_frame((2400, 1080, 38), dark=True, wide=True)
+        with self.assertRaisesRegex(RuntimeError, "theme"):
+            smoke.check_frame((1080, 2400, 230), dark=True, wide=False)
+        with self.assertRaisesRegex(RuntimeError, "orientation"):
+            smoke.check_frame((1080, 2400, 30), dark=True, wide=True)
 
     @patch("android_smoke.shell", return_value="45")
     def test_restarted_process_is_not_a_successful_launch(self, _shell):
