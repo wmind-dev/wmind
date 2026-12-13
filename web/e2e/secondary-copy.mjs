@@ -175,7 +175,12 @@ async function transferChecks(page, t, locale) {
   await page.getByRole('button', { name: t('import.dialog.title'), exact: true }).click();
   const importing = page.getByRole('dialog', { name: t('import.dialog.title'), exact: true });
   await importing.waitFor();
-  verify('导入格式上限仅在上传区出现一次且没有空副标题', await importing.getAttribute('aria-describedby') === null && (await importing.innerText()).split('XMind / Markdown / OPML').length === 2 && await fits(importing));
+  const formats = t('import.dialog.formats', { limit: '50.0 MB' });
+  const notice = importing.getByText(formats, { exact: true });
+  verify('导入格式上限仅在上传区出现一次且没有空副标题', await importing.getAttribute('aria-describedby') === null
+    && await notice.count() === 1 && await notice.evaluate(node => Boolean(node.closest('button')))
+    && ['XMind', '(.mm)', '(.mmap)', '(.mup)', '(.km)', 'Markdown', 'OPML', '50.0 MB'].every(text => formats.includes(text))
+    && await fits(importing));
   await importing.locator('input[type=file]').setInputFiles({ name: 'copy.md', mimeType: 'text/markdown', buffer: Buffer.from('# Copy test\n## Branch') });
   const parsed = page.getByRole('dialog', { name: t('import.dialog.summaryTitle'), exact: true });
   await parsed.waitFor();

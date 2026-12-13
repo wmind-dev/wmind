@@ -43,7 +43,10 @@ run(async () => {
     const parse = dialog.getByRole('button', { name: '解析', exact: true });
     await page.goto(BASE);
     await openImport();
-    check('默认进入文件导入并保留文件格式', await fileTab.getAttribute('aria-selected') === 'true' && (await dialog.locator('input[type=file]').getAttribute('accept')).split(',').sort().join(',') === '.markdown,.md,.opml,.xmind,.xml');
+    const extensions = (await dialog.locator('input[type=file]').getAttribute('accept')).split(',').sort();
+    const expected = ['.km', '.markdown', '.md', '.mm', '.mmap', '.mup', '.opml', '.xmind', '.xml'];
+    check('默认进入文件导入并保留新旧九种扩展名', await fileTab.getAttribute('aria-selected') === 'true'
+      && extensions.join(',') === expected.join(','), extensions.join(','));
     await fileTab.focus();
     await page.keyboard.press('ArrowRight');
     check('方向键切换Tab并移动焦点', await textTab.getAttribute('aria-selected') === 'true' && await textTab.evaluate((node) => node === document.activeElement));

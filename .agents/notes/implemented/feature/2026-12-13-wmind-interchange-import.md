@@ -31,3 +31,4 @@ Status: implemented
 
 - 外部校验样例（不入库）：[Freeplane 1.12.1](https://github.com/Coffee-Search/freemind-examples/blob/7123070/freeplane_examples.mm) 403 个节点、[MapJS 双中心及联系](https://github.com/mindmup/mapjs/blob/e30f8d8/examples/fixtures/link.js)、[KityMinder 官方示例](https://github.com/fex-team/kityminder-core/blob/7aabc8d/example.html) 11 个节点。MindManager 参照 [Freeplane 的转换定义](https://github.com/freeplane/freeplane/blob/f62b704/freeplane/src/editor/resources/xslt/mindmanager2mm.xsl)，使用原创匿名压缩样例验证，不代表已测所有厂商版本。
 - 回归入口：web/src/editor/import/interchange.test.ts、web/e2e/import-mindmaps.mjs、desktop/internal/openfiles/associations_test.go。Chromium 验证前端和模拟桌面队列；安装包在各 OS 上的实际注册仍需发布前实机检查。
+- 既有导入 Tab 与双语文案回归须覆盖全部 9 个后缀（7 个适配器）及 50 MiB 上限，不再只匹配 5 个后缀或旧三格式摘要。离线验证另用临时 SQLite 走四种格式的导入、重开、导出 XMind、重新导入，核对标题、子节点、备注以及适用的链接、标签和标记。此处验证 Wmind 自身的回读，不等于第三方客户端无损互转。
