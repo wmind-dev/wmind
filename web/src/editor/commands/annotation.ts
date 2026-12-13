@@ -1,3 +1,4 @@
+import { isFlowchart, flowArrow } from '../model/flowchart';
 import { parseRelationshipRouting } from '../model/relationship-routing';
 /**
  * 概要 / 边界 / 关系线的新增、改名、删除。
@@ -159,7 +160,7 @@ export function addRelationshipCommand(input: AddRelationshipInput): EditorComma
         end1Id: input.fromId,
         end2Id: input.toId,
         title: input.title ?? '',
-        style: null,
+        style: isFlowchart(sheet) ? flowArrow() : null,
       };
       sheet.relationships.push(relationship);
     },

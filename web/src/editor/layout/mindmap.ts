@@ -1,3 +1,4 @@
+import { isFlowchart } from '../model/flowchart';
 import { walkSheet } from '../model/traverse';
 /**
  * 结构布局：文档 + 主题 → 几何。
@@ -140,8 +141,11 @@ export function layoutMindmap(input: LayoutInput): LayoutResult {
   const theme = input.sheet.themeOverride ?? input.theme;
   const titles = new Map<string, string>();
   if (!input.measure) walkSheet(input.sheet, (topic) => { titles.set(topic.id, topic.title); });
-  const measure: MeasureFn = input.measure
+  const originalMeasure: MeasureFn = input.measure
     ?? ((topic, style, options) => measureTopic(topic, style, defaultBackend(), titles.get(topic.href.slice(7)), options));
+  const measure: MeasureFn = isFlowchart(input.sheet)
+    ? (topic, style, options) => flowSize(originalMeasure(topic, style, options), style.shape)
+    : originalMeasure;
   const structure = input.sheet.structure;
   const spacing = spacingFor(input.options?.compact ?? theme.layout.compact);
   const autoBalance = input.options?.autoBalance ?? theme.layout.autoBalance;
@@ -234,6 +238,16 @@ export function alignLayoutToAnchor(layout: LayoutResult, anchor: LayoutResult, 
 // ---------------------------------------------------------------------------
 // 测量
 // ---------------------------------------------------------------------------
+
+/** 菱形四角没有文字空间，扩大外框而不是拉伸文字。标签仍在框外。 */
+function flowSize(size: TopicSize, shape: ShapeClass): TopicSize {
+  const body = size.bodyHeight ?? size.height;
+  const width = shape === 'diamond' ? Math.max(170, size.width * 2)
+    : shape === 'parallelogram' ? Math.max(150, size.width * 1.5)
+    : shape === 'capsule' ? Math.max(102, size.width + body * 0.5) : Math.max(136, size.width);
+  const height = shape === 'diamond' ? Math.max(86, body * 2) : Math.max(44, body);
+  return { ...size, width, height: height + size.height - body, ...(size.bodyHeight ? { bodyHeight: height } : {}) };
+}
 
 function measureNode(
   topic: Topic,

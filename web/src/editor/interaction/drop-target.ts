@@ -1,3 +1,4 @@
+import { isFlowchart } from '../model/flowchart';
 /**
  * 拖拽落点判定。
  *
@@ -84,6 +85,10 @@ export function resolveDrop(
   const excluded = new Set(dragIds);
   const dragSet = dragIds.map((id) => findTopicInSheet(sheet, id)).filter((f) => f !== null);
 
+  if (isFlowchart(sheet) && dragSet.length > 0
+    && dragSet.every((found) => found.isFloating || found.topic.id === sheet.rootTopic.id)) {
+    return { mode: 'reposition', targetId: null, parentId: null, index: null, valid: true, reason: null, noop: false };
+  }
   const nearest = nearestBox(boxes, point, excluded);
 
   // 被拖主题不能作为新父级，但它的原位置必须能取消拖拽。真实命中其他

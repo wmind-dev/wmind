@@ -1,3 +1,5 @@
+import { isFlowchart } from '../model/flowchart';
+import { topicOutlinePoint } from './branch-routing';
 import { topicBounds } from './types';
 /**
  * 概要 / 边界 / 关系线的几何。
@@ -21,7 +23,7 @@ import { topicBounds } from './types';
 import { collectBoundaries, collectSummaries, walkSheet } from '../model/traverse';
 import type { Boundary, LineEnd, LineStyle, Relationship, RelationshipRouting, Sheet, Style, Summary, Theme } from '../model/types';
 import { measureText } from './measure';
-import type { ComputedStyle } from '../model/types';
+import type { ComputedStyle, ShapeClass } from '../model/types';
 import type { LayoutResult, Point, Rect } from './types';
 
 /** 附属结构的尺寸常量。集中在这里，测试与渲染读同一份。 */
@@ -270,15 +272,16 @@ export function relationshipArc(from: Rect, to: Rect): { from: Point; to: Point;
 }
 
 /** 从矩形中心沿切线裁到外缘，端点装饰不会被主题盖住。 */
-function onRectEdge(rect: Rect, toward: Point): Point {
+function onRectEdge(rect: Rect, toward: Point, shape?: ShapeClass): Point {
   const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   const dx = toward.x - center.x;
   const dy = toward.y - center.y;
+  if (shape) return topicOutlinePoint(rect, shape, { x: dx, y: dy });
   const factor = 1 / (Math.max(Math.abs(dx) / (rect.width / 2), Math.abs(dy) / (rect.height / 2)) || 1);
   return { x: center.x + dx * factor, y: center.y + dy * factor };
 }
 
-function automaticRelationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: LineStyle) {
+function automaticRelationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: LineStyle, fromShape?: ShapeClass, toShape?: ShapeClass) {
   const arc = relationshipArc(fromBox, toBox);
   const startToward = lineStyle === 'straight' ? arc.to : lineStyle === 'elbow' ? { x: arc.control.x, y: arc.from.y } : arc.control;
   const endToward = lineStyle === 'straight' ? arc.from : lineStyle === 'elbow' ? { x: arc.control.x, y: arc.to.y } : arc.control;
@@ -290,8 +293,8 @@ function automaticRelationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: Li
     endToward.x = arc.to.x;
     endToward.y = arc.from.y;
   }
-  const from = onRectEdge(fromBox, startToward);
-  const to = onRectEdge(toBox, endToward);
+  const from = onRectEdge(fromBox, startToward, fromShape);
+  const to = onRectEdge(toBox, endToward, toShape);
   const angle = (point: Point, toward: Point) => Math.atan2(point.y - toward.y, point.x - toward.x) * 180 / Math.PI;
   const label = lineStyle === 'curve'
     ? { x: (from.x + 2 * arc.control.x + to.x) / 4, y: (from.y + 2 * arc.control.y + to.y) / 4 }
@@ -307,8 +310,9 @@ function automaticRelationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: Li
 }
 
 /** 手动走向与自动走向共享端点裁剪、标题、包围盒和导出。 */
-function relationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: LineStyle, routing?: RelationshipRouting) {
-  const automatic = automaticRelationshipGeometry(fromBox, toBox, lineStyle);
+function relationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: LineStyle, routing?: RelationshipRouting,
+  fromShape?: ShapeClass, toShape?: ShapeClass) {
+  const automatic = automaticRelationshipGeometry(fromBox, toBox, lineStyle, fromShape, toShape);
   const center = (box: Rect) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
   const a = center(fromBox), b = center(toBox);
   const interpolate = (from: Point, to: Point, t: number) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
@@ -325,7 +329,7 @@ function relationshipGeometry(fromBox: Rect, toBox: Rect, lineStyle: LineStyle, 
   let endToward = elbow ? (Math.abs(c1.y - b.y) < 0.001 ? { x: c1.x, y: b.y } : { x: b.x, y: c1.y }) : c2;
   if (Math.hypot(startToward.x - a.x, startToward.y - a.y) < 0.001) startToward = b;
   if (Math.hypot(endToward.x - b.x, endToward.y - b.y) < 0.001) endToward = a;
-  const from = onRectEdge(fromBox, startToward), to = onRectEdge(toBox, endToward);
+  const from = onRectEdge(fromBox, startToward, fromShape), to = onRectEdge(toBox, endToward, toShape);
   const label = elbow ? c1 : { x: (from.x + 3 * c1.x + 3 * c2.x + to.x) / 8, y: (from.y + 3 * c1.y + 3 * c2.y + to.y) / 8 };
   const path = `M ${from.x} ${from.y}` + (elbow
     ? ` L ${c1.x} ${from.y} L ${c1.x} ${c1.y} L ${to.x} ${c1.y} L ${to.x} ${to.y}`
@@ -419,6 +423,7 @@ export function layoutAnnotations(sheet: Sheet, layout: LayoutResult, theme: The
     });
   }
 
+  const shapes = isFlowchart(sheet) ? layout.styles : undefined;
   const relationships: RelationshipAnnotation[] = [];
   for (const relationship of sheet.relationships) {
     const from = endpointRect(layout, summaries, relationship.end1Id);
@@ -426,7 +431,8 @@ export function layoutAnnotations(sheet: Sheet, layout: LayoutResult, theme: The
     if (from === undefined || to === undefined) continue;
     const style = relationshipStyle(theme, relationship.style);
     if (style.lineStyle === 'none') continue;
-    const arc = relationshipGeometry(from, to, style.lineStyle, relationship.routing);
+    const arc = relationshipGeometry(from, to, style.lineStyle, relationship.routing,
+      shapes?.get(relationship.end1Id)?.shape, shapes?.get(relationship.end2Id)?.shape);
     const measured = measureText(relationship.title, { family: 'sans', size: 12, weight: 400, italic: false }, Infinity);
     const xs = [arc.from.x, arc.to.x, arc.control.x, ...arc.controls.map((point) => point.x)];
     const ys = [arc.from.y, arc.to.y, arc.control.y, ...arc.controls.map((point) => point.y)];

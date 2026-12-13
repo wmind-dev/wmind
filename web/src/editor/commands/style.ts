@@ -1,3 +1,4 @@
+import { isFlowchart } from '../model/flowchart';
 /**
  * 样式与主题命令。
  *
@@ -74,7 +75,11 @@ export function resetStyleCommand(ids: readonly string[]): EditorCommand {
         if (!found) continue;
         // 同上：已经是空样式时不写回，否则「清除样式」按两次会留下两条历史。
         if (Object.keys(found.topic.style ?? {}).length === 0) continue;
-        found.topic.style = {};
+        if (isFlowchart(found.sheet) && found.topic.style?.shape) {
+          if (Object.keys(found.topic.style).length > 1) found.topic.style = { shape: found.topic.style.shape };
+        } else {
+          found.topic.style = {};
+        }
       }
     },
   });

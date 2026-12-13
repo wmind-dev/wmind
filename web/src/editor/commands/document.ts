@@ -1,3 +1,4 @@
+import { isFlowchart } from '../model/flowchart';
 /**
  * 文档级命令：标题、结构、整份替换。
  */
@@ -30,7 +31,7 @@ export function changeTitleCommand(title: string): EditorCommand {
     apply(draft): void {
       draft.title = title;
       const sheet = draft.sheets[0];
-      if (sheet) sheet.rootTopic.title = title;
+      if (sheet && !isFlowchart(sheet)) sheet.rootTopic.title = title;
     },
   });
 }

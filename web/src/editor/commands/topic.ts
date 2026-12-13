@@ -1,3 +1,5 @@
+import { isFlowchart } from '../model/flowchart';
+import { insertFlowNode, rebaseFlowNodes } from './flowchart';
 /**
  * 主题（节点）相关命令。
  *
@@ -85,6 +87,7 @@ export function addChildCommand(parentId: string, title = ''): EditorCommand {
     apply(draft, ctx): CommandResult | void {
       const found = findTopic(draft, parentId);
       if (!found) return;
+      if (isFlowchart(found.sheet)) return insertFlowNode(found.sheet, ctx, 'rect', title, found.topic, true);
       const topic = createTopic({ id: ctx.nextId(), title });
       found.topic.collapsed = false;
       found.topic.children.attached.push(topic);
@@ -106,6 +109,7 @@ export function addSiblingCommand(siblingId: string, title = ''): EditorCommand 
     apply(draft, ctx): CommandResult | void {
       const found = findTopic(draft, siblingId);
       if (!found) return;
+      if (isFlowchart(found.sheet)) return insertFlowNode(found.sheet, ctx, 'rect', title, found.topic);
 
       const topic = createTopic({ id: ctx.nextId(), title });
       if (found.isFloating) {
@@ -132,6 +136,11 @@ export function addFloatingTopicCommand(title = '', position?: TopicPosition): E
     apply(draft, ctx): CommandResult | void {
       const sheet = draft.sheets.find((item) => item.id === ctx.sheetId);
       if (!sheet) return;
+      if (isFlowchart(sheet)) {
+        const point = position && Number.isFinite(position.x) && Number.isFinite(position.y)
+          ? { x: Math.round(position.x), y: Math.round(position.y) } : undefined;
+        return insertFlowNode(sheet, ctx, 'rect', title, undefined, false, point);
+      }
       const topic = createTopic({ id: ctx.nextId(), title });
       if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
         topic.position = { x: Math.round(position.x), y: Math.round(position.y) };
@@ -160,6 +169,11 @@ export function moveFloatingTopicsCommand(
         topic.position = { x: Math.round(item.position.x), y: Math.round(item.position.y) };
         moved.push(topic.id);
       }
+      const anchor = isFlowchart(sheet) && updates.find((item) => item.id === sheet.rootTopic.id);
+      if (anchor && Number.isFinite(anchor.position.x) && Number.isFinite(anchor.position.y)) {
+        rebaseFlowNodes(sheet, { x: Math.round(anchor.position.x), y: Math.round(anchor.position.y) });
+        moved.push(anchor.id);
+      }
       if (moved.length === 0) return;
       return { select: moved };
     },
@@ -184,6 +198,20 @@ export function removeTopicsCommand(ids: readonly string[]): EditorCommand {
         }
         const found = findTopic(draft, id);
         if (!found) continue;
+        if (isFlowchart(found.sheet) && found.topic.id === found.sheet.rootTopic.id
+          && !found.topic.children.attached.length && !found.topic.children.detached.length) {
+          // 至少保留一个节点。优先提升不在删除集合中的自由主题。
+          const index = found.sheet.floatingTopics.findIndex((topic) => !ids.includes(topic.id));
+          if (index < 0) continue;
+          const [next] = found.sheet.floatingTopics.splice(index, 1);
+          if (!next) continue;
+          removed.add(id);
+          sheet = found.sheet;
+          sheet.rootTopic = next;
+          if (next.position) rebaseFlowNodes(sheet, next.position);
+          delete next.position;
+          continue;
+        }
         // 根节点是整个画布的锚，删掉它文档就空了。折叠成「不可删」而不是
         // 自动换个根——后者会让用户丢失整棵树的上下文。
         if (!found.parent && !found.isFloating) continue;
