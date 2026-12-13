@@ -1,5 +1,5 @@
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Linking, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, BackHandler, Linking, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,25 +9,15 @@ import { useUpdateChip } from './UpdateChip';
 import { Editor } from './Editor';
 import { openLibrary, type Session } from './library';
 import { loadFile, message, share } from './files';
-import { Button, s, teal } from './ui';
+import { s, teal } from './ui';
 
-class Boundary extends Component<{ children: ReactNode; recover?: () => void }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return <View style={[s.section, { flex: 1, justifyContent: 'center' }]}>
-      <Text style={s.h2}>无法显示内容</Text>
-      <Text style={s.body}>请检查设备存储空间，或在桌面版检查原文件。</Text>
-      {this.props.recover && <Button label="返回文件库" icon="arrow-left" action={this.props.recover} />}
-    </View>;
-  }
-}
+import { Boundary } from './Boundary';
+import { libraryStep } from './diagnostics';
 
 function Workspace() {
   const update = useUpdateChip();
-  const [library] = useState(() => openLibrary(openDatabaseSync('wmind.db')));
-  const [list, refresh] = useState(() => library.list());
+  const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
+  const [list, refresh] = useState(() => libraryStep('db-read', library.list));
   const [session, setSession] = useState<Session>();
   const current = useRef<Session | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -88,7 +78,7 @@ function Workspace() {
   }, [back, load]);
 
   return <SafeAreaView style={s.page}>
-    {session ? <Boundary key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
+    {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
       : <LibraryScreen update={update} list={list} load={() => void load()}
           create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
           open={key => protect(() => switchTo(library.edit(key)))}
@@ -103,7 +93,7 @@ export default function App() {
   return <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <Boundary><Workspace /></Boundary>
+      <Boundary area="library"><Workspace /></Boundary>
     </SafeAreaProvider>
   </GestureHandlerRootView>;
 }

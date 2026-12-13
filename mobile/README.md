@@ -27,7 +27,7 @@
     npx expo prebuild --platform android --no-install --clean
     npm run android
 
-最后两步需要相应原生开发环境。Android 和 iOS 原生工程由 Expo 生成，不提交。应用版本始终取根目录 VERSION，CI 将递增构建号放入 WMIND_BUILD_NUMBER；本地默认 1。根目录的 desktop/resources/icon.png 是正式应用图标。不要将签名凭证写进工程或提交到 Git。
+最后两步需要相应原生开发环境。Android 和 iOS 原生工程由 Expo 生成，不提交。应用版本始终取根目录 VERSION，CI 将递增构建号放入 WMIND_BUILD_NUMBER；本地默认 1。移动图标使用 assets/ 下的不透明满幅图和 Android 自适应分层，不复用带留白的桌面图。仅在源图 docs/wmind_logo.png 更新时，需从仓库根目录执行 `node scripts/mobile/build-icons.mjs`（ImageMagick 7）并检查圆形和圆角方形预览。不要将签名凭证写进工程或提交到 Git。
 
 自动化覆盖模板跨端回读、主题编辑/撤销、多画布、SQLite 文件关闭重开和过期写入保护、七组格式转换、手势几何、正式版更新过滤及超时。1,000 节点用例使用含图片尺寸、混合长文本和多层分支的导图，测量 Node 环境下解析、布局及重排时间，不代表手机上的 Skia 帧率。
 

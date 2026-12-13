@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, St
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 
-export const ink = '#172941', dim = '#60718a', teal = '#006d63', red = '#bc3942';
+export const ink = '#172941', dim = '#52647a', teal = '#006d63', red = '#bc3942';
 export type Icon = ComponentProps<typeof Feather>['name'];
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },

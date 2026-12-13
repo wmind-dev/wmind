@@ -1,0 +1,139 @@
+name: Android startup smoke
+
+on:
+  push:
+    branches: ['feat/mobile-native']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: >-
+      github.repository == 'woliubang256/wmind' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.event.deleted != true &&
+      (github.ref == 'refs/heads/feat/mobile-native' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      WMIND_BUILD_NUMBER: ${{ github.run_number }}
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check UI assertions and prepare KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/mobile/test_android_smoke.py
+          [[ -c /dev/kvm ]] || { echo '::error::KVM unavailable'; exit 1; }
+          if [[ ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Create clean Android 35 AVD
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools=''
+          mapfile -t versions < <(printf '%s\n' "$sdk"/cmdline-tools/[0-9]*/bin | sort -Vr)
+          for bin in "$sdk/cmdline-tools/latest/bin" "${versions[@]}"; do
+            if [[ -x "$bin/sdkmanager" && -x "$bin/avdmanager" ]]; then
+              tools="$bin"
+              break
+            fi
+          done
+          [[ -n "$tools" && -x "$sdk/platform-tools/adb" ]] \
+            || { echo "::error::Missing command-line tools or adb under $sdk"; exit 1; }
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          printf '%s\n' "$sdk/platform-tools" "$tools" "$sdk/emulator" >> "$GITHUB_PATH"
+          "$sdk/platform-tools/adb" version
+          image='system-images;android-35;default;x86_64'
+          # Hosted runners pre-accept SDK licenses; do not prompt or hide install failures.
+          "$tools/sdkmanager" --sdk_root="$sdk" --install 'emulator' "$image" </dev/null
+          [[ -x "$sdk/emulator/emulator" && -f "$sdk/system-images/android-35/default/x86_64/package.xml" ]] \
+            || { echo '::error::AVD packages missing; check SDK licenses and installation output.'; exit 1; }
+          "$sdk/emulator/emulator" -accel-check
+          "$tools/avdmanager" create avd --force --name wmind --package "$image" --device pixel_6 <<< no
+      - name: Build the x86_64 Hermes release with Expo's test signing config
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-fund --no-audit
+          ./node_modules/.bin/expo prebuild --clean --platform android --no-install
+          cd android
+          grep -Fxq 'hermesEnabled=true' gradle.properties
+          NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
+            -PreactNativeArchitectures=x86_64 :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          unzip -tqq "$apk" assets/index.android.bundle 'lib/x86_64/libhermes*.so'
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" \
+            | grep -Fi 'CN=Android Debug'
+      - name: Cold start, edit, force-stop and reopen offline
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd wmind -port 5554 -accel on \
+            -gpu swiftshader -no-snapshot -no-window -no-audio -no-boot-anim \
+            -cores 2 -memory 3072 -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/avd.log" 2>&1 &
+          emulator=$!
+          trap 'timeout 8 adb emu kill >/dev/null 2>&1 || kill "$emulator" || true' EXIT
+          for _ in {1..90}; do
+            if ! kill -0 "$emulator" 2>/dev/null; then break; fi
+            if [[ "$(timeout 3 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+              booted=yes
+              break
+            fi
+            sleep 2
+          done
+          if [[ "${booted:-}" != yes ]]; then
+            echo '::error::Android emulator did not finish booting.'
+            grep -Ei 'error|failed|fatal|kvm' "$RUNNER_TEMP/avd.log" | tail -20 || true
+            exit 1
+          fi
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put system screen_off_timeout 900000
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$scale" 0
+          done
+          adb shell wm size 1080x2400
+          adb shell wm density 380
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb install --no-streaming mobile/android/app/build/outputs/apk/release/app-release.apk
+          python3 -B scripts/mobile/android_smoke.py
+      - name: Upload only synthetic app screens and filtered diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-smoke-${{ github.run_attempt }}
+          path: |
+            dist/android-smoke/*.png
+            dist/android-smoke/diagnostics.txt
+          retention-days: 3
+          if-no-files-found: ignore
