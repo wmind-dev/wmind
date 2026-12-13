@@ -20,6 +20,22 @@ const androidPinned = androidTag?.split('mobile-v')[1]
 const tag = links.find(href => href.includes('/releases/tag/desktop-v'))
 const pinned = tag.split('desktop-v')[1]
 
+test('各平台独立固定到已核对的发布记录，部署说明和下载页使用同版服务端', () => {
+  const readme = readFileSync(new URL('../README.md', page), 'utf8')
+  const service = links.find(href => href.startsWith(repo + '/releases/tag/v'))
+  const version = service.split('/').at(-1)
+  for (const url of [service, tag, androidTag]) {
+    assert.ok(readme.includes('[' + url.split('/').at(-1) + '](' + url + ')'), url)
+  }
+  assert.ok(html.includes('href="' + service + '">服务端 ' + version + '</a>'))
+  assert.ok(deploy.includes('href="' + service + '">服务端 ' + version + '</a>'))
+  assert.ok(deploy.includes('保留部署包指定的 <code>' + version + '</code>'))
+  assert.ok(deploy.includes('<code>version</code> 应是 <code>' + version + '</code>'))
+  for (const format of ['FreeMind', 'MindManager', 'MindMup', '百度脑图']) {
+    assert.ok(guide.includes(format) && html.includes(format), format)
+  }
+})
+
 test('所有锚点、资源和文档存在，项目子路径不会退到站点根目录', () => {
   const images = [...css.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1])
   for (const [path, source] of [['index.html', html], ['guide.html', guide], ['deploy.html', deploy]]) {
