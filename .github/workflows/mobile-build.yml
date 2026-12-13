@@ -62,7 +62,7 @@ jobs:
           npm test
 
   android:
-    name: Build unsigned Android input
+    name: Build two ARM APKs and the universal fallback
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -81,7 +81,7 @@ jobs:
         run: |
           npm ci --no-fund --no-audit
           ./node_modules/.bin/expo prebuild --clean --platform android --no-install
-      - name: Remove Expo debug signing and build the release APK
+      - name: Remove Expo debug signing and build release APKs
         run: |
           python3 scripts/mobile/packages.py unsigned-android
           cd mobile/android
@@ -90,13 +90,14 @@ jobs:
           NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
             '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a :app:assembleRelease
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
-      - name: Transfer only the unsigned APK to a clean runner
+      - name: Stage all three unsigned APKs by native ABI
+        run: python3 scripts/mobile/packages.py stage-android
+      - name: Transfer only unsigned APKs to a clean runner
         id: transfer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: internal-unsigned-not-installable-${{ github.run_attempt }}
-          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: dist/unsigned/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -127,17 +128,35 @@ jobs:
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tools="$ANDROID_HOME/build-tools/37.0.0"
-          input="$RUNNER_TEMP/input/app-release-unsigned.apk"
-          [[ -s "$input" && ! -L "$input" ]]
-          if "$tools/apksigner" verify "$input" >/dev/null 2>&1; then
-            echo 'Refusing a pre-signed APK.' >&2
-            exit 1
-          fi
-          "$tools/aapt" dump badging "$input" > "$RUNNER_TEMP/badging"
-          grep -Fq "package: name='app.wmind.mobile' versionCode='$WMIND_BUILD_NUMBER' versionName='$VERSION'" "$RUNNER_TEMP/badging"
-          if grep -q '^application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
-          unzip -tqq "$input" assets/index.android.bundle
-          "$tools/zipalign" -P 16 -f 4 "$input" "$RUNNER_TEMP/aligned.apk"
+          for flavor in arm64-v8a armeabi-v7a release; do
+            input="$RUNNER_TEMP/input/$flavor.apk"
+            [[ -s "$input" && ! -L "$input" ]] || { echo "::error::Missing $flavor APK"; exit 1; }
+            if "$tools/apksigner" verify "$input" >/dev/null 2>&1; then
+              echo "::error::Refusing a pre-signed $flavor APK."
+              exit 1
+            fi
+            metadata="$RUNNER_TEMP/$flavor.badging"
+            "$tools/aapt" dump badging "$input" > "$metadata"
+            package="package: name='app.wmind.mobile' versionCode='$WMIND_BUILD_NUMBER' versionName='$VERSION'"
+            [[ "$(head -n 1 "$metadata")" == "$package"* ]] \
+              || { echo "::error::Invalid package name or version: $flavor"; exit 1; }
+            if grep -q '^application-debuggable' "$metadata"; then
+              echo "::error::Refusing debuggable $flavor APK."
+              exit 1
+            fi
+            native="$(grep '^native-code:' "$metadata" || true)"
+            echo "$flavor: $native"
+            if [[ "$flavor" == release ]]; then
+              [[ "$native" == "native-code: 'arm64-v8a' 'armeabi-v7a'" ||
+                 "$native" == "native-code: 'armeabi-v7a' 'arm64-v8a'" ]] \
+                || { echo '::error::Universal APK must contain exactly both ARM ABIs'; exit 1; }
+            else
+              [[ "$native" == "native-code: '$flavor'" ]] \
+                || { echo "::error::Wrong ABI for $flavor"; exit 1; }
+            fi
+            unzip -tqq "$input" assets/index.android.bundle
+            "$tools/zipalign" -P 16 -f 4 "$input" "$RUNNER_TEMP/aligned-$flavor.apk"
+          done
       - name: Sign with the pinned release identity
         shell: bash
         env:
@@ -161,43 +180,52 @@ jobs:
             echo 'Android signing certificate does not match Wmind.' >&2
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
-            --ks "$store" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --v4-signing-enabled false --out "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/aligned.apk"
+          for flavor in arm64-v8a armeabi-v7a release; do
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+              --ks "$store" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+              --v4-signing-enabled false --out "$RUNNER_TEMP/signed-$flavor.apk" "$RUNNER_TEMP/aligned-$flavor.apk"
+          done
       - name: Verify signature, certificate and APK alignment
         shell: bash
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/build-tools/37.0.0"
           fail() { echo "::error::$1" >&2; exit 1; }
-          report="$RUNNER_TEMP/certs"
-          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/signed.apk" \
-            || fail "APK alignment check failed (16 KiB native libraries)."
-          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk" \
-            | tee "$report" || fail "APK signature verification failed."
-          mapfile -t counts < <(grep -i '^Number of signers:' "$report")
-          [[ "${#counts[@]}" == 1 && "${counts[0]}" == 'Number of signers: 1' ]] \
-            || fail "Expected exactly one APK signer."
-          # Build Tools 37 reports 'V3.0 Signer:' instead of 'Signer #1'.
-          # Never match a public-key digest or select one of multiple certificates.
-          mapfile -t digests < <(grep -Fi 'certificate SHA-256 digest:' "$report")
-          [[ "${#digests[@]}" == 1 ]] || fail "Expected one certificate SHA-256 digest."
-          [[ "$CERT_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || fail "Malformed certificate pin."
-          grep -Eixq "(V3[.]0 Signer:|Signer #1) certificate SHA-256 digest: $CERT_SHA256" \
-            <<< "${digests[0]}" || fail "APK certificate does not match the pinned Wmind identity."
-          if grep -Eiq 'CN[[:blank:]]*=[[:blank:]]*Android[[:blank:]]+Debug' "$report"; then
-            fail "Refusing an Android debug certificate."
-          fi
+          for flavor in arm64-v8a armeabi-v7a release; do
+            echo "Verifying $flavor"
+            signed="$RUNNER_TEMP/signed-$flavor.apk"
+            report="$RUNNER_TEMP/certs"
+            "$tools/zipalign" -c -P 16 4 "$signed" \
+              || fail "APK alignment check failed (16 KiB native libraries)."
+            "$tools/apksigner" verify --verbose --print-certs "$signed" \
+              | tee "$report" || fail "APK signature verification failed."
+            mapfile -t counts < <(grep -i '^Number of signers:' "$report")
+            [[ "${#counts[@]}" == 1 && "${counts[0]}" == 'Number of signers: 1' ]] \
+              || fail "Expected exactly one APK signer."
+            # Build Tools 37 reports 'V3.0 Signer:' instead of 'Signer #1'.
+            # Never match a public-key digest or select one of multiple certificates.
+            mapfile -t digests < <(grep -Fi 'certificate SHA-256 digest:' "$report")
+            [[ "${#digests[@]}" == 1 ]] || fail "Expected one certificate SHA-256 digest."
+            [[ "$CERT_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || fail "Malformed certificate pin."
+            grep -Eixq "(V3[.]0 Signer:|Signer #1) certificate SHA-256 digest: $CERT_SHA256" \
+              <<< "${digests[0]}" || fail "APK certificate does not match the pinned Wmind identity."
+            if grep -Eiq 'CN[[:blank:]]*=[[:blank:]]*Android[[:blank:]]+Debug' "$report"; then
+              fail "Refusing an Android debug certificate."
+            fi
+            "$tools/aapt" dump badging "$signed" | cmp - "$RUNNER_TEMP/$flavor.badging" \
+              || fail "Package metadata changed during signing: $flavor"
+          done
           mkdir -p dist/android
           cd dist/android
-          apk="Wmind-$VERSION-android-release.apk"
-          mv "$RUNNER_TEMP/signed.apk" "$apk"
-          sha256sum "$apk" > SHA256SUMS
-      - name: Upload signed Android package
+          for flavor in arm64-v8a armeabi-v7a release; do
+            mv "$RUNNER_TEMP/signed-$flavor.apk" "Wmind-$VERSION-android-$flavor.apk"
+          done
+          sha256sum Wmind-*.apk > SHA256SUMS
+      - name: Upload both signed ARM APKs, universal fallback and checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Wmind-${{ needs.check.outputs.version }}-android-signed-${{ github.run_attempt }}
+          name: Wmind-${{ needs.check.outputs.version }}-android-signed-arm64-v8a-armeabi-v7a-universal-${{ github.run_attempt }}
           path: dist/android/
           compression-level: 0
           if-no-files-found: error

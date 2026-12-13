@@ -76,18 +76,51 @@ module.exports = ({config}) => ({
             with self.assertRaises(ValueError):
                 packages.metadata(mobile, env)
 
-    def test_expo_debug_signing_removed_only_for_release(self):
+    def test_expo_splits_keep_identical_versions_and_remove_only_release_signing(self):
         debug = "debug {\n    signingConfig signingConfigs.debug\n}\n"
         release = "release {\n    // Caution!\n    signingConfig signingConfigs.debug\n}\n"
+        source = ("android {\n    defaultConfig { versionCode 15 }\n    buildTypes {\n"
+                  + debug + release + "    }\n    packagingOptions {\n        jniLibs {\n"
+                  "            useLegacyPackaging false\n        }\n    }\n}\n")
         gradle = self.root / "build.gradle"
-        gradle.write_text(debug + release)
+        gradle.write_text(source)
         packages.unsigned_android(gradle)
-        self.assertEqual(gradle.read_text(), debug + "release {\n    // Caution!\n}\n")
-        for drift in (debug, release * 2, release.replace(".debug", ".other")):
+        actual = gradle.read_text()
+        self.assertIn(debug, actual)
+        self.assertEqual(actual.count("signingConfig signingConfigs.debug"), 1)
+        self.assertIn('include "arm64-v8a", "armeabi-v7a"', actual)
+        self.assertIn("universalApk true", actual)
+        self.assertIn("versionCode 15", actual)
+        self.assertNotIn("versionCodeOverride", actual)
+        for drift in (source.replace(release, ""), source + release, source.replace(".debug", ".other"),
+                      source + "splits {}", source + "abiFilters", source.replace("jniLibs", "unknown")):
             gradle.write_text(drift)
             with self.assertRaises(ValueError):
                 packages.unsigned_android(gradle)
             self.assertEqual(gradle.read_text(), drift)
+
+    def test_stage_uses_native_libraries_not_filenames(self):
+        source = self.root / "release"
+        source.mkdir()
+        output = self.root / "staged"
+
+        def build(name, *abis):
+            with zipfile.ZipFile(source / f"{name}-unsigned.apk", "w") as apk:
+                for abi in abis:
+                    apk.writestr(f"lib/{abi}/libhermesvm.so", b"test")
+
+        build("a", "arm64-v8a")
+        build("b", "armeabi-v7a")
+        for third in ((), ("arm64-v8a",), ("arm64-v8a", "armeabi-v7a", "x86_64")):
+            build("c", *third)
+            with self.assertRaises(ValueError):
+                packages.stage_android(source, output)
+            self.assertFalse(output.exists())
+        build("c", "arm64-v8a", "armeabi-v7a")
+        packages.stage_android(source, output)
+        for before, after in (("a", "arm64-v8a"), ("b", "armeabi-v7a"), ("c", "release")):
+            self.assertEqual((source / f"{before}-unsigned.apk").read_bytes(),
+                             (output / f"{after}.apk").read_bytes())
 
     def device_app(self):
         app = self.root / "Wmind.app"
@@ -191,14 +224,23 @@ class SigningTests(unittest.TestCase):
             tools = root / "build-tools" / "37.0.0"
             tools.mkdir(parents=True)
             for name, script in [
-                ("aapt", "echo \"$BADGING\""),
+                ("aapt", """
+echo "$BADGING"
+case "$3" in
+  *arm64-v8a.apk) echo "native-code: 'arm64-v8a'" ;;
+  *armeabi-v7a.apk) echo "native-code: '$ABI32'" ;;
+  *release.apk) echo "native-code: 'arm64-v8a' 'armeabi-v7a'$EXTRA_ABI" ;;
+esac
+if [[ $3 == *signed-release.apk && $CHANGED == yes ]]; then echo tampered; fi
+"""),
                 ("keytool", "printf fixture-cert"),
                 ("zipalign", 'exit "$ALIGN_STATUS"'),
                 ("apksigner", """
 if [[ $1 = sign ]]; then
   [[ -s $3 && $SIGN_OK = yes ]] || exit 1
-  printf signed > "$RUNNER_TEMP/signed.apk"
+  printf signed > "${@: -2:1}"
 elif [[ $2 = --verbose ]]; then
+  if [[ $4 == *signed-release.apk && $WRONG_CERT == yes ]]; then DIGEST=invalid; fi
   echo "Number of signers: $COUNT"
   echo "$LABEL certificate DN: CN=$SIGNER"
   echo "$LABEL certificate SHA-256 digest: $DIGEST"
@@ -213,11 +255,14 @@ fi"""),
                 target.write_text("#!/bin/bash\n" + script + "\n")
                 target.chmod(0o755)
             (root / "input").mkdir()
-            with zipfile.ZipFile(root / "input" / "app-release-unsigned.apk", "w") as apk:
-                apk.writestr("assets/index.android.bundle", b"bundled")
+            flavors = ("arm64-v8a", "armeabi-v7a", "release")
+            for flavor in flavors:
+                with zipfile.ZipFile(root / "input" / f"{flavor}.apk", "w") as apk:
+                    apk.writestr("assets/index.android.bundle", b"bundled")
             env = dict(
                 PATH=f"{tools}:/usr/bin:/bin", ANDROID_HOME=tmp, RUNNER_TEMP=tmp,
                 VERSION="2.9.9", WMIND_BUILD_NUMBER="15", SIGNER="Wmind", SIGN_OK="yes",
+                ABI32="armeabi-v7a",
                 BADGING="package: name='app.wmind.mobile' versionCode='15' versionName='2.9.9'",
                 CERT_SHA256=hashlib.sha256(b"fixture-cert").hexdigest(),
             )
@@ -238,6 +283,8 @@ fi"""),
             self.assertFalse(succeeds(self.validate, VERSION="2.9.8"))
             self.assertFalse(succeeds(self.validate, WMIND_BUILD_NUMBER="16"))
             self.assertFalse(succeeds(self.validate, BADGING=env["BADGING"] + "\napplication-debuggable"))
+            self.assertFalse(succeeds(self.validate, ABI32="arm64-v8a"))
+            self.assertFalse(succeeds(self.validate, EXTRA_ABI=" 'x86_64'"))
             self.assertTrue(succeeds(self.validate))
             for name in dummy:
                 self.assertFalse(succeeds(self.sign, **{**dummy, name: ""}))
@@ -247,6 +294,7 @@ fi"""),
             for bad in (
                 dict(SIGNER="Android Debug"), dict(COUNT="2"), dict(LABEL="Signer #2"),
                 dict(ALIGN_STATUS="1"), dict(VERIFY_STATUS="1"),
+                dict(WRONG_CERT="yes"), dict(CHANGED="yes"),
                 dict(DIGEST="0" * 64), dict(DIGEST=env["DIGEST"] + "abc"),
                 dict(EXTRA="Number of signers: 1"),
                 dict(EXTRA="Signer #2 certificate SHA-256 digest: " + env["DIGEST"]),
@@ -258,7 +306,12 @@ fi"""),
             self.assertTrue(succeeds(self.sign, **dummy))
             self.assertTrue(succeeds(self.verify, LABEL="Signer #1"))
             files = {p.name for p in (root / "dist/android").iterdir()}
-            self.assertEqual(files, {"Wmind-2.9.9-android-release.apk", "SHA256SUMS"})
+            names = {f"Wmind-2.9.9-android-{flavor}.apk" for flavor in flavors}
+            self.assertEqual(files, names | {"SHA256SUMS"})
+            sums = (root / "dist/android/SHA256SUMS").read_text().splitlines()
+            self.assertEqual(len(sums), 3)
+            self.assertEqual({row.split()[1] for row in sums}, names)
+            subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=root / "dist/android", check=True)
 
 
 if __name__ == "__main__":

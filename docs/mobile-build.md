@@ -6,8 +6,12 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `Wmind-X.Y.Z-android-release.apk` | 正式证书签名的 Android 安装包，支持 arm64-v8a 和 armeabi-v7a |
+| `Wmind-X.Y.Z-android-arm64-v8a.apk` | 支持 64 位 ARM 的安卓设备，优先选择 |
+| `Wmind-X.Y.Z-android-armeabi-v7a.apk` | 仅支持 32 位 ARM 的安卓设备 |
+| `Wmind-X.Y.Z-android-release.apk` | 包含上述两种架构。无法确认设备架构或使用旧版更新器时选此包 |
 | `Wmind-X.Y.Z-ios-unsigned.ipa` | 仅手动选中 iOS 时生成的 iPhone/iPad 真机包，**未签名，不能直接安装**。须用自己的 Apple 签名身份、与应用 ID 匹配的描述文件和适用的设备授权重新签名，包含内嵌框架。 |
+
+三个 Android 文件均为可独立安装的完整应用，不需要拼接。它们来自同一轮 [Gradle ABI 构建](https://developer.android.com/build/configure-apk-splits)，使用相同的应用 ID、版本、构建号和正式签名，附一份含三个条目的 `SHA256SUMS`。签名前检查实际原生架构，签名后再次比对元数据并逐一验签；任一文件缺失或不符则拒绝交付全部 APK。
 
 `internal-unsigned-not-installable-*` 仅在 Android 构建和签名任务之间传递，保留 1 天，不是交付包。工作流不直接发布 GitHub Release，不调用 EAS 或应用商店。公开发布前须另行核对签名和校验和。
 
