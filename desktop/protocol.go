@@ -63,6 +63,17 @@ func (l *localInstance) serveApp(w http.ResponseWriter, r *http.Request) {
 	// 再按原路径范围注入壳与媒体令牌。后端的 Bearer 校验保持不变。
 	req := r.Clone(r.Context())
 	req.Header.Del("Cookie")
+	// After verifying the app origin above, adapt the WebView request to the
+	// native-only cloud transport. Never weaken the server's mixed-mode guard.
+	const devices = "/desktop/remote-api/auth/sessions"
+	if req.URL.Path == devices || strings.HasPrefix(req.URL.Path, devices+"/") {
+		req.Header.Del("Origin")
+		for key := range req.Header {
+			if strings.HasPrefix(strings.ToLower(key), "sec-fetch-") {
+				delete(req.Header, key)
+			}
+		}
+	}
 	req.AddCookie(&http.Cookie{Name: localserver.CookieName, Value: l.ShellToken})
 	if strings.HasPrefix(req.URL.Path, "/uploads/") && l.MediaToken != "" {
 		req.AddCookie(&http.Cookie{Name: "wmind_media", Value: l.MediaToken})

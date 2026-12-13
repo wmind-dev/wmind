@@ -64,6 +64,7 @@ func Handler(client *cloud.Client, serverURL, prefix, targetPrefix string, log *
 		req.URL.Path = targetPrefix + "/" + rest
 		req.URL.RawPath = ""
 		req.Header.Del("Cookie")
+		req.Header.Del("Authorization")
 		req.Header.Set("X-Wmind-Client", "desktop")
 		if token := client.Session().AccessToken; token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
@@ -167,7 +168,7 @@ func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil || resp.StatusCode != http.StatusUnauthorized {
 		return resp, err
 	}
-	if err := t.client.Refresh(req.Context()); err != nil {
+	if err := t.client.RefreshAfter(req.Context(), strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer ")); err != nil {
 		t.log.Warn("remote api: token refresh failed", "err", err)
 		return resp, nil
 	}

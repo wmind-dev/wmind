@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/woliubang256/wmind/backend/internal/auth"
 	"github.com/woliubang256/wmind/backend/internal/config"
 	"github.com/woliubang256/wmind/backend/internal/domain"
 	"github.com/woliubang256/wmind/backend/internal/migrate"
@@ -48,28 +47,6 @@ func TestEnsureUserIsIdempotent(t *testing.T) {
 	}
 	if second.UID != first.UID {
 		t.Fatalf("应当是同一个用户: %s != %s", second.UID, first.UID)
-	}
-}
-
-// 本地令牌必须能被后端的鉴权链路解析，否则窗口里的每个请求都会 401。
-func TestTokenIsAcceptedByIssuer(t *testing.T) {
-	secrets := &Secrets{JWTSecret: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
-	user := &domain.User{UID: "user-1", Role: domain.RoleAdmin}
-
-	token, err := Token(secrets.JWTSecret, user)
-	if err != nil {
-		t.Fatalf("签发失败: %v", err)
-	}
-	issuer, err := auth.NewTokenIssuer(secrets.JWTSecret, accessTokenTTL)
-	if err != nil {
-		t.Fatalf("构造签发器失败: %v", err)
-	}
-	claims, err := issuer.Parse(token)
-	if err != nil {
-		t.Fatalf("解析失败: %v", err)
-	}
-	if claims.Subject != user.UID || claims.Role != string(domain.RoleAdmin) {
-		t.Fatalf("声明不符合预期: %+v", claims)
 	}
 }
 

@@ -25,6 +25,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -655,7 +656,7 @@ func (c *Client) send(ctx context.Context, method, path string, body, out any, a
 	}
 	// 明确的 UA：默认的 `Go-http-client/1.1` 会被部分 WAF 直接拦掉（浏览器能开、
 	// 客户端打不开就是这类原因）。
-	req.Header.Set("User-Agent", "WmindDesktop")
+	req.Header.Set("User-Agent", "WmindDesktop ("+runtime.GOOS+")")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Wmind-Client", "desktop")
 	if contentType != "" {

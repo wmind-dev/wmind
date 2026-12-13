@@ -309,7 +309,10 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 	var syncStore *syncstate.Store
 	var sourceStore *mapsource.Store
 	var localDB *sql.DB
-	app, err := bootstrap.New(ctx, localmode.Config(paths, secrets), bootstrap.Options{
+	cfg := localmode.Config(paths, secrets)
+	// Only the embedded shell has no interactive login or refresh flow.
+	cfg.Auth.AccessTTL = localmode.AccessTokenTTL
+	app, err := bootstrap.New(ctx, cfg, bootstrap.Options{
 		Logger: logger, Quiet: true,
 		Prepare: func(ctx context.Context, db *sql.DB) error {
 			if err := syncstate.Prepare(ctx, db); err != nil {
@@ -336,21 +339,17 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 		app.Close()
 		return nil, err
 	}
-	// 媒体会话：/uploads 的鉴权只认 refresh token 派生的媒体令牌，而本地模式
-	// 没有登录。这里替本机用户签发一次会话，在进程内按路径给媒体请求附上 cookie。
-	mediaToken := ""
-	if session, err := app.Auth.IssueLocalSession(ctx, user, service.SessionMeta{Platform: "desktop"}); err != nil {
-		logger.Warn("local media session failed; thumbnails and images will not load", "err", err)
-	} else if token, err := app.Auth.MediaToken(session); err != nil {
-		logger.Warn("local media token failed; thumbnails and images will not load", "err", err)
-	} else {
-		mediaToken = token
-	}
-
-	accessToken, err := localmode.Token(secrets.JWTSecret, user)
+	// Offline API and media credentials must belong to the same local session.
+	session, err := app.Auth.IssueLocalSession(ctx, user, service.SessionMeta{Platform: "desktop"})
 	if err != nil {
 		app.Close()
-		return nil, fmt.Errorf("issue local access token: %w", err)
+		return nil, fmt.Errorf("issue local session: %w", err)
+	}
+	accessToken := session.AccessToken
+	mediaToken, err := app.Auth.MediaToken(session)
+	if err != nil {
+		app.Close()
+		return nil, fmt.Errorf("issue local media token: %w", err)
 	}
 
 	shellToken, err := newToken()
@@ -423,6 +422,11 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 			mcpManager.Stop()
 			stopSync()
 			<-syncDone
+			closeCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			if err := app.Auth.Logout(closeCtx, session.RefreshToken); err != nil {
+				logger.Warn("local session cleanup failed", "err", err)
+			}
 			app.Close()
 		},
 	}, nil

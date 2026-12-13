@@ -29,6 +29,7 @@ type SessionMeta struct {
 	// Only rotation can carry a previous family through issuance.
 	sessionID string
 	startedAt time.Time
+	local     bool
 }
 
 // DesktopRefreshTTL permits restoring a native session after days offline.
@@ -513,6 +514,7 @@ func (s *AuthService) IssueLocalSession(ctx context.Context, user *domain.User, 
 	if user == nil || user.UID == "" {
 		return nil, apperr.New(apperr.CodeAuthTokenInvalid, "")
 	}
+	meta.local = true
 	return s.issueSession(ctx, user, meta)
 }
 
@@ -579,6 +581,10 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 	ttl := s.refreshTTL
 	if platform == "desktop" {
 		ttl = DesktopRefreshTTL
+	}
+	// Only IssueLocalSession can opt in to the embedded shell's lifetime.
+	if meta.local && s.issuer.TTL() > ttl {
+		ttl = s.issuer.TTL()
 	}
 	expiresAt := now.Add(ttl)
 	if _, err := s.tokens.Create(ctx, domain.CreateRefreshTokenInput{

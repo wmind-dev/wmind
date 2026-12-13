@@ -30,12 +30,12 @@ const LocalEmail = "local@wmind.local"
 // LocalUsername 是本地用户的用户名。
 const LocalUsername = "local"
 
-// accessTokenTTL 是本地访问令牌的有效期。
+// AccessTokenTTL 是本地访问令牌的有效期。
 //
 // 本地模式没有登录页，令牌只在进程启动时签发一次并注入页面。取十年是为了
 // 让「长期开着窗口的用户」不会因为令牌过期被踢回登录页——刷新链路在桌面
 // 本地模式里没有意义（没有远端会话）。
-const accessTokenTTL = 10 * 365 * 24 * time.Hour
+const AccessTokenTTL = 10 * 365 * 24 * time.Hour
 
 // Paths 是本地模式的数据目录。
 type Paths struct {
@@ -174,16 +174,6 @@ func EnsureUser(ctx context.Context, repo domain.UserRepo, now time.Time) (*doma
 		return nil, fmt.Errorf("create local user: %w", err)
 	}
 	return created, nil
-}
-
-// Token 为本地用户签发访问令牌。
-func Token(secret string, user *domain.User) (string, error) {
-	issuer, err := auth.NewTokenIssuer(secret, accessTokenTTL)
-	if err != nil {
-		return "", err
-	}
-	token, _, err := issuer.Issue(user.UID, string(user.Role))
-	return token, err
 }
 
 func randomPassword() (string, error) {
