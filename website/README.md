@@ -10,16 +10,13 @@
 - 保留完整的 `public/` 即可离线读两份指南、查看示例和切换布局；下载软件和打开 GitHub 链接仍需联网。本地文件或 HTTP 预览不会查询 API。
 - 从仓库根目录运行 `node --test website/site.test.mjs` 检查资源、文档链接、安装包和更新逻辑。测试使用本地样本，不调用 GitHub 或下载安装包。
 
-## 手动部署到 GitHub Pages（可选）
+## 部署到 GitHub Pages
 
-本目录里的 `pages.yml.example` 是**未启用的示例**。不改变任何平台的发布流程，也不随代码提交、标签或 Release 自动部署。
+1. 在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。本项目默认地址为 [https://woliubang256.github.io/wmind/](https://woliubang256.github.io/wmind/)。
+2. 向 `main` 推送 `website/public/**` 或 [Pages 工作流](../.github/workflows/pages.yml) 的改动会自动测试和部署。手动重试可在 **Actions → Publish Wmind website → Run workflow** 选择 `main`。其他分支、PR、版本标签和 Release 不会部署官网。
+3. 在部署作业的 **github-pages** 环境打开实际网址，确认首页截图、使用说明、部署指南和下载入口都能正常打开。更新固定下载链接前先核实各平台已发布的附件。
 
-1. 在准备公开网站时，先确认不会覆盖仓库已有的 Pages 站点。到仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
-2. 把模板复制到仓库的 `.github/workflows/pages.yml`，随网站源码提交到默认分支。
-3. 进入 **Actions → Publish Wmind website → Run workflow**，选择默认分支，手动执行。
-4. 打开部署作业给出的地址，检查页面、两张截图、下载链接和自托管文档。项目站点的默认地址通常是 `https://<账号>.github.io/<仓库名>/`。更新静态内容后再次手动执行即可。
-
-工作流只上传 `website/public/`，不上传仓库根目录、开发笔记、测试、部署模板或服务器配置。参见 [GitHub Pages 自定义工作流文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+构建作业只读检出，不保留 Git 凭据；站点测试和链接安全检查通过后，只打包 `website/public/`，不上传测试、文档源或其他项目代码。不要在该目录放私有文件或符号链接。部署作业只使用 Pages 写权限和 OIDC 令牌，无需另配访问令牌。参见 [GitHub Pages 自定义工作流文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
 
 ## 更新下载与图片
 
