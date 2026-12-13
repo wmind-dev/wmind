@@ -50,7 +50,7 @@ export function useTemplateCreate({ beforeNavigate }: UseTemplateCreateOptions =
     networkMode: 'always',
     retry: false,
     mutationFn: async (item: BuiltinTemplate | TemplateSummary) => {
-      if ('skeleton' in item) {
+      if ('nameKey' in item) {
         // 不能复用预览实例，否则重试或连续选同一模板时会把相同的节点 ID 写入新图。
         const doc = buildTemplateDocument(item, t);
         return createMapFrom(doc.title, doc);

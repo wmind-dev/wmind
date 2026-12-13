@@ -1,6 +1,7 @@
-import { createBubbleSheet, isBubbleSheet } from '@/editor/model/bubble';
+import { createDiagramExample } from './diagram-examples';
+import { isBubbleSheet } from '@/editor/model/bubble';
 import { Section } from './panel/controls';
-import { createFlowchartSheet, isFlowchart } from '@/editor/model/flowchart';
+import { isFlowchart } from '@/editor/model/flowchart';
 import { addFlowNodeCommand } from '@/editor/commands/flowchart';
 import { FlowchartTools } from './panel/flowchart-tools';
 /**
@@ -910,15 +911,8 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
     setPanelOpen(true);
     setPanelTab('style');
   };
-  const addFlowchart = () => addDiagram(createFlowchartSheet(t('editor.flow.title'), {
-    start: t('editor.flow.start'), process: t('editor.flow.process'), decision: t('editor.flow.decision'),
-    revise: t('editor.flow.revise'), end: t('editor.flow.end'), yes: t('editor.flow.yes'), no: t('editor.flow.no'),
-  }));
-
-  const addBubble = () => addDiagram(createBubbleSheet(t('editor.bubble.title'), t('editor.bubble.center'), [
-    t('editor.bubble.body'), t('editor.bubble.taste'), t('editor.bubble.acidity'),
-    t('editor.bubble.finish'), t('editor.bubble.texture'), t('editor.bubble.aroma'),
-  ]));
+  const addFlowchart = () => addDiagram(createDiagramExample('flow', t));
+  const addBubble = () => addDiagram(createDiagramExample('bubble', t));
 
   const [sheetClipboard, setSheetClipboard] = useState<Sheet | null>(null);
   const copySheet = (id: string) => {

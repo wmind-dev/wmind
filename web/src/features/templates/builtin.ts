@@ -13,6 +13,7 @@
  */
 
 import type { TFunction } from 'i18next';
+import { createDiagramExample, diagramSearchTerms, type DiagramKind } from '@/features/editor/diagram-examples';
 import { createDocument, createTopic } from '@/editor/model/create';
 import { themeById } from '@/editor/theme/palettes';
 import type { StructureClass, Topic, WmindDocument } from '@/editor/model/types';
@@ -28,17 +29,16 @@ interface SkeletonNode {
 export const TEMPLATE_CATEGORIES = ['basic', 'work', 'education', 'analysis', 'knowledge', 'life'] as const;
 export type TemplateCategory = typeof TEMPLATE_CATEGORIES[number];
 
-export interface BuiltinTemplate {
+export type BuiltinTemplate = {
   category: TemplateCategory;
   /** 稳定标识，同时用作 React key 与埋点。 */
   uid: string;
-  /** `templates.builtin.*` 下的名字键。 */
+  /** 普通模板和图形示例复用各自的界面名字键。 */
   nameKey: string;
   structure: StructureClass;
   /** 默认配色（palettes.json 里的 id）。 */
   paletteId: string;
-  skeleton: SkeletonNode;
-}
+} & ({ skeleton: SkeletonNode } | { diagram: DiagramKind });
 
 /** 快速造一棵「N 个一级分支、每支 M 个要点」的树。 */
 function branches(count: number, childrenPer: number, childKey = 'point'): SkeletonNode[] {
@@ -77,6 +77,22 @@ export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
     structure: 'mindmap',
     paletteId: 'vivid-dawn',
     skeleton: { key: 'topic', children: branches(4, 2) },
+  },
+  {
+    category: 'basic',
+    uid: 'flowchart',
+    nameKey: 'editor.flow.title',
+    diagram: 'flow',
+    structure: 'mindmap',
+    paletteId: 'vivid-dawn',
+  },
+  {
+    category: 'basic',
+    uid: 'bubble',
+    nameKey: 'editor.bubble.title',
+    diagram: 'bubble',
+    structure: 'mindmap',
+    paletteId: 'vivid-dawn',
   },
   {
     category: 'basic',
@@ -291,7 +307,9 @@ function sampleTitle(t: TFunction, node: SkeletonNode) {
 
 /** 搜索只走骨架文案，不为视口外的卡片分配文档和节点 ID。 */
 export function templateSearchText(def: BuiltinTemplate, t: TFunction): string {
-  const titles = [t(def.nameKey), t(`templates.tab.${def.category}`), t(`editor.structures.${def.structure}`)];
+  const titles = [t(def.nameKey), t(`templates.tab.${def.category}`)];
+  if ('diagram' in def) return titles.concat(diagramSearchTerms(def.diagram, t)).join(' ').toLowerCase();
+  titles.push(t(`editor.structures.${def.structure}`));
   function visit(node: SkeletonNode) {
     titles.push(sampleTitle(t, node));
     node.children?.forEach(visit);
@@ -320,6 +338,10 @@ export function buildTemplateDocument(def: BuiltinTemplate, t: TFunction): Wmind
     structure: def.structure,
     theme: themeById(def.paletteId),
   });
+  if ('diagram' in def) {
+    document.sheets = [createDiagramExample(def.diagram, t)];
+    return document;
+  }
   const sheet = document.sheets[0];
   if (sheet) {
     sheet.title = t('editor.sheets.defaultTitle', { index: 1 });

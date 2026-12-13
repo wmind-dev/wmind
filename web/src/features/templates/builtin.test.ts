@@ -15,9 +15,10 @@ import { exportMarkdown, exportOpml } from '@/editor/export/text';
 import { buildXmind } from '@/editor/export/xmind';
 import { importRegistry } from '@/editor/import/builtins';
 import { layoutMindmap } from '@/editor/layout/mindmap';
-import type { Topic } from '@/editor/model/types';
+import type { Sheet, Topic } from '@/editor/model/types';
+import { findTopic } from '@/editor/model/traverse';
 import { createEditorStore } from '@/editor/store/editor-store';
-import { BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES, asStructureClass, buildTemplateDocument } from './builtin';
+import { BUILTIN_TEMPLATES, TEMPLATE_CATEGORIES, asStructureClass, buildTemplateDocument, templateSearchText } from './builtin';
 
 const STRUCTURES = new Set([
   'mindmap', 'logic-right', 'logic-left', 'org-chart', 'tree-right',
@@ -40,7 +41,8 @@ describe('内置模板', () => {
     expect(document.theme.centralTopic?.fill).toBe('#FFFFFF');
   });
   it('基础类一一覆盖布局，场景类各有实用示例，uid 不重复', () => {
-    const basic = BUILTIN_TEMPLATES.filter((def) => def.category === 'basic');
+    const basic = BUILTIN_TEMPLATES.filter((def) => def.category === 'basic' && 'skeleton' in def);
+    expect(BUILTIN_TEMPLATES.flatMap((def) => 'diagram' in def ? [def.diagram] : [])).toEqual(['flow', 'bubble']);
     expect(new Set(basic.map((def) => def.structure))).toEqual(STRUCTURES);
     expect(basic).toHaveLength(STRUCTURES.size);
     expect(new Set(BUILTIN_TEMPLATES.map((def) => def.uid)).size).toBe(BUILTIN_TEMPLATES.length);
@@ -64,7 +66,7 @@ describe('内置模板', () => {
     expect(buildTemplateDocument(def, i18n.t.bind(i18n)).theme.id).toBe(def.paletteId);
   });
 
-  it.each(BUILTIN_TEMPLATES.map((def) => [def.uid, def] as const))('%s：至少三层，且每层都有文案', (_uid, def) => {
+  it.each(BUILTIN_TEMPLATES.filter((def) => 'skeleton' in def).map((def) => [def.uid, def] as const))('%s：至少三层，且每层都有文案', (_uid, def) => {
     const document = buildTemplateDocument(def, i18n.t.bind(i18n));
     const root = document.sheets[0]?.rootTopic;
     expect(root?.title.length).toBeGreaterThan(0);
@@ -78,7 +80,7 @@ describe('内置模板', () => {
   });
 
   it('骨架用到的文案键在中英两种语言里都存在', () => {
-    const keys = new Set(BUILTIN_TEMPLATES.flatMap((def) => skeletonKeys(def.skeleton)));
+    const keys = new Set(BUILTIN_TEMPLATES.flatMap((def) => 'skeleton' in def ? skeletonKeys(def.skeleton) : []));
     for (const language of ['zh-CN', 'en-US']) {
       for (const key of keys) {
         const value = i18n.getResource(language, 'translation', `templates.sample.${key}`);
@@ -122,6 +124,14 @@ function flatten(topic: Topic): Topic[] {
   return [topic, ...topic.children.attached.flatMap(flatten)];
 }
 
+function topics(sheet: Sheet) {
+  return [sheet.rootTopic, ...sheet.floatingTopics].flatMap(flatten);
+}
+
+function sheetIds(sheet: Sheet) {
+  return [sheet.id, ...topics(sheet).map((topic) => topic.id), ...sheet.relationships.map((edge) => edge.id)];
+}
+
 function outline(topic: Topic): unknown {
   return [topic.title, topic.children.attached.map(outline)];
 }
@@ -133,12 +143,19 @@ describe.each(['zh-CN', 'en-US'])('%s 模板实际内容', (language) => {
     const doc = parseDocument(buildTemplateDocument(def, t)).document;
     const sheet = doc.sheets[0]!;
     const original = preview.sheets[0]!;
-    const ids = new Set([preview.id, original.id, ...flatten(original.rootTopic).map((topic) => topic.id)]);
-    const nodes = flatten(sheet.rootTopic);
-    const createdIds = [doc.id, sheet.id, ...nodes.map((topic) => topic.id)];
+    const ids = new Set([preview.id, ...sheetIds(original)]);
+    const nodes = topics(sheet);
+    const createdIds = [doc.id, ...sheetIds(sheet)];
     expect(createdIds.some((id) => ids.has(id))).toBe(false);
     expect(new Set(createdIds).size).toBe(createdIds.length);
-    expect(sheet.title).toBe(t('editor.sheets.defaultTitle', { index: 1 }));
+    expect(sheet.title).toBe('diagram' in def ? doc.title : t('editor.sheets.defaultTitle', { index: 1 }));
+    if ('diagram' in def) {
+      const search = templateSearchText(def, t);
+      expect(search).not.toMatch(/editor\.|templates\./);
+      for (const node of nodes) expect(search).toContain(node.title.toLowerCase());
+      expect(sheet.extensions).toEqual([{ type: 'wmind.' + def.uid, version: 1 }]);
+      expect(sheet.floatingTopics.map(outline)).toEqual(original.floatingTopics.map(outline));
+    }
     expect(outline(sheet.rootTopic)).toEqual(outline(original.rootTopic));
     for (const title of [doc.title, sheet.title, ...nodes.map((node) => node.title)]) {
       expect(title.trim()).not.toBe('');
@@ -151,10 +168,11 @@ describe.each(['zh-CN', 'en-US'])('%s 模板实际内容', (language) => {
     expect(layout.boxes.size).toBe(nodes.length);
     expect(context.sheets[0]!.layout.bounds).toEqual(layout.bounds);
     const store = createEditorStore({ doc });
-    const branch = sheet.rootTopic.children.attached[0]!;
+    const branch = sheet.rootTopic.children.attached[0] ?? sheet.floatingTopics[0]!;
     store.getState().dispatch(renameTopicCommand(branch.id, 'Revision'));
-    expect(store.getState().doc.sheets[0]!.rootTopic.children.attached[0]!.title).toBe('Revision');
+    expect(findTopic(store.getState().doc, branch.id)!.topic.title).toBe('Revision');
     store.getState().undo();
+    expect(findTopic(store.getState().doc, branch.id)!.topic.title).toBe(branch.title);
     expect(outline(store.getState().doc.sheets[0]!.rootTopic)).toEqual(outline(original.rootTopic));
 
     const files = {
@@ -165,8 +183,18 @@ describe.each(['zh-CN', 'en-US'])('%s 模板实际内容', (language) => {
     for (const [extension, bytes] of Object.entries(files)) {
       const imported = importRegistry.run({ fileName: `template.${extension}`, bytes });
       const result = imported.document.sheets[0]!;
-      expect(outline(result.rootTopic), extension).toEqual(outline(sheet.rootTopic));
-      if (extension === 'xmind') expect(result.structure).toBe(def.structure);
+      if (def.uid === 'flowchart' && extension !== 'xmind') {
+        // Markdown 和 OPML 无法表示有向回路，至少要留住每个流程框的文字。
+        const titles = imported.document.sheets.flatMap(topics).map((node) => node.title);
+        expect(titles, extension).toEqual(expect.arrayContaining(nodes.map((node) => node.title)));
+      } else {
+        expect(outline(result.rootTopic), extension).toEqual(outline(sheet.rootTopic));
+      }
+      if (extension === 'xmind') {
+        expect(result.structure).toBe(def.structure);
+        expect(result.extensions).toEqual(sheet.extensions);
+        expect(result.floatingTopics.map(outline)).toEqual(sheet.floatingTopics.map(outline));
+      }
     }
   });
 });

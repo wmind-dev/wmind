@@ -118,7 +118,7 @@ export function TemplateLibrary({ create, compact, mineActions }: LibraryProps) 
             {builtins.map(({ def }) => (
               <TemplateCard
                 key={def.uid} title={t(def.nameKey)} disabled={create.busy}
-                structure={t(`editor.structures.${def.structure}`)}
+                structure={'diagram' in def ? undefined : t(`editor.structures.${def.structure}`)}
                 onPick={() => create.pick(def)}
                 onPreview={() => { create.clearError(); setPreview(def); setActualSize(false); }}
                 preview={<TemplatePreview def={def} />}

@@ -29,6 +29,8 @@ const USER = makeUser('tpl');
 /** 期望：模板名 → 它应该落到编辑器里的结构值。 */
 const EXPECTED = [
   ['思维导图', 'mindmap'],
+  ['流程图', 'mindmap'],
+  ['气泡图', 'mindmap'],
   ['逻辑图', 'logic-right'],
   ['括号图', 'brace'],
   ['组织架构图', 'org-chart'],
@@ -93,7 +95,7 @@ async function main() {
     await dialog.getByText('还没有自己的模板').waitFor();
     check('IE-TPL-03 Esc 只关预览，不创建导图，可继续切换我的模板', posts.length === 0);
 
-    for (const [name, size] of [['工作', 3], ['教育', 2], ['分析', 2], ['知识', 2], ['生活', 2], ['基础', 9]]) {
+    for (const [name, size] of [['工作', 3], ['教育', 2], ['分析', 2], ['知识', 2], ['生活', 2], ['基础', 11]]) {
       await dialog.getByRole('tab', { name }).click();
       check(`IE-TPL-04 「${name}」筛选`, await cards(dialog).count() === size);
     }
@@ -111,6 +113,8 @@ async function main() {
       await card.scrollIntoViewIfNeeded();
       await card.locator('svg text').first().waitFor();
       const expected = await text(card);
+      const arrows = '[data-relationship-end="end"]';
+      const previewArrows = await card.locator(arrows).count();
       const rootId = await card.locator('g.wmind-topic').first().getAttribute('data-topic-id');
       if (created.length === 0) {
         await card.evaluate((el) => { el.click(); el.click(); });
@@ -120,7 +124,17 @@ async function main() {
       await page.waitForURL((url) => url.pathname.startsWith('/maps/'), { timeout: 30000 });
       await page.locator('main g.wmind-topic[aria-level]').first().waitFor();
       const uid = page.url().split('/maps/')[1].split(/[?#]/)[0];
-      const actual = (await api(`/maps/${uid}`, { token })).data.document.sheets[0].structure;
+      const sheet = (await api(`/maps/${uid}`, { token })).data.document.sheets[0];
+      const actual = sheet.structure;
+      if (name === '流程图') {
+        check('流程图预览和画布都有五条有向连线，保存后仍是流程图', previewArrows === 5
+          && await page.locator('main').locator(arrows).count() === 5 && sheet.relationships.length === 5
+          && sheet.extensions.some((ext) => ext.type === 'wmind.flowchart' && ext.version === 1));
+      }
+      if (name === '气泡图') {
+        check('气泡图带有六个分支，保存后仍是气泡图', sheet.rootTopic.children.attached.length === 6
+          && sheet.extensions.some((ext) => ext.type === 'wmind.bubble' && ext.version === 1));
+      }
       const content = await text(page.locator('main'));
       created.push({ name, structure, actual, uid });
       check(`IE-TPL-07 「${name}」预览与编辑器一致，只创建一次，结构为 ${structure}`,
