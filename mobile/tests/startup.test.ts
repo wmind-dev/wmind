@@ -17,7 +17,7 @@ function nativeApi(name: string, impl: Record<string, (...args: any[]) => unknow
 }
 
 test('cold start: native Skia contract can measure and paint every library preview and a new map', () => {
-  let drawn = 0;
+  let drawn = 0, art = 0;
   const native = new Module('skia');
   native.exports = {
     PaintStyle: { Stroke: 1 }, FontSlant: { Italic: 1, Upright: 0 },
@@ -28,7 +28,7 @@ test('cold start: native Skia contract can measure and paint every library previ
         XYWHRect: (x, y, width, height) => ({ x, y, width, height }),
         RRectXY: box => box,
         PictureRecorder: () => nativeApi('PictureRecorder', {
-          beginRecording: () => nativeApi('Canvas'),
+          beginRecording: () => nativeApi('Canvas', { drawSvg: () => { art++; } }),
           finishRecordingAsPicture: () => ({ drawn }),
         }),
       }),
@@ -50,6 +50,7 @@ test('cold start: native Skia contract can measure and paint every library previ
       }),
       Path: nativeApi('PathFactory', { MakeFromSVGString: () => ({}) }),
       PathEffect: nativeApi('PathEffectFactory'),
+      SVG: nativeApi('SVGFactory',{MakeFromString: () => ({})}),
     },
   };
   const path = require.resolve('@shopify/react-native-skia');
@@ -63,6 +64,13 @@ test('cold start: native Skia contract can measure and paint every library previ
       const picture = record(sceneFor(doc.sheets[0], doc.theme));
       assert.ok(picture && drawn > previous, item?.uid);
     }
+    const decorated = newMap('native');
+    const root = decorated.sheets[0].rootTopic;
+    root.style = {textDecoration:'underline', borderStyle:'dot', borderWidth:1};
+    root.markers = [{groupId:'task',markerId:'task-done'}];
+    root.content = {sticker:'heart',illustration:'idea',todo:true};
+    record(sceneFor(decorated.sheets[0], decorated.theme));
+    assert.equal(art,2);
   } finally {
     delete require.cache[path];
   }

@@ -22,7 +22,7 @@ import { defineCommand, type CommandResult, type EditorCommand } from './types';
 
 /** 从父数组里摘掉一个节点。返回是否真的摘掉了。 */
 function detachFromParent(sheet: Sheet, found: NonNullable<ReturnType<typeof findTopic>>): boolean {
-  if (found.isFloating) {
+  if (found.isFloating && !found.parent) {
     const index = sheet.floatingTopics.findIndex((t) => t.id === found.topic.id);
     if (index < 0) return false;
     sheet.floatingTopics.splice(index, 1);
@@ -112,7 +112,7 @@ export function addSiblingCommand(siblingId: string, title = ''): EditorCommand 
       if (isFlowchart(found.sheet)) return insertFlowNode(found.sheet, ctx, 'rect', title, found.topic);
 
       const topic = createTopic({ id: ctx.nextId(), title });
-      if (found.isFloating) {
+      if (found.isFloating && !found.parent) {
         if (found.topic.position) {
           topic.position = { x: found.topic.position.x, y: found.topic.position.y + 56 };
         }
