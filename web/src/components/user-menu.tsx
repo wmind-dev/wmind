@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from './ui/icon';
-import { placeMenu, type MenuPlacement } from './ui/select';
 import { UserAvatar } from './user-avatar';
 import { LoadingImage } from './ui/loading-image';
 import type { AvatarUser } from '@/lib/avatar';
@@ -56,7 +55,8 @@ export function UserMenu({ user, links, isActive, onOpenAccount, avatarSrc, disp
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [openAt, setOpenAt] = useState<number | null>(null);
-  const [placement, setPlacement] = useState<MenuPlacement | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const open = openAt !== null;
   const close = useCallback((restoreFocus = true) => {
     setOpenAt(null);
@@ -64,53 +64,57 @@ export function UserMenu({ user, links, isActive, onOpenAccount, avatarSrc, disp
     if (restoreFocus) trigger.current?.focus();
   }, []);
   useEffect(() => close(false), [location.pathname, close]);
-  /**
-   * 菜单的实际项数与高度。
-   *
-   * 之前只按 `links` 估算：桌面端还额外有「账户」「关于」「部署说明」「网站设置」
-   * 四个动作项，估算高度小于真实高度，菜单就出现了滚动条，最后两项被藏在
-   * 滚动区外面（表现为「装了新版却没看到关于」）。这里按真实项数算。
-   */
-  const actionCount = (onOpenAccount ? 1 : 0) + (onAbout ? 1 : 0) + (onShortcuts ? 1 : 0)
-    + (onDeployGuide ? 1 : 0) + (siteSettings ? 1 : 0);
-  // 分隔线：账户之后、链接之间（仅当没有账户项时）、关于组之前、网站设置之前。
-  const separatorCount =
-    (onOpenAccount ? 1 : 0) +
-    (!onOpenAccount && links.length > 1 ? 1 : 0) +
-    (onAbout || onShortcuts || onDeployGuide ? 1 : 0) +
-    (siteSettings ? 1 : 0);
-  const itemCount = links.length + actionCount;
-  const menuHeight = itemCount * 36 + 10 + separatorCount * 9 + (account ? 48 : 0);
-
+  // 账号摘要、语言和字号都会改变真实高度。先隐藏菜单，在布局阶段测量，
+  // 仅当整块放不下时才限制高度，而不是按行数反推。
   useLayoutEffect(() => {
     if (!open) return;
+    const popup = menu.current;
+    const inner = content.current;
+    if (!popup || !inner) return;
     const update = () => {
       const rect = trigger.current?.getBoundingClientRect();
       if (!rect) return;
-      setPlacement(placeMenu({ top: rect.top, bottom: rect.bottom, left: Math.max(8, rect.right - 208), width: 208 },
-        menuHeight,
-        // 上限给到 480：六项加账号信息块约 320，用默认的 320 会刚好溢出出现
-        // 滚动条（只有真正放不下时才该滚）。
-        { width: window.innerWidth, height: window.innerHeight }, { minWidth: 208, maxHeight: 480 }));
+      const gap = 4;
+      const margin = 8;
+      const width = popup.getBoundingClientRect().width;
+      const border = popup.offsetHeight - popup.clientHeight;
+      const height = Math.ceil(inner.getBoundingClientRect().height + border);
+      const below = window.innerHeight - rect.bottom - gap - margin;
+      const above = rect.top - gap - margin;
+      const opensAbove = height > below && above > below;
+      const maxHeight = Math.max(0, opensAbove ? above : below);
+      const top = opensAbove ? rect.top - gap - Math.min(height, maxHeight) : rect.bottom + gap;
+      const left = Math.max(margin, Math.min(rect.right - width, document.documentElement.clientWidth - width - margin));
+      setPlacement({ top, left, maxHeight });
     };
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!trigger.current?.contains(target) && !menu.current?.contains(target)) close(false);
+      if (!trigger.current?.contains(target) && !popup.contains(target)) close(false);
     };
+    const onScroll = (event: Event) => {
+      if (event.target !== popup) update();
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(inner);
+    if (trigger.current) observer.observe(trigger.current);
     update();
     document.addEventListener('pointerdown', outside, true);
     window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
+      observer.disconnect();
       document.removeEventListener('pointerdown', outside, true);
       window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, menuHeight, close]);
-  const attachMenu = useCallback((node: HTMLDivElement | null) => {
-    menu.current = node;
-    node?.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')[openAt ?? 0]?.focus();
-  }, [openAt]);
+  }, [open, close]);
+
+  const positioned = placement !== null;
+  useLayoutEffect(() => {
+    if (!positioned || openAt === null) return;
+    const items = menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    if (items?.length) items[openAt < 0 ? items.length - 1 : 0]?.focus();
+  }, [openAt, positioned]);
 
   return <>
     <button ref={trigger} type="button" aria-label={t('nav.userMenu')} title={t('nav.userMenu')}
@@ -122,7 +126,7 @@ export function UserMenu({ user, links, isActive, onOpenAccount, avatarSrc, disp
       onKeyDown={(event) => {
         if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
           event.preventDefault();
-          setOpenAt(event.key === 'ArrowUp' || event.key === 'End' ? links.length - 1 : 0);
+          setOpenAt(event.key === 'ArrowUp' || event.key === 'End' ? -1 : 0);
         }
       }}
       className="flex h-10 shrink-0 items-center gap-1 rounded-lg px-1 text-sm text-muted-foreground outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-2">
@@ -130,102 +134,104 @@ export function UserMenu({ user, links, isActive, onOpenAccount, avatarSrc, disp
       <span className="hidden max-w-32 truncate lg:inline">{displayName?.trim() || user.nickname?.trim() || user.username}</span>
       <Icon name="chevron-down" className={`size-3 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
-    {open && placement ? createPortal(<div id={id} ref={attachMenu} role="menu" aria-label={t('nav.userMenu')}
-      className="z-50 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
-      style={{ position: 'fixed', top: placement.top, left: placement.left, width: placement.width, maxHeight: placement.maxHeight }}
+    {open ? createPortal(<div id={id} ref={menu} role="menu" aria-label={t('nav.userMenu')}
+      className="z-50 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-lg"
+      style={{ position: 'fixed', width: 'min(208px, calc(100vw - 16px))', ...(placement ?? { top: 0, left: 0, visibility: 'hidden' }) }}
       // 滚轮在菜单里滚动时不能穿透到画布：否则菜单滚到底后画布跟着缩放/平移。
       onWheel={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        const items = [...(menu.current?.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]') ?? [])];
-        const index = items.indexOf(document.activeElement as HTMLAnchorElement);
+        const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+        const index = items.indexOf(document.activeElement as HTMLElement);
         if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
           event.preventDefault();
           items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
         } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
-        else if (event.key === 'Tab') close(false);
+        else if (event.key === 'Tab') close();
       }}>
-      {account ? (
-        <div role="none" className="border-b border-border">
-          <button type="button" role="menuitem" tabIndex={-1}
-            onClick={() => { close(false); onOpenAccount?.(); }}
-            className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
-            {account.user
-              // 云端账号：邮箱派生 gravatar（与 Web 端一致），没有再退回首字母。
-              ? <UserAvatar user={account.user} className="size-7" />
-              : account.avatarSrc
-                ? <LoadingImage src={account.avatarSrc} alt="" containerClassName="size-7 shrink-0 overflow-hidden rounded-full" className="size-full object-cover" />
-                : <UserAvatar user={user} src={avatarSrc} className="size-7" />}
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">{account.name}</span>
-              {account.detail ? <span className="truncate text-xs text-muted-foreground">{account.detail}</span> : null}
-            </span>
-          </button>
-        </div>
-      ) : null}
-      {onOpenAccount || onSignOut ? (
-        <div role="none">
-          <button type="button" role="menuitem" tabIndex={-1}
-            onClick={() => {
-              close(false);
-              if (onSignOut) onSignOut();
-              else onOpenAccount?.();
-            }}
-            className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
-            <Icon name={onSignOut ? 'logout' : 'user'} className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">{onSignOut ? t('desktop.account.signOut') : t('desktop.account.signIn')}</span>
-          </button>
-          <div role="separator" className="my-1 border-t border-border" />
-        </div>
-      ) : null}
-      {links.map(({ to, label, icon }, index) => <div key={to} role="none">
-        {!onOpenAccount && index === 1 ? <div role="separator" className="my-1 border-t border-border" /> : null}
-        <Link to={to} role="menuitem" tabIndex={-1} aria-current={isActive(to) ? 'page' : undefined}
-          onClick={() => close(false)}
-          className={`flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:bg-accent ${isActive(to) ? 'bg-accent/60 font-medium text-accent-foreground' : ''}`}>
-          <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1">{label}</span>
-          {to === '/account' ? <span data-app-version className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{displayVersion}</span> : null}
-        </Link>
-      </div>)}
-      {onAbout || onShortcuts || onDeployGuide ? (
-        <div role="none">
-          <div role="separator" className="my-1 border-t border-border" />
-          {onAbout ? (
+      <div ref={content} className="flow-root p-1">
+        {account ? (
+          <div role="none" className="border-b border-border">
             <button type="button" role="menuitem" tabIndex={-1}
-              onClick={() => { close(false); onAbout(); }}
+              onClick={() => { close(false); onOpenAccount?.(); }}
               className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
-              <Icon name="flag" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">{t('desktop.menu.about')}</span>
+              {account.user
+                // 云端账号：邮箱派生 gravatar（与 Web 端一致），没有再退回首字母。
+                ? <UserAvatar user={account.user} className="size-7" />
+                : account.avatarSrc
+                  ? <LoadingImage src={account.avatarSrc} alt="" containerClassName="size-7 shrink-0 overflow-hidden rounded-full" className="size-full object-cover" />
+                  : <UserAvatar user={user} src={avatarSrc} className="size-7" />}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium">{account.name}</span>
+                {account.detail ? <span className="truncate text-xs text-muted-foreground">{account.detail}</span> : null}
+              </span>
             </button>
-          ) : null}
-          {onShortcuts ? (
+          </div>
+        ) : null}
+        {onOpenAccount || onSignOut ? (
+          <div role="none">
             <button type="button" role="menuitem" tabIndex={-1}
-              onClick={() => { close(false); onShortcuts(); }}
+              onClick={() => {
+                close(false);
+                if (onSignOut) onSignOut();
+                else onOpenAccount?.();
+              }}
               className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
-              <Icon name="clipboard-list" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">{t('desktop.menu.shortcuts')}</span>
+              <Icon name={onSignOut ? 'logout' : 'user'} className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">{onSignOut ? t('desktop.account.signOut') : t('desktop.account.signIn')}</span>
             </button>
-          ) : null}
-          {onDeployGuide ? (
-            <button type="button" role="menuitem" tabIndex={-1}
-              onClick={() => { close(false); onDeployGuide(); }}
-              className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
-              <Icon name="file" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">{t('desktop.menu.deployGuide')}</span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {siteSettings ? (
-        <div role="none">
-          <div role="separator" className="my-1 border-t border-border" />
-          <Link to={siteSettings.to} role="menuitem" tabIndex={-1} onClick={() => close(false)}
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:bg-accent">
-            <Icon name="globe" className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">{siteSettings.label}</span>
+            <div role="separator" className="my-1 border-t border-border" />
+          </div>
+        ) : null}
+        {links.map(({ to, label, icon }, index) => <div key={to} role="none">
+          {!onOpenAccount && index === 1 ? <div role="separator" className="my-1 border-t border-border" /> : null}
+          <Link to={to} role="menuitem" tabIndex={-1} aria-current={isActive(to) ? 'page' : undefined}
+            onClick={() => close(false)}
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:bg-accent ${isActive(to) ? 'bg-accent/60 font-medium text-accent-foreground' : ''}`}>
+            <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">{label}</span>
+            {to === '/account' ? <span data-app-version className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{displayVersion}</span> : null}
           </Link>
-        </div>
-      ) : null}
+        </div>)}
+        {onAbout || onShortcuts || onDeployGuide ? (
+          <div role="none">
+            <div role="separator" className="my-1 border-t border-border" />
+            {onAbout ? (
+              <button type="button" role="menuitem" tabIndex={-1}
+                onClick={() => { close(false); onAbout(); }}
+                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
+                <Icon name="flag" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">{t('desktop.menu.about')}</span>
+              </button>
+            ) : null}
+            {onShortcuts ? (
+              <button type="button" role="menuitem" tabIndex={-1}
+                onClick={() => { close(false); onShortcuts(); }}
+                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
+                <Icon name="clipboard-list" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">{t('desktop.menu.shortcuts')}</span>
+              </button>
+            ) : null}
+            {onDeployGuide ? (
+              <button type="button" role="menuitem" tabIndex={-1}
+                onClick={() => { close(false); onDeployGuide(); }}
+                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent">
+                <Icon name="file" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">{t('desktop.menu.deployGuide')}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {siteSettings ? (
+          <div role="none">
+            <div role="separator" className="my-1 border-t border-border" />
+            <Link to={siteSettings.to} role="menuitem" tabIndex={-1} onClick={() => close(false)}
+              className="flex items-center gap-2.5 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:bg-accent">
+              <Icon name="globe" className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">{siteSettings.label}</span>
+            </Link>
+          </div>
+        ) : null}
+      </div>
     </div>, document.body) : null}
   </>;
 }

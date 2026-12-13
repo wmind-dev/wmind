@@ -57,7 +57,7 @@ try {
     await badge.waitFor();
     await page.waitForFunction((expected) => document.querySelector('[data-app-version]')?.textContent === expected, scenario.expected);
     check(`${scenario.name}显示实际版本`, await badge.textContent() === scenario.expected && await menu.locator('[data-app-version]').count() === 1);
-    check(`${scenario.name}保持原有菜单权限与焦点数量`, await menu.getByRole('menuitem').count() === (scenario.role === 'admin' ? 4 : 1)
+    check(`${scenario.name}保持原有菜单权限与焦点数量`, await menu.getByRole('menuitem').count() === (scenario.role === 'admin' ? 5 : 1)
       && await menu.locator('button, input, [tabindex="0"]').count() === 0
       && await account.evaluate((node) => node === document.activeElement));
     const geometry = await account.evaluate((node) => {
