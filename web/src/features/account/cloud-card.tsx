@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TextField } from '@/components/ui/input';
 import { notifySyncResult } from './sync-result';
 import { mapKeys } from '@/features/maps/queries';
@@ -33,6 +34,7 @@ export function CloudCard() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const status = useQuery({
     queryKey: ['desktop', 'status'],
     queryFn: fetchDesktopStatus,
@@ -100,10 +102,21 @@ export function CloudCard() {
             <Button variant="outline" loading={sync.isPending} onClick={() => sync.mutate()}>
               {t('desktop.sync.now')}
             </Button>
-            <Button variant="outline" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+            <Button variant="outline" loading={disconnect.isPending} onClick={() => setConfirmSignOut(true)}>
               {t('desktop.cloud.disconnect')}
             </Button>
           </div>
+          <ConfirmDialog
+            open={confirmSignOut}
+            title={t('desktop.account.signOutConfirm.title')}
+            description={t('desktop.account.signOutConfirm.body')}
+            confirmLabel={t('desktop.account.signOutConfirm.confirm')}
+            cancelLabel={t('common.cancel')}
+            destructive
+            pending={disconnect.isPending}
+            onClose={() => { if (!disconnect.isPending) setConfirmSignOut(false); }}
+            onConfirm={() => disconnect.mutate(undefined, { onSuccess: () => setConfirmSignOut(false) })}
+          />
           {!disconnect.isPending ? (
             <SessionDevices key={JSON.stringify([cloud?.serverUrl, cloud?.email])} remote />
           ) : null}

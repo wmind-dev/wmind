@@ -63,6 +63,7 @@ run(async () => {
       });
       check('运行中并发过期仍只刷新一次并全部成功', state.refreshes === 3 && results.every((result) => result.ok));
       await page.getByRole('button', { name: '退出登录', exact: true }).click();
+      await page.getByRole('dialog', { name: '退出当前浏览器登录？' }).getByRole('button', { name: '退出登录', exact: true }).click();
       await page.getByLabel('用户名或邮箱', { exact: true }).waitFor();
       check('退出后无效会话正常回到登录页，不探测 me', new URL(page.url()).pathname === '/login' && !state.requests.some((request) => request.path === '/auth/me'));
       check('会话初始化和退出没有页面异常', errors.length === 0, errors.join('\n'));

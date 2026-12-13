@@ -388,7 +388,7 @@ export function AppLayout() {
               aria-label={t('common.logout')}
               // 本地模式没有会话可结束：这个按钮按下去只会把用户踢到一个不存在的登录页。
               hidden={!desktopCapabilities.signOut}
-              onClick={() => void signOut()}
+              onClick={() => setSignOutOpen(true)}
             >
               <Icon name="logout" className="size-4" />
             </Button>
@@ -406,15 +406,19 @@ export function AppLayout() {
       <OpenFileHost />
       <ConfirmDialog
         open={signOutOpen}
-        title={t('desktop.account.signOutConfirm.title')}
-        description={t('desktop.account.signOutConfirm.body')}
-        confirmLabel={t('desktop.account.signOutConfirm.confirm')}
+        title={t(localDesktop ? 'desktop.account.signOutConfirm.title' : 'account.sessions.signOutHere')}
+        description={localDesktop ? t('desktop.account.signOutConfirm.body') : undefined}
+        confirmLabel={t('common.logout')}
         cancelLabel={t('common.cancel')}
         destructive
         pending={signOutPending}
-        onClose={() => setSignOutOpen(false)}
+        onClose={() => { if (!signOutPending) setSignOutOpen(false); }}
         onConfirm={() => {
           setSignOutPending(true);
+          if (!localDesktop) {
+            void signOut().finally(() => setSignOutPending(false));
+            return;
+          }
           void disconnectCloud()
             .then(() => {
               toast.success(t('desktop.cloud.disconnectSuccess'));

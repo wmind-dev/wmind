@@ -34,6 +34,7 @@ export function TwoFactorCard({ userUID }: { userUID: string }) {
       if (result.session) {
         setAccessToken(result.session.accessToken);
         queryClient.setQueryData(authKeys.currentUser, result.session.user);
+        void queryClient.invalidateQueries({ queryKey: ['session-devices', false] });
       }
       setCodes(result.recoveryCodes ?? []);
       reset();

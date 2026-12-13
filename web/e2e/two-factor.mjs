@@ -36,7 +36,11 @@ run(async () => {
     assert.equal(await codeList.count(), 0);
     assert.equal((await api('/auth/me', { token: oldToken, raw: true })).status, 401);
     check('启用显示一次恢复码并可下载，旧访问令牌立即失效', true);
-    const logout = async () => { await page.getByRole('button', { name: '退出登录', exact: true }).click(); await page.waitForURL('**/login'); };
+    const logout = async () => {
+      await page.getByRole('button', { name: '退出登录', exact: true }).click();
+      await page.getByRole('dialog', { name: '退出当前浏览器登录？' }).getByRole('button', { name: '退出登录', exact: true }).click();
+      await page.waitForURL('**/login');
+    };
     const firstStep = async () => {
       await page.getByLabel('用户名或邮箱').fill(user.email); await page.getByLabel('密码', { exact: true }).fill(user.password);
       await page.getByRole('button', { name: '登录', exact: true }).click(); await page.getByLabel('验证器验证码', { exact: true }).waitFor();

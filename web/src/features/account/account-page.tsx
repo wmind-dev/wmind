@@ -193,6 +193,7 @@ function PasswordCard() {
     onSuccess: (session) => {
       setAccessToken(session.accessToken);
       queryClient.setQueryData(authKeys.currentUser, session.user);
+      void queryClient.invalidateQueries({ queryKey: ['session-devices', false] });
       setForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
       setErrors({});
       toast.success(t('account.passwordChanged'));

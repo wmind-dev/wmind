@@ -87,7 +87,7 @@ node e2e/audit-logs.mjs          # 可读日志及完整查询（独立接口夹
 | `user-menu.mjs` | 22 | 四项入口分组、管理员/普通用户权限、当前页高亮、键盘和关闭、320/375/768px 顶栏与菜单、移动抽屉、中英文和深色 |
 | `palettes.mjs` | 35 | 黎明默认主题、缤纷/经典分类与键盘、19 套逐一应用及指纹、浅色连线、七色主题、保存刷新、撤销重做、旧图保留、中英文及窄屏 |
 | `session-devices.mjs` | 11 | 个人设置和桌面账户、当前设备、确认退出、过期与离线状态、窄屏与双语 |
-| `session-devices-live.mjs` | 6 | 仅回环临时真实服务；实际登录、准备、逐设备撤销、旧 JWT 与刷新 Cookie 立即失效 |
+| `session-devices-live.mjs` | 7 | 仅回环临时真实服务；实际登录、准备、逐设备撤销、旧 JWT 与刷新 Cookie 立即失效 |
 | `two-factor.mjs` | 8 | 验证器绑定、两步登录、恢复码登录、重新生成恢复码、关闭验证、中英文与手机布局 |
 | `login-encryption.mjs` | 9 | 真实浏览器密文请求、既有账号会话、重放拒绝、明文拒绝、错密重试新挑战、Web Crypto 缺失与无效公钥无明文回退 |
 | `annotation-delete.mjs` | 11 | 联系与边界的画布选中、Delete/Backspace、控制柄焦点、Esc、工具栏删除、撤销重做及切换清理 |

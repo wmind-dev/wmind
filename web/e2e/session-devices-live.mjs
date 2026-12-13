@@ -77,6 +77,17 @@ run(async () => {
       refresh.status() === 401 && remaining.data.sessions.length === baseline + 1
       && remaining.data.sessions.some(entry => entry.id === owner.self.id && entry.current)
       && !remaining.data.sessions.some(entry => entry.id === selected.id));
+    const logout = current.page.getByRole('button', { name: '退出登录', exact: true });
+    const here = current.page.getByRole('dialog', { name: '退出当前浏览器登录？' });
+    await logout.click();
+    await here.getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal((await api('/auth/me', { token: owner.token, raw: true })).status, 200);
+    await logout.click();
+    await here.getByRole('button', { name: '退出登录', exact: true }).click();
+    await current.page.waitForURL('**/login');
+    check('确认后才退出当前浏览器，其他登录仍有效',
+      (await api('/auth/me', { token: owner.token, raw: true })).status === 401
+      && (await api('/auth/me', { token: setupToken, raw: true })).status === 200);
     check('浏览器没有未捕获异常', current.errors.length === 0 && other.errors.length === 0);
   } finally { await browser.close(); }
   return summary();
