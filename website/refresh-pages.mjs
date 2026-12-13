@@ -63,7 +63,7 @@ function render(file, en, source) {
   <title>${title}</title>
   <meta name="description" content="${description}">
   <meta name="theme-color" content="#ffffff">
-  <link rel="canonical" href="${url}">
+  ${home && !en ? '<meta name="google-site-verification" content="x_ScVjMpB7UkGDMsQWVylaCLxHcGj8Fzo8N1l3iIIhc" />\n  ' : ''}<link rel="canonical" href="${url}">
   <link rel="alternate" hreflang="zh-CN" href="${address(file, false)}">
   <link rel="alternate" hreflang="en" href="${address(file, true)}">
   <link rel="alternate" hreflang="x-default" href="${address(file, false)}">

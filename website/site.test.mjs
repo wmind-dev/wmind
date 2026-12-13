@@ -22,6 +22,12 @@ const androidPinned = androidTag?.split('mobile-v')[1]
 const tag = links.find(href => href.includes('/releases/tag/desktop-v'))
 const pinned = tag.split('desktop-v')[1]
 
+test('Google Search Console 验证标签保持在中文首页的 head 内', () => {
+  const mark = '<meta name="google-site-verification" content="x_ScVjMpB7UkGDMsQWVylaCLxHcGj8Fzo8N1l3iIIhc" />'
+  assert.ok(html.split('</head>')[0].includes(mark))
+  assert.equal(html.split(mark).length, 2)
+})
+
 test('各平台独立固定到已核对的发布记录，部署说明和下载页使用同版服务端', () => {
   const readme = readFileSync(new URL('../README.md', page), 'utf8')
   const service = links.find(href => href.startsWith(repo + '/releases/tag/v'))
