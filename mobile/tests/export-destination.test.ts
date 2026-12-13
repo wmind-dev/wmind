@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Module from 'node:module';
+import { newMap } from '../src/documents';
+import { documentFile, ExportError } from '../src/export/file';
+import { exportStrings } from '../src/export/strings';
+
+test('native destinations: cancellation, unique SAF copies, non-overwrite, truncated writes and exact share payloads', async () => {
+  const doc = newMap('试验 / test');
+  const source = documentFile(doc, doc.sheets[0].id, 'wmind', 'zh', 'all');
+  const saved = new Map<string, Uint8Array>();
+  let mode = 'cancel', available = true;
+  const sent: Array<{ uri: string; mimeType?: string; UTI?: string }> = [];
+  class File {
+    uri: string;
+    constructor(dir: Directory, name: string) { this.uri = dir.uri + '/' + name; }
+    get size() { return saved.get(this.uri)?.length ?? 0; }
+    create(options: { overwrite: boolean }) {
+      assert.equal(options.overwrite, false);
+      assert.equal(saved.has(this.uri), false);
+      saved.set(this.uri, new Uint8Array());
+    }
+    write(bytes: Uint8Array) {
+      assert.equal(this.size, 0);
+      saved.set(this.uri, mode === 'truncate' ? bytes.slice(0, 2) : bytes);
+    }
+  }
+  class Directory {
+    uri: string;
+    constructor(path: string, name: string) { this.uri = path + '/' + name; }
+    create(options: { overwrite: boolean }) { assert.equal(options.overwrite, false); }
+    static async pickDirectoryAsync() {
+      if (mode === 'cancel') throw { code: 'ERR_PICKER_CANCELLED' };
+      if (mode === 'denied') throw { code: 'ERR_PERMISSION' };
+      return new Directory('content://documents', 'folder');
+    }
+    createFile(name: string, mime: string) {
+      assert.equal(mime, source.mimeType);
+      assert.match(name, /^试验 _ test-[A-Z0-9]{8}\.wmind$/);
+      const result = new File(this, name);
+      if (mode === 'collision') saved.set(result.uri, new Uint8Array([51, 52]));
+      return result;
+    }
+  }
+  const overrides = {
+    'expo-file-system': { File, Directory, Paths: { cache: 'file:///cache' } },
+    'expo-sharing': {
+      isAvailableAsync: async () => available,
+      shareAsync: async (uri: string, options: object) => { sent.push({ uri, ...options }); },
+    },
+  };
+  for (const [key, exports] of Object.entries(overrides)) {
+    const stub = new Module(key);
+    stub.exports = exports;
+    stub.loaded = true;
+    require.cache[require.resolve(key)] = stub;
+  }
+  try {
+    const { shareFile, saveCopy } = require('../src/export/native') as typeof import('../src/export/native');
+    assert.equal(await saveCopy(source), false);
+    assert.equal(saved.size, 0);
+    for (mode of ['denied', 'collision', 'truncate']) await assert.rejects(saveCopy(source), ExportError);
+    mode = 'ok';
+    assert.equal(await saveCopy(source), true);
+    assert.equal(await saveCopy(source), true);
+    assert.equal([...saved.values()].filter(bytes => bytes === source.bytes).length, 2);
+    available = false;
+    await assert.rejects(shareFile(source, 'Export', false), ExportError);
+    available = true;
+    await shareFile(source, 'Export', false);
+    await shareFile(source, 'Export', false);
+    assert.notEqual(sent[0].uri, sent[1].uri);
+    assert.equal(sent[0].mimeType, 'application/x-wmind');
+    assert.deepEqual(saved.get(sent[0].uri), source.bytes);
+    await shareFile(documentFile(doc, doc.sheets[0].id, 'opml', 'en', 'current'), 'Export', true);
+    assert.match(sent[2].uri, /\.opml$/);
+    assert.equal(sent[2].UTI, undefined);
+    assert.equal(sent[2].mimeType, undefined);
+  } finally {
+    for (const key of Object.keys(overrides)) delete require.cache[require.resolve(key)];
+  }
+});
+
+test('English and Chinese export labels cover the same controls and errors', () => {
+  assert.deepEqual(Object.keys(exportStrings.en).sort(), Object.keys(exportStrings.zh).sort());
+  for (const key of Object.keys(exportStrings.en) as (keyof typeof exportStrings.en)[]) {
+    assert.ok(exportStrings.en[key].trim());
+    assert.ok(exportStrings.zh[key].trim());
+    assert.doesNotMatch(exportStrings.en[key], /[\u4e00-\u9fff]/u);
+  }
+});
