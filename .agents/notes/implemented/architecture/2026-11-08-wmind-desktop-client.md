@@ -38,6 +38,8 @@ mygo 窗口 ──fetch /api/v1/*──▶ 进程内协议处理器（现有 rou
 
 **发布**：M-D1~M-D4 一起发，不单独发纯离线版本；版本号与 `VERSION` 同号；macOS 与 Windows 首发，Linux 适配（`libwebkit2gtk-4.1` 与渲染性能）随发布后补齐。
 
+WebView 不向普通应用背景、链接或图片显示浏览器菜单。页面最外层以冒泡事件保留组件主动处理的菜单、文本控件和点击处的非折叠文字选区；它不截断事件、按键或输入法。主窗口在登录或前端加载前也注册 MyGo 原生兜底：无文字操作时禁止 WebView 默认菜单，保留编辑和复制的原生命令。较旧 WebView2 无原生回调时仍有页面防护。
+
 ### 2. 前端只跟进程内后端说话（本地 BFF）
 
 云端的 HTTP 请求由**本地 Go 后端**代发，页面由 MyGo 的 `wmind://localhost/` 统一提供，WebView2 将其映射为拦截的 `http://wmind.localhost/`。本机协议保留壳令牌与媒体鉴权；云端会话采用[桌面双令牌会话](2026-11-26-wmind-desktop-token-session.md)，通过 JSON 交换访问 JWT 与刷新令牌，不使用远端 Cookie，离线与在线仍是同一段前端代码。
