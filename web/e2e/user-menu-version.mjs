@@ -40,6 +40,7 @@ try {
         data = { siteName: 'wmind', brand: 'wmind', passwordMinLength: 8, version: scenario.version };
       }
       if (path === '/auth/2fa/status') data = { enabled: false };
+      if (path === '/auth/sessions') data = { sessions: [] };
       await route.fulfill({ json: { data, pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } } });
     });
     let failedConfigResponses = 0;
@@ -57,7 +58,7 @@ try {
     await badge.waitFor();
     await page.waitForFunction((expected) => document.querySelector('[data-app-version]')?.textContent === expected, scenario.expected);
     check(`${scenario.name}显示实际版本`, await badge.textContent() === scenario.expected && await menu.locator('[data-app-version]').count() === 1);
-    check(`${scenario.name}保持原有菜单权限与焦点数量`, await menu.getByRole('menuitem').count() === (scenario.role === 'admin' ? 4 : 1)
+    check(`${scenario.name}保持原有菜单权限与焦点数量`, await menu.getByRole('menuitem').count() === (scenario.role === 'admin' ? 5 : 1)
       && await menu.locator('button, input, [tabindex="0"]').count() === 0
       && await account.evaluate((node) => node === document.activeElement));
     const geometry = await account.evaluate((node) => {
@@ -82,7 +83,9 @@ try {
     await menu.waitFor();
     await page.keyboard.press('Enter');
     await page.waitForURL('**/account');
-    check(`${scenario.name}个人设置仍可键盘导航`, !await menu.isVisible() && await page.getByRole('heading', { name: english ? 'Account' : '个人设置', exact: true }).count() === 1);
+    const heading = page.getByRole('heading', { name: english ? 'Account' : '个人设置', exact: true, level: 1 });
+    await heading.waitFor({ timeout: 5000 });
+    check(`${scenario.name}个人设置仍可键盘导航`, !await menu.isVisible() && await heading.isVisible());
     const configRequests = requests.filter((path) => path === '/site/config').length;
     check(`${scenario.name}复用站点配置且无界面异常`, (scenario.unavailable ? configRequests >= 2 : configRequests === 1) && errors.length === 0);
     await context.close();

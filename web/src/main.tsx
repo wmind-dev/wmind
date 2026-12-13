@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router';
 import { Providers } from './app/providers';
 import { router } from './app/router';
 import { ErrorBoundary } from './components/error-boundary';
+import { installContextMenuGuard } from './lib/context-menu';
 import './lib/i18n';
 import './styles.css';
 
@@ -39,7 +40,12 @@ if (typeof window !== 'undefined' && window.__WMIND__) {
   }, { capture: true });
 }
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+// The SPA owns the body too: React portals such as image preview live outside #root.
+const removeContextMenuGuard = installContextMenuGuard(window, window.__WMIND__ ? undefined : document.body);
+if (import.meta.hot) import.meta.hot.dispose(removeContextMenuGuard);
+
+createRoot(root).render(
   <StrictMode>
     {/*
       边界包在 Providers **外面**：QueryClient 建不出来、SiteHead 崩了这些

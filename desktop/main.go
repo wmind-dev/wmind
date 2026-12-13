@@ -252,7 +252,9 @@ func start() error {
 	if window == nil {
 		return fmt.Errorf("创建窗口失败：WebView 初始化未成功（Windows 需要 WebView2 运行时）")
 	}
-	protocol.page.Store(window.Page())
+	page := window.Page()
+	page.OnContextMenu(guardWebViewContextMenu)
+	protocol.page.Store(page)
 	evalWindow = window
 	if err := loadApp(window, logger, os.Getenv("WMIND_DESKTOP_ROUTE")); err != nil {
 		return fmt.Errorf("打开本地界面失败: %w", err)

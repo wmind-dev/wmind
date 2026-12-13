@@ -183,7 +183,7 @@ describe('语言包', () => {
     }
   });
 
-  it('回收站剩余天数按英文单复数渲染，中文保持相同量词', async () => {
+  it('导图节点数与导图节点数与回收站剩余天数按英文单复数渲染，中文保持相同量词', async () => {
     const instance = createInstance();
     await instance.init({
       resources: { 'zh-CN': { translation: zhCN }, 'en-US': { translation: enUS } },
@@ -193,6 +193,8 @@ describe('语言包', () => {
       returnNull: false,
     });
     for (const count of [0, 1, 2, 30]) {
+      expect(instance.t('maps.nodeCount', { lng: 'zh-CN', count })).toBe(`${count} 个节点`);
+      expect(instance.t('maps.nodeCount', { lng: 'en-US', count })).toBe(`${count} ${count === 1 ? 'node' : 'nodes'}`);
       expect(instance.t('trash.daysUntilDeletion', { lng: 'zh-CN', count })).toBe(`${count} 天后删除`);
       expect(instance.t('trash.daysUntilDeletion', { lng: 'en-US', count })).toBe(`Deletes in ${count} ${count === 1 ? 'day' : 'days'}`);
     }

@@ -51,7 +51,7 @@ run(async () => {
       await route.fulfill({ status: key.includes('error') ? 404 : 200, contentType: 'image/svg+xml', body: key.includes('error') ? '' : image }).catch(() => {});
     });
     await page.goto(BASE);
-    await page.getByRole('heading', { name: '最近的导图', exact: true }).waitFor();
+    await page.getByRole('heading', { name: '最近导图' }).waitFor();
     await page.evaluate(async () => {
       const { default: React } = await import('/node_modules/.vite/deps/react.js');
       const { default: { createRoot } } = await import('/node_modules/.vite/deps/react-dom_client.js');

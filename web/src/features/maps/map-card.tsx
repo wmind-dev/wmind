@@ -15,7 +15,7 @@
  * 撒谎。
  */
 
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -63,8 +63,8 @@ function CardAction({ label, icon, onClick, tone = 'default', disabled }: CardAc
 export interface MapCardProps {
   map: MapSummary;
   actions: MapCardAction[];
-  /** Optional desktop context-menu hook for local-file operations. */
-  onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
+  view?: 'grid' | 'list';
+  menu?: ReactNode;
   /** 任一操作进行中时禁用全部操作，避免并发点两下建出两张副本。 */
   busy?: boolean;
   /** 覆盖默认的「更新于 …」，回收站用剩余删除期限。 */
@@ -109,16 +109,18 @@ function HighlightedSnippet({ text, keyword }: { text: string; keyword?: string 
   return <>{parts}</>;
 }
 
-export function MapCard({ map, actions, busy = false, meta, href, badge, highlightKeyword, onContextMenu }: MapCardProps) {
+export function MapCard({ map, actions, busy = false, meta, href, badge, highlightKeyword, view = 'grid', menu }: MapCardProps) {
   const { t } = useTranslation();
   const target = href === undefined ? `/maps/${map.uid}` : href;
 
+  const list = view === 'list';
   const body = (
     <>
-      <div className="relative grid aspect-[16/10] place-items-center overflow-hidden border-b border-border/60 bg-secondary/30">
+      <div className={cn('relative grid shrink-0 place-items-center overflow-hidden border-border/60 bg-secondary/30',
+        list ? 'h-12 w-16 rounded-lg border' : 'aspect-[16/10] border-b')}>
         {map.thumbnailUrl === '' ? (
           // 还没有缩略图：给一个淡图标而不是空白。空白会让人以为加载失败。
-          <Icon name="waypoints" className="size-10 text-muted-foreground/40" strokeWidth={1.2} />
+          <Icon name="waypoints" className={cn('text-muted-foreground/40', list ? 'size-6' : 'size-10')} strokeWidth={1.2} />
         ) : (
           // object-cover 让缩略图**充满**卡片：缩略图按内容包围盒生成，横竖比例
           // 千差万别，用 contain 的话扁图上下留两大块空，卡片看起来像没加载完。
@@ -138,7 +140,7 @@ export function MapCard({ map, actions, busy = false, meta, href, badge, highlig
           />
         )}
       </div>
-      <div className="px-3 py-3">
+      <div className={cn('min-w-0', list ? 'flex-1' : 'px-3 py-3')}>
         <h3 className="truncate text-sm font-medium" title={map.title}>
           {map.title}
         </h3>
@@ -147,37 +149,39 @@ export function MapCard({ map, actions, busy = false, meta, href, badge, highlig
             <HighlightedSnippet text={map.matchSnippet} keyword={highlightKeyword} />
           </p>
         ) : null}
-        <p className="mt-1 truncate text-xs text-muted-foreground">
-          {meta ?? t('maps.updatedAt', { time: formatRelative(map.updatedAt) })}
-          <span aria-hidden="true"> · </span>
-          {t('maps.nodeCount', { count: map.nodeCount })}
-          <span aria-hidden="true"> · </span>
-          {formatBytes(map.sizeBytes)}
+        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+          <span>{meta ?? t('maps.updatedAt', { time: formatRelative(map.updatedAt) })}</span>
+          <span>· {t('maps.nodeCount', { count: map.nodeCount })}</span>
+          <span>· {formatBytes(map.sizeBytes)}</span>
         </p>
       </div>
     </>
   );
 
   return (
-    <article onContextMenu={onContextMenu} className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card transition hover:border-border hover:shadow-sm focus-within:border-ring">
-      {badge ? <div className="pointer-events-none absolute left-2 top-2 z-10">{badge}</div> : null}
+    <article data-map-uid={map.uid} className={cn(
+      'group relative overflow-hidden rounded-2xl border border-border/70 bg-card transition hover:border-border hover:shadow-sm focus-within:border-ring',
+      list && 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]',
+    )}>
       {target === null ? (
         <div>{body}</div>
       ) : (
-        <Link to={target} className="block focus-visible:outline-none">
+        <Link to={target} className={cn('block min-w-0 focus-visible:outline-none', list && 'flex items-center gap-3 py-3',
+          menu && '[-webkit-touch-callout:none]')}>
           {body}
         </Link>
       )}
-
-      {/*
-        悬浮才显形，但 focus-within 时也要显形——只写 group-hover 的话，键盘
-        用户 Tab 到按钮上时按钮仍然 opacity-0，等于对着空气按回车。
-      */}
-      <div className={cn("absolute right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100", badge ? "top-10" : "top-2")}>
-        {actions.map((action) => (
-          <CardAction key={action.label} {...action} disabled={busy} />
-        ))}
-      </div>
+      {badge && <div className={list
+        ? 'col-start-1 row-start-2 pb-3 sm:col-start-2 sm:row-start-1 sm:pb-0'
+        : 'pointer-events-none absolute left-2 right-12 top-2 z-10'}>{badge}</div>}
+      {menu && <div className={list ? 'col-start-2 row-start-1 sm:col-start-3' : 'absolute right-2 top-2 z-10'}>{menu}</div>}
+      {!list && actions.length > 0 && (
+        <div className={cn('absolute right-2 flex gap-1 transition-opacity',
+          'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100',
+          menu ? 'top-14 pointer-coarse:hidden' : 'top-2 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100')}>
+          {actions.map(action => <CardAction key={action.label} {...action} disabled={busy} />)}
+        </div>
+      )}
     </article>
   );
 }

@@ -47,7 +47,7 @@ run(async () => {
     await mockApi(page, maps);
     await page.goto(BASE);
     const dialog = page.locator('dialog[open]');
-    await page.getByRole('button', { name: '导入导图', exact: true }).click();
+    await page.getByRole('button', { name: '导入', exact: true }).click();
     const picker = dialog.locator('input[type=file]');
     const accept = (await picker.getAttribute('accept')).split(',');
     for (const ext of ['.mm', '.mmap', '.mup', '.km']) assert.ok(accept.includes(ext));

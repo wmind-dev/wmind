@@ -19,7 +19,7 @@ export function UpdateCenter() {
     <>
       <Button
         size="sm"
-        className="mr-1 h-8 shrink-0 gap-1.5 rounded-full px-3 text-xs"
+        className="mr-1 h-8 shrink-0 gap-1.5 rounded-full px-3 text-xs max-[359px]:mr-0 max-[359px]:size-8 max-[359px]:px-0"
         title={title}
         aria-label={`${label} · ${title}`}
         aria-haspopup="dialog"
@@ -27,7 +27,7 @@ export function UpdateCenter() {
         onClick={show}
       >
         <Icon name={ready ? 'redo' : 'download'} className="size-3.5" />
-        {label}
+        <span className="max-[359px]:sr-only">{label}</span>
       </Button>
       <UpdateDialog key={update.newVersion} update={update} open={open} onClose={close} onReady={markReady} />
     </>

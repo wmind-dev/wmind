@@ -70,7 +70,7 @@ run(async () => {
       }
       releaseAuth();
       await logo.waitFor({ state: 'hidden' });
-      await page.getByRole('heading', { name: locale === 'zh-CN' ? '最近的导图' : 'Recent maps', exact: true }).waitFor();
+      await page.getByRole('heading', { name: locale === 'zh-CN' ? '最近导图' : 'Recent maps' }).waitFor();
       // 列表和品牌图片须结束等待；关闭的模板弹窗中未启用的查询不算可见残留。
       await page.waitForFunction(() => [...document.querySelectorAll('svg.wmind-loading-mark')].every((node) => !node.checkVisibility()));
       check(`${locale} 加载完成正常进入页面且没有残留动效`, await page.locator('svg.wmind-loading-mark:visible').count() === 0 && errors.length === 0, errors.join('\n'));

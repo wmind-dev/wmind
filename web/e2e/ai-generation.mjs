@@ -47,8 +47,8 @@ run(async () => {
     });
 
     await page.goto(BASE);
-    await page.getByRole('button', { name: '新建导图', exact: true }).waitFor();
-    check('默认关闭时不显示AI入口，普通新建与导入仍可用', await page.getByRole('button', { name: 'AI生成', exact: true }).count() === 0 && await page.getByRole('button', { name: '导入导图', exact: true }).isVisible());
+    await page.getByRole('button', { name: '新建', exact: true }).waitFor();
+    check('默认关闭时不显示AI入口，普通新建与导入仍可用', await page.getByRole('button', { name: 'AI生成', exact: true }).count() === 0 && await page.getByRole('button', { name: '导入', exact: true }).isVisible());
     await page.goto(`${BASE}/admin/settings`);
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
     const enabled = page.getByRole('switch', { name: '启用 AI 功能', exact: true });
@@ -103,7 +103,7 @@ run(async () => {
     await page.goto(BASE);
     const aiButton = page.getByRole('button', { name: 'AI生成', exact: true });
     await aiButton.waitFor();
-    const aiBox = await aiButton.boundingBox(), newBox = await page.getByRole('button', { name: '新建导图', exact: true }).first().boundingBox();
+    const aiBox = await aiButton.boundingBox(), newBox = await page.getByRole('button', { name: '新建', exact: true }).first().boundingBox();
     check('AI生成位于新建导图左边', aiBox.x < newBox.x && Math.abs(aiBox.y - newBox.y) < 2);
     const open = async () => { await aiButton.click(); await page.getByRole('dialog').waitFor(); };
     const dialog = page.getByRole('dialog');
