@@ -125,7 +125,7 @@ func (s *AuthService) SetupTwoFactor(ctx context.Context, uid, password string) 
 	}
 	return &TwoFactorSetup{Secret: secret, URI: uri, QRCode: qr, ExpiresIn: 600}, nil
 }
-func (s *AuthService) EnableTwoFactor(ctx context.Context, uid, password, code string) (*TwoFactorChange, error) {
+func (s *AuthService) EnableTwoFactor(ctx context.Context, uid, password, code string, meta ...SessionMeta) (*TwoFactorChange, error) {
 	user, err := s.twoFactorUser(ctx, uid, password)
 	if err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (s *AuthService) EnableTwoFactor(ctx context.Context, uid, password, code s
 		state.PendingSecret = ""
 		state.PendingExpiresAt = 0
 		state.Challenges = nil
-		return s.rotateTwoFactorSession(ctx, user, state, result)
+		return s.rotateTwoFactorSession(ctx, user, state, result, meta...)
 	})
 	if err != nil {
 		return nil, err
@@ -215,7 +215,7 @@ func (s *AuthService) factorFailure(key string) error {
 	}
 	return apperr.New(apperr.CodeAuthTwoFactorInvalid, "")
 }
-func (s *AuthService) ChangeTwoFactor(ctx context.Context, uid, password, code string, disable bool) (*TwoFactorChange, error) {
+func (s *AuthService) ChangeTwoFactor(ctx context.Context, uid, password, code string, disable bool, meta ...SessionMeta) (*TwoFactorChange, error) {
 	user, err := s.twoFactorUser(ctx, uid, password)
 	if err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (s *AuthService) ChangeTwoFactor(ctx context.Context, uid, password, code s
 			state.RecoveryHashes = nil
 			state.LastCounter = 0
 			state.Challenges = nil
-			return s.rotateTwoFactorSession(ctx, user, state, result)
+			return s.rotateTwoFactorSession(ctx, user, state, result, meta...)
 		}
 		result.RecoveryCodes, state.RecoveryHashes, err = auth.NewRecoveryCodes()
 		if err != nil {

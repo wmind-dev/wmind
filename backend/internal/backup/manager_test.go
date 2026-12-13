@@ -128,7 +128,15 @@ func newManagerFixture(t *testing.T) *managerFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, _, _ := issuer.Issue("admin", "admin")
+	admin, err := authSvc.Me(t.Context(), "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := authSvc.IssueLocalSession(t.Context(), admin, service.SessionMeta{Platform: "web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := session.AccessToken
 	if _, err = authSvc.Authenticate(t.Context(), token); err != nil {
 		t.Fatal(err)
 	}

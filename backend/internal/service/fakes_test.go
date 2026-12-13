@@ -150,7 +150,7 @@ func (r *fakeTokenRepo) Create(_ context.Context, in domain.CreateRefreshTokenIn
 	r.nextID++
 	row := &domain.RefreshToken{
 		ID: r.nextID, UserID: in.UserID, TokenHash: in.TokenHash,
-		Platform: in.Platform, Device: in.Device, ExpiresAt: in.ExpiresAt, CreatedAt: in.Now,
+		Platform: in.Platform, Device: in.Device, ExpiresAt: in.ExpiresAt, CreatedAt: in.Now, SessionID: in.SessionID, SessionStartedAt: in.SessionStartedAt, LastActiveAt: in.Now,
 	}
 	r.rows = append(r.rows, row)
 	copied := *row
@@ -167,6 +167,54 @@ func (r *fakeTokenRepo) GetByHash(_ context.Context, tokenHash string) (*domain.
 		}
 	}
 	return nil, domain.ErrNotFound
+}
+
+func (r *fakeTokenRepo) ListSessions(_ context.Context, uid int64, at time.Time) ([]*domain.RefreshToken, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []*domain.RefreshToken
+	for _, v := range r.rows {
+		if v.UserID == uid && v.Usable(at) {
+			cp := *v
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeTokenRepo) SessionActivity(ctx context.Context, uid int64, sid string, at time.Time) (time.Time, error) {
+	rows, _ := r.ListSessions(ctx, uid, at)
+	for _, v := range rows {
+		if v.SessionID == sid {
+			return v.LastActiveAt, nil
+		}
+	}
+	return time.Time{}, domain.ErrNotFound
+}
+
+func (r *fakeTokenRepo) TouchSession(_ context.Context, uid int64, sid string, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, v := range r.rows {
+		if v.UserID == uid && v.SessionID == sid && v.Usable(at) {
+			v.LastActiveAt = at
+		}
+	}
+	return nil
+}
+
+func (r *fakeTokenRepo) RevokeSession(_ context.Context, uid int64, sid string, at time.Time) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var n int64
+	for _, v := range r.rows {
+		if v.UserID == uid && v.SessionID == sid && !v.Expired(at) {
+			v.ExpiresAt = at
+			v.RevokedAt = &at
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (r *fakeTokenRepo) Revoke(_ context.Context, tokenHash string, at time.Time) (bool, error) {

@@ -71,7 +71,7 @@ func (h *AuthHandler) EnableTwoFactor(c *gin.Context) {
 	if !ok {
 		return
 	}
-	result, err := h.svc.EnableTwoFactor(c.Request.Context(), middleware.UserID(c), req.Password, req.Code)
+	result, err := h.svc.EnableTwoFactor(c.Request.Context(), middleware.UserID(c), req.Password, req.Code, h.sessionMeta(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -92,7 +92,7 @@ func (h *AuthHandler) changeTwoFactor(c *gin.Context, disable bool) {
 	if !ok {
 		return
 	}
-	result, err := h.svc.ChangeTwoFactor(c.Request.Context(), middleware.UserID(c), req.Password, req.Code, disable)
+	result, err := h.svc.ChangeTwoFactor(c.Request.Context(), middleware.UserID(c), req.Password, req.Code, disable, h.sessionMeta(c))
 	if err != nil {
 		response.Fail(c, err)
 		return

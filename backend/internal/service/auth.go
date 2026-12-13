@@ -26,6 +26,9 @@ var (
 type SessionMeta struct {
 	Platform string
 	Device   string
+	// Only rotation can carry a previous family through issuance.
+	sessionID string
+	startedAt time.Time
 }
 
 // DesktopRefreshTTL permits restoring a native session after days offline.
@@ -338,7 +341,13 @@ func (s *AuthService) Refresh(ctx context.Context, plainToken string, meta Sessi
 			return apperr.New(apperr.CodeAuthRefreshInvalid, "")
 		}
 		// Transport selection cannot promote a browser session into a longer one.
+		if current.SessionID == "" {
+			return apperr.New(apperr.CodeAuthRefreshInvalid, "")
+		}
 		meta.Platform = current.Platform
+		meta.sessionID, meta.startedAt = current.SessionID, current.SessionStartedAt
+		// A refresh cannot rename another platform or use its longer lifetime.
+		meta.Device = current.Device
 		issued, issueErr := s.issueSession(ctx, user, meta)
 		if issueErr != nil {
 			return issueErr
@@ -355,15 +364,35 @@ func (s *AuthService) Refresh(ctx context.Context, plainToken string, meta Sessi
 	return result, nil
 }
 
-// Logout 撤销当前刷新令牌。幂等：令牌无效或已撤销都返回 nil。
+// Logout fences the entire login family, even if a concurrent refresh just rotated it.
 func (s *AuthService) Logout(ctx context.Context, plainToken string) error {
 	if plainToken == "" {
 		return nil
 	}
-	if _, err := s.tokens.Revoke(ctx, auth.HashRefreshToken(plainToken), s.now()); err != nil {
+	stored, err := s.tokens.GetByHash(ctx, auth.HashRefreshToken(plainToken))
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
 		return apperr.Wrap(apperr.CodeInternalError, err)
 	}
-	return nil
+	if stored.Expired(s.now()) || stored.SessionID == "" {
+		return nil
+	}
+	user, err := s.users.GetByID(ctx, stored.UserID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return apperr.Wrap(apperr.CodeInternalError, err)
+	}
+	if !user.IsActive() {
+		return nil
+	}
+	return s.withTwoFactor(ctx, user, func(ctx context.Context, _ *domain.TwoFactorState) error {
+		_, err := s.tokens.RevokeSession(ctx, user.ID, stored.SessionID, s.now())
+		return err
+	})
 }
 
 // ChangePassword atomically revokes all prior credentials and issues a replacement
@@ -429,37 +458,46 @@ func (s *AuthService) Me(ctx context.Context, uid string) (*domain.User, error) 
 // 用户和安全版本每次从共享数据库读，不使用进程内状态缓存。
 // 禁用、删除在所有实例的下一次认证生效，重新启用也不能复活旧会话。
 func (s *AuthService) Authenticate(ctx context.Context, accessToken string) (*domain.User, error) {
+	user, _, err := s.AuthenticateSession(ctx, accessToken)
+	return user, err
+}
+
+// AuthenticateSession returns only a server-validated session ID, never a request parameter.
+func (s *AuthService) AuthenticateSession(ctx context.Context, accessToken string) (*domain.User, string, error) {
 	if accessToken == "" {
-		return nil, apperr.New(apperr.CodeAuthTokenInvalid, "")
+		return nil, "", apperr.New(apperr.CodeAuthTokenInvalid, "")
 	}
 	claims, err := s.issuer.Parse(accessToken)
 	if err != nil {
 		if errors.Is(err, auth.ErrTokenExpired) {
-			return nil, apperr.New(apperr.CodeAuthTokenExpired, "")
+			return nil, "", apperr.New(apperr.CodeAuthTokenExpired, "")
 		}
-		return nil, apperr.New(apperr.CodeAuthTokenInvalid, "")
+		return nil, "", apperr.New(apperr.CodeAuthTokenInvalid, "")
 	}
 
 	user, err := s.users.GetByUID(ctx, claims.Subject)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return nil, apperr.New(apperr.CodeAuthTokenInvalid, "")
+			return nil, "", apperr.New(apperr.CodeAuthTokenInvalid, "")
 		}
-		return nil, apperr.Wrap(apperr.CodeInternalError, err)
+		return nil, "", apperr.Wrap(apperr.CodeInternalError, err)
 	}
 	if !user.IsActive() {
-		return nil, apperr.New(apperr.CodeAuthAccountDisabled, "")
+		return nil, "", apperr.New(apperr.CodeAuthAccountDisabled, "")
 	}
 	if s.twoFactor != nil {
 		state, err := s.twoFactor.Get(ctx, user.ID, false)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if state.SessionVersion != claims.SecurityVersion {
-			return nil, apperr.New(apperr.CodeAuthTokenInvalid, "")
+			return nil, "", apperr.New(apperr.CodeAuthTokenInvalid, "")
 		}
 	}
-	return user, nil
+	if err := s.checkSession(ctx, user.ID, claims.SessionID); err != nil {
+		return nil, "", err
+	}
+	return user, claims.SessionID, nil
 }
 
 // IssueLocalSession 为**本机用户**签发一次会话，不校验密码。
@@ -523,7 +561,12 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 		}
 		version = state.SessionVersion
 	}
-	accessToken, expiresIn, err := s.issuer.IssueWithSecurityVersion(user.UID, string(user.Role), version)
+	now := s.now()
+	if meta.sessionID == "" {
+		meta.sessionID = id.Random()
+		meta.startedAt = now
+	}
+	accessToken, expiresIn, err := s.issuer.IssueForSession(user.UID, string(user.Role), version, meta.sessionID)
 	if err != nil {
 		return nil, apperr.Wrap(apperr.CodeInternalError, err)
 	}
@@ -532,11 +575,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 		return nil, apperr.Wrap(apperr.CodeInternalError, err)
 	}
 
-	now := s.now()
-	platform := strings.TrimSpace(meta.Platform)
-	if platform == "" {
-		platform = "web"
-	}
+	platform := sessionPlatform(meta.Platform)
 	ttl := s.refreshTTL
 	if platform == "desktop" {
 		ttl = DesktopRefreshTTL
@@ -544,7 +583,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 	expiresAt := now.Add(ttl)
 	if _, err := s.tokens.Create(ctx, domain.CreateRefreshTokenInput{
 		UserID: user.ID, TokenHash: hash, Platform: platform,
-		Device:    truncateRunes(strings.TrimSpace(meta.Device), 200),
+		Device: deviceLabel(platform, meta.Device), SessionID: meta.sessionID, SessionStartedAt: meta.startedAt,
 		ExpiresAt: expiresAt, Now: now,
 	}); err != nil {
 		return nil, apperr.Wrap(apperr.CodeInternalError, err)

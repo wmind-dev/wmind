@@ -27,6 +27,7 @@ const tokenIssuerName = "wmind"
 // 收回。用户状态与安全版本由 RequireAuth 每次从共享数据库读取，
 // 见 docs/04 §2.3。
 type Claims struct {
+	SessionID       string `json:"sid,omitempty"`
 	SecurityVersion string `json:"sv,omitempty"`
 	Role            string `json:"role"`
 	jwt.RegisteredClaims
@@ -69,10 +70,15 @@ func (i *TokenIssuer) Issue(userUID, role string) (string, int, error) {
 }
 
 func (i *TokenIssuer) IssueWithSecurityVersion(userUID, role, version string) (string, int, error) {
+	return i.IssueForSession(userUID, role, version, "")
+}
+
+// IssueForSession binds the access token to a server-side login family.
+func (i *TokenIssuer) IssueForSession(userUID, role, version, sid string) (string, int, error) {
 	now := i.now().UTC()
 	claims := Claims{
-		SecurityVersion: version,
-		Role:            role,
+		SecurityVersion: version, SessionID: sid,
+		Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userUID,
 			Issuer:    tokenIssuerName,
