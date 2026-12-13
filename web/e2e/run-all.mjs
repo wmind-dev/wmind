@@ -20,6 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SUITE = [
   ['session-bootstrap', '启动会话恢复 / 刷新顺序 / 过期与重试'],
   ['session-devices', '网页登录设备与桌面云端会话 / 确认撤销与状态刷新'],
+  ['session-devices-live', '真实服务端双浏览器 / 精确撤销 JWT 与刷新 Cookie'],
   ['desktop-file-preview', '桌面双击文件 / 只读全屏与窗口降级 / 连续预览'],
   ['desktop-sync', '桌面单图同步 / 冲突确认 / 另存副本 / 编辑器重载'],
   ['errors', '错误处理（断网提示）'],
