@@ -1571,6 +1571,8 @@
       "resolved": "Conflict resolved"
     },
     "update": {
+      "hint": "Update",
+      "restartHint": "Restart to update",
       "title": "Version {{version}} is available",
       "fromTo": "Current version {{current}} → {{next}}",
       "install": "Download and install",

@@ -21,10 +21,8 @@ import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import { formatBytes } from '@/lib/format';
 import {
-  checkForUpdates,
   fetchUpdateProgress,
   installUpdate,
-  isDesktop,
   relaunchApp,
   type UpdateCheck,
   type UpdateProgress,
@@ -36,10 +34,12 @@ export function UpdateDialog({
   update,
   open,
   onClose,
+  onReady,
 }: {
   update: UpdateCheck | null;
   open: boolean;
   onClose: () => void;
+  onReady: () => void;
 }) {
   const { t } = useTranslation();
   const [progress, setProgress] = useState<UpdateProgress>({ phase: 'idle', downloaded: 0, total: 0 });
@@ -56,6 +56,7 @@ export function UpdateDialog({
         if (cancelled) return;
         setProgress(next);
         if (next.phase === 'ready') {
+          onReady();
           setInstalling(false);
         } else if (next.phase === 'error') {
           setInstalling(false);
@@ -69,7 +70,7 @@ export function UpdateDialog({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [installing, t]);
+  }, [installing, onReady, t]);
 
   const percent = progress.total > 0 ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100)) : 0;
 
@@ -97,6 +98,7 @@ export function UpdateDialog({
   return (
     <Modal
       open={open}
+      dismissible={!installing}
       title={t('desktop.update.title', { version: update?.newVersion ?? '' })}
       onClose={installing ? () => undefined : onClose}
       footer={
@@ -162,32 +164,4 @@ export function UpdateDialog({
       </div>
     </Modal>
   );
-}
-
-/** 自动检查：每个应用运行期间只查一次，且只在桌面端。 */
-export function useAutoUpdateCheck() {
-  const [update, setUpdate] = useState<UpdateCheck | null>(null);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!isDesktop()) return undefined;
-    let cancelled = false;
-    // 启动后等一会儿再查：先让首屏与编辑器就位，别和启动时的接口抢带宽。
-    const timer = setTimeout(async () => {
-      try {
-        const found = await checkForUpdates();
-        if (cancelled || !found.available) return;
-        setUpdate(found);
-        setOpen(true);
-      } catch {
-        // 离线或接口不可用：静默跳过，用户可以在个人设置里手动检查。
-      }
-    }, 3000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, []);
-
-  return { update, open, close: () => setOpen(false) };
 }

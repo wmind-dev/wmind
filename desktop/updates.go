@@ -71,6 +71,9 @@ func (u *updaterAdapter) Enabled() bool { return mygo.Updater.Enabled() }
 
 // Check 查询是否有新版本。
 func (u *updaterAdapter) Check(ctx context.Context) (*deskapi.UpdateInfo, error) {
+	// 外部代理无响应时也要结束本轮，释放前端的在途请求并允许下次重试。
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	update, err := mygo.Updater.Check(ctx)
 	if err != nil {
 		// 「还没有发布过带这个标签的版本」= 这是首个版本，不是错误：安装包

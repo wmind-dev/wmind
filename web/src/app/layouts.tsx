@@ -15,7 +15,7 @@ import { useSiteConfig } from '@/features/site/use-site-config';
 import { useThemeStore } from './theme-store';
 import { authKeys, useCurrentUser } from './auth';
 import { desktopCapabilities, isDesktop } from '@/lib/desktop';
-import { UpdateDialog, useAutoUpdateCheck } from '@/features/updates/update-dialog';
+import { UpdateCenter } from '@/features/updates/update-center';
 import { AccountDialog } from '@/features/account/account-dialog';
 import { AboutDialog } from '@/features/about/about-dialog';
 import type { AvatarUser } from '@/lib/avatar';
@@ -262,8 +262,6 @@ export function AppLayout() {
    * input, …')` 命中的目标自动放行。首尾两条占位给红绿灯和（Windows 的）
    * 窗口控制按钮让位，宽度由 mygo 运行时注入的 CSS 变量给出。
    */
-  // 桌面端启动后自动检查一次更新；有新版就弹窗（发布说明 + 下载进度）。
-  const autoUpdate = useAutoUpdateCheck();
   // 桌面端菜单第一项「账户」打开弹窗（登录云端 / 退出登录）。
   const [accountOpen, setAccountOpen] = useState(false);
   // 「关于」弹窗：项目介绍、版本、检查更新、项目地址。
@@ -345,6 +343,7 @@ export function AppLayout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
+            {localDesktop && <UpdateCenter />}
             {user ? (
               <UserMenu
                 user={cloudAccount ?? user}
@@ -401,7 +400,6 @@ export function AppLayout() {
 
       <MobileNav open={navOpen} links={links} isActive={isActive} onClose={() => setNavOpen(false)} />
 
-      <UpdateDialog update={autoUpdate.update} open={autoUpdate.open} onClose={autoUpdate.close} />
       <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
