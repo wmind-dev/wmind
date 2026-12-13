@@ -4,6 +4,7 @@ import { setMeasureBackend } from '@/editor/layout/measure';
 import { topicContentGeometry } from '@/editor/layout/topic-content';
 import type { Rect, Point } from '@/editor/layout/types';
 import type { ComputedStyle, LineEnd } from '@/editor/model/types';
+import { markerVisual } from './editorContent';
 import type { Scene } from './geometry';
 
 const rect = (b: Rect) => Skia.XYWHRect(b.x, b.y, b.width, b.height);
@@ -158,10 +159,26 @@ export function record(scene: Scene) {
     if (g.todoRect) label(canvas, sz.details?.todo ? '☑' : '☐', g.todoRect.x + 8, g.todoRect.y + 8, s.textColor, 16);
     if (g.entryRect) label(canvas, '…', g.entryRect.x + 8, g.entryRect.y + 8, s.textColor, 16);
     for (const m of g.markerRects) {
-      canvas.drawCircle(m.x + m.size / 2, m.y + m.size / 2, m.size / 2, paint('#e28146'));
-      label(canvas, m.marker.markerId.match(/\d+$/)?.[0] ?? '•', m.x + m.size / 2, m.y + m.size / 2, '#ffffff', 10);
+      const { color, symbol } = markerVisual(m.marker.markerId);
+      canvas.drawCircle(m.x + m.size / 2, m.y + m.size / 2, m.size / 2, paint(color));
+      label(canvas, symbol, m.x + m.size / 2, m.y + m.size / 2, '#ffffff', 10);
     }
     sz.details?.lines.forEach((l, i) => label(canvas, l.text, box.x + box.width / 2, g.detailsY + 18 + i * 20, s.textColor, 11));
+    let mediaY = g.detailsY + 8 + (sz.details?.lines.length ?? 0) * 20;
+    for (const art of sz.details?.media ?? []) {
+      // Only artwork() can produce these two kinds. Never parse SVG supplied by a file or URL.
+      if (art.kind === 'sticker' || art.kind === 'illustration') {
+        const dom = Skia.SVG.MakeFromString(decodeURIComponent(art.src.slice('data:image/svg+xml,'.length)));
+        if (dom) {
+          canvas.save();
+          canvas.translate(box.x + (box.width - art.width) / 2, mediaY);
+          canvas.scale(art.width / (art.kind === 'sticker' ? 56 : 160), art.height / (art.kind === 'sticker' ? 56 : 100));
+          canvas.drawSvg(dom, art.kind === 'sticker' ? 56 : 160, art.kind === 'sticker' ? 56 : 100);
+          canvas.restore();
+        }
+      } else label(canvas, '∑', box.x + box.width / 2, mediaY + art.height / 2, s.textColor);
+      mediaY += art.height + 8;
+    }
     for (const badge of sz.details?.badges ?? []) {
       const x = box.x + badge.x, y = box.y + box.height + badge.y;
       canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, badge.width, badge.height), 6, 6), paint('#e6edf5'));

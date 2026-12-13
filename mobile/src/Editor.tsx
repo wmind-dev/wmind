@@ -12,10 +12,11 @@ import { addRelationshipCommand, removeAnnotationCommand, renameAnnotationComman
 import { applyThemeCommand } from '@/editor/commands/style';
 import { isFlowchart, type FlowShape } from '@/editor/model/flowchart';
 import { isBubbleSheet } from '@/editor/model/bubble';
-import { countNodes, findTopicInSheet, sheetById, walkSheet } from '@/editor/model/traverse';
+import { countNodes, findTopic, findTopicInSheet, sheetById, walkSheet } from '@/editor/model/traverse';
 import { newSheetId } from '@/editor/model/ids';
 import type { StructureClass } from '@/editor/model/types';
 import { BUILTIN_PALETTES, themeFromPalette } from '@/editor/theme/palettes';
+import { InsertPanel, type InsertMode } from './EditorInsert';
 import { MapCanvas } from './MapCanvas';
 import type { Session } from './library';
 import { maxDepth, maxSheets, maxTopics } from './documents';
@@ -53,6 +54,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const [fitKey, fit] = useState(0);
   const [focusKey, focus] = useState(0);
   const [link, linking] = useState<string | null>(null);
+  const [insert, openInsert] = useState<InsertMode | null>(null);
   const [reading, read] = useState(false);
   const [filter, setFilter] = useState('');
   const [shown, setShown] = useState(100);
@@ -93,6 +95,18 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     if (edit && id && !reading) rename(id);
   }
   const visibility = () => { linking(null); read(!reading); };
+  const selectedTopics = selection.map(id => findTopicInSheet(sheet,id)?.topic).filter(item => item !== undefined);
+  const editable = !!selection.length && selectedTopics.length === selection.length;
+  function jump(id: string) {
+    const target = findTopic(doc, id);
+    if (!target) return;
+    openInsert(null); close(); linking(null);
+    if (target.sheet.id !== sheetId) setSheet(target.sheet.id);
+    if (!reading) for (const parent of target.path.slice(0,-1)) {
+      if (findTopicInSheet(target.sheet,parent)?.topic.collapsed) dispatch(toggleCollapseCommand(parent));
+    }
+    state.select([id]); focus(n => n + 1);
+  }
   const active = selection.length ? topic.id : '';
   const movable = !!active && found.isFloating && !!topic.position && !reading && !link;
   const sheetName = flow ? t.flow : bubble ? t.bubble : t[sheet.structure];
@@ -124,7 +138,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
         <Button testID="editor-fit" icon="maximize" label={t.fit} action={() => fit(n => n + 1)} />
         <Button icon={reading ? 'edit-2' : 'eye'} label={reading ? t.editMap : t.read} action={visibility} />
       </View>
-      {link && <Pressable style={[styles.chip, { position: 'absolute', left: 10, top: 10, backgroundColor: accent }]}
+      {link && <Pressable style={[styles.chip, { position: 'absolute', left: 10, top: 10, backgroundColor: colors.brand }]}
         onPress={() => linking(null)}><Text style={{ color: 'white' }}>{t.connectTo}</Text></Pressable>}
     </View>
     {!reading && <>
@@ -147,6 +161,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
           <Tool testID="editor-add-child" label={t.child} icon="git-branch" color={accent} disabled={limit || found.depth >= maxDepth} action={() => add()} />
           <Tool label={t.sibling} icon="list" disabled={limit || topic.id === root} action={() => add(true)} />
         </>}
+        <Tool label={t.insert} icon="plus" testID="editor-insert" color={accent} action={() => openInsert('menu')} />
         <Tool label={t.edit} icon="edit-3" action={() => rename(topic.id)} />
         {!flow && <Tool label={topic.collapsed ? t.expand : t.collapse} icon={topic.collapsed ? 'plus-circle' : 'minus-circle'}
           disabled={!topic.children.attached.length} action={() => dispatch(toggleCollapseCommand(topic.id))} />}
@@ -155,6 +170,8 @@ export function Editor({ session, back }: { session: Session; back: () => void }
             () => dispatch(removeTopicsCommand([topic.id])), lang)} />
       </View>
     </>}
+    {insert && <InsertPanel session={session} topics={editable ? selectedTopics : []} initial={insert}
+      readOnly={reading} jump={jump} close={() => openInsert(null)} />}
     {panel === 'format' && scene.layout.styles.has(active) && <FormatPanel ids={selection}
       computed={scene.layout.styles.get(active)!} flow={flow} lockedShape={!!sheet.topicShape || bubble}
       canBranch={!flow && found.parent !== null} dispatch={dispatch} close={close} />}
