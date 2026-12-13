@@ -1,0 +1,230 @@
+name: Mobile packages
+
+# mobile-vX.Y.Z is independent of the v* and desktop-v* release pipelines.
+# Keep this one integration branch while testing before merging to main.
+on:
+  push:
+    branches: ['feat/mobile-native']
+    tags: ['mobile-v*']
+  workflow_dispatch:
+    inputs:
+      build_ios:
+        description: 'Also build an unsigned IPA (requires a macOS runner)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  WMIND_BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  check:
+    name: Check mobile version and tests
+    if: >-
+      github.repository == 'woliubang256/wmind' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.event.deleted != true &&
+      (github.ref == 'refs/heads/feat/mobile-native' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       startsWith(github.ref, 'refs/tags/mobile-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate version and packaging contracts
+        id: info
+        run: |
+          python3 scripts/mobile/test_packages.py
+          python3 scripts/mobile/packages.py metadata >> "$GITHUB_OUTPUT"
+      - name: Install and test app
+        working-directory: mobile
+        run: |
+          npm ci --no-fund --no-audit
+          npm run typecheck
+          npm test
+
+  android:
+    name: Build unsigned Android input
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      transfer: ${{ steps.transfer.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prebuild native Android project
+        working-directory: mobile
+        run: |
+          npm ci --no-fund --no-audit
+          ./node_modules/.bin/expo prebuild --clean --platform android --no-install
+      - name: Remove Expo debug signing and build the release APK
+        run: |
+          python3 scripts/mobile/packages.py unsigned-android
+          cd mobile/android
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a :app:assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Transfer only the unsigned APK to a clean runner
+        id: transfer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: internal-unsigned-not-installable-${{ github.run_attempt }}
+          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  sign:
+    name: Sign and verify Android release
+    needs: [check, android]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      # Public certificate only. A new certificate is NOT an in-place update.
+      CERT_SHA256: e72412c2630a4c1482e527e0c510085f27f9acdf7d3db538a9613e7ac8ae9dfa
+    steps:
+      # No checkout, npm, Gradle, external build scripts or reusable caches here.
+      - name: Fetch the exact build from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.android.outputs.transfer }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/input
+      - name: Check unsigned input and align native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          input="$RUNNER_TEMP/input/app-release-unsigned.apk"
+          [[ -s "$input" && ! -L "$input" ]]
+          if "$tools/apksigner" verify "$input" >/dev/null 2>&1; then
+            echo 'Refusing a pre-signed APK.' >&2
+            exit 1
+          fi
+          "$tools/aapt" dump badging "$input" > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='app.wmind.mobile' versionCode='$WMIND_BUILD_NUMBER' versionName='$VERSION'" "$RUNNER_TEMP/badging"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
+          unzip -tqq "$input" assets/index.android.bundle
+          "$tools/zipalign" -P 16 -f 4 "$input" "$RUNNER_TEMP/aligned.apk"
+      - name: Sign with the pinned release identity
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WMIND_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.WMIND_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.WMIND_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.WMIND_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE_BASE64:?Missing Android keystore}" "${STORE_PASSWORD:?Missing store password}"
+          : "${KEY_ALIAS:?Missing signing alias}" "${KEY_PASSWORD:?Missing key password}"
+          [[ "$KEY_ALIAS" == wmind-release ]]
+          store="$(mktemp "$RUNNER_TEMP/wmind-XXXXXXXX")"
+          trap 'rm -f -- "$store"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
+          unset KEYSTORE_BASE64
+          fingerprint="$(keytool -exportcert -keystore "$store" -storetype PKCS12 \
+            -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          if [[ "$fingerprint" != "$CERT_SHA256" ]]; then
+            echo 'Android signing certificate does not match Wmind.' >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$store" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v4-signing-enabled false --out "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/aligned.apk"
+      - name: Verify signature, certificate and APK alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/signed.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk" > "$RUNNER_TEMP/certs"
+          grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/certs"
+          grep -Fxiq "Signer #1 certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs"
+          if grep -Fiq 'CN=Android Debug' "$RUNNER_TEMP/certs"; then exit 1; fi
+          mkdir -p dist/android
+          cd dist/android
+          apk="Wmind-$VERSION-android-release.apk"
+          mv "$RUNNER_TEMP/signed.apk" "$apk"
+          sha256sum "$apk" > SHA256SUMS
+      - name: Upload signed Android package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Wmind-${{ needs.check.outputs.version }}-android-signed-${{ github.run_attempt }}
+          path: dist/android/
+          compression-level: 0
+          if-no-files-found: error
+
+  ios:
+    name: Build unsigned iPhone IPA (manual opt-in only)
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true && github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prebuild native iOS project
+        working-directory: mobile
+        run: |
+          npm ci --no-fund --no-audit
+          ./node_modules/.bin/expo prebuild --clean --platform ios --no-install
+          cd ios
+          pod install --repo-update
+      - name: Compile the Release device application without credentials
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -version
+          NODE_ENV=production xcodebuild -quiet \
+            -workspace Wmind.xcworkspace -scheme Wmind -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -jobs 3 \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+      - name: Verify device build, remove embedded signatures and package Payload
+        run: |
+          python3 scripts/mobile/packages.py ios "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Wmind.app"
+      - name: Upload unsigned iOS package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Wmind-${{ needs.check.outputs.version }}-ios-unsigned-${{ github.run_attempt }}
+          path: dist/ios/
+          compression-level: 0
+          if-no-files-found: error

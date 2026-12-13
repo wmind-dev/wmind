@@ -1,0 +1,47 @@
+# Wmind 移动端打包
+
+**默认只打 Android APK。** 分支、标签和普通手动构建均不会使用 macOS runner。iOS 为保留选项，仅仓库所有者手动勾选 `build_ios` 后才会额外运行 macOS 任务，可能消耗计费额度。
+
+在 GitHub 的 **Actions → Mobile packages** 中打开对应提交的运行记录，下载 **Artifacts**。每个压缩包中都有 `SHA256SUMS`，解压后在对应目录执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。
+
+| 文件 | 用途 |
+| --- | --- |
+| `Wmind-X.Y.Z-android-release.apk` | 正式证书签名的 Android 安装包，支持 arm64-v8a 和 armeabi-v7a |
+| `Wmind-X.Y.Z-ios-unsigned.ipa` | 仅手动选中 iOS 时生成的 iPhone/iPad 真机包，**未签名，不能直接安装**。须用自己的 Apple 签名身份、与应用 ID 匹配的描述文件和适用的设备授权重新签名，包含内嵌框架。 |
+
+`internal-unsigned-not-installable-*` 仅在 Android 构建和签名任务之间传递，保留 1 天，不是交付包。工作流不发布 GitHub Release，不调用 EAS 或应用商店。
+
+## 触发与版本
+
+- 工作流只接受原仓库所有者发起或重新运行的构建，不响应 PR。集成期推送 `feat/mobile-native` 自动打包；稳定后可删除此分支触发及相应白名单，仅保留标签和手动触发。
+- `mobile-vX.Y.Z` 标签必须与 `mobile/package.json` 及 `mobile/app.json` 的版本完全匹配，例如 `mobile-v0.1.0`。两个平台使用相同的 `app.wmind.mobile` 和本次运行序号作为构建号。重新运行同一条记录不增加序号。
+- [手动运行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)要求工作流已存在于仓库默认分支，可选择 `main`、上述集成分支或匹配的移动标签。移动端不改根 `VERSION`、`v*` 或 `desktop-v*` 的发布逻辑。
+
+## Android 正式签名
+
+在仓库 **Settings → Secrets and variables → Actions** 中配置四个 [Actions Secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)：
+
+| 名称 | 内容 |
+| --- | --- |
+| `WMIND_ANDROID_KEYSTORE_BASE64` | PKCS#12 文件的完整单行 Base64，不能附带文件名或前缀 |
+| `WMIND_ANDROID_STORE_PASSWORD` | 密钥库密码 |
+| `WMIND_ANDROID_KEY_ALIAS` | `wmind-release` |
+| `WMIND_ANDROID_KEY_PASSWORD` | 签名密钥密码 |
+
+不要把密钥库、Base64 或密码提交到仓库。单独备份密钥库和密码，限制可修改工作流和推送受信分支、标签的人员；仓库级 Secrets 不会自动隔离其他有权使用它们的工作流。
+
+构建任务只生成无签名 APK。独立签名任务不检出源码、不执行依赖安装或 Gradle；先核对应用 ID、版本、构建号、调试标志和 JS 包，再[对齐 APK](https://developer.android.com/tools/zipalign)。只有签名步骤读取上述 Secrets，临时密钥库在此步骤退出时删除。证书不匹配、Secret 缺失、APK 已签名或最终[验签](https://developer.android.com/tools/apksigner)失败时，不上传正式 APK。
+
+使用 Android SDK 的 `apksigner verify --verbose --print-certs Wmind-X.Y.Z-android-release.apk` 核对仅有一个签名者，首发证书 SHA-256：
+
+```text
+e72412c2630a4c1482e527e0c510085f27f9acdf7d3db538a9613e7ac8ae9dfa
+```
+
+**更新版本请继续使用原证书。** 只修改保管密码时，替换密钥库及对应 Secrets，保留原指纹。直接改用新证书默认不能覆盖安装旧版本；确需换证时，先确定 Android 签名迁移或新安装策略，再经审核同步更新 Secrets、工作流的 `CERT_SHA256`、别名校验及本文指纹，验证升级路径。不要因构建失败取消指纹校验。
+
+## 验收
+
+本地从仓库根目录运行 `python3 -B scripts/mobile/test_packages.py`。测试使用模拟工具和临时文件，不需要密钥。安装 [actionlint](https://github.com/rhysd/actionlint) 后可执行 `actionlint .github/workflows/mobile-build.yml`。
+
+真实构建使用 Node.js 24 和 [Expo Prebuild](https://docs.expo.dev/workflow/continuous-native-generation/) 生成临时工程。Android 用 JDK 17、Gradle 和 Build Tools 37.0.0；iOS 使用 macOS 26、CocoaPods 和 Xcode，以 `Release`、`iphoneos` 和 `arm64` 构建并禁用签名。在副本中去除预编译框架残留签名，校验平台、可执行权限与 JS 包，按 `Payload/Wmind.app` 封装。最终仍需 Android 真机安装、旧版升级，以及 iOS 自签后真机启动验收。

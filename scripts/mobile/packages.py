@@ -1,0 +1,143 @@
+"""Guard the native build inputs and package an unsigned iPhone app. No credentials."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+APPLICATION_ID = "app.wmind.mobile"
+# 64-bit Mach-O and fat (universal) binaries in either byte order.
+MACH_HEADERS = {bytes.fromhex(x) for x in (
+    "feedfacf", "cffaedfe", "cafebabe", "bebafeca", "cafebabf", "bfbafeca",
+    "feedface", "cefaedfe",
+)}
+
+
+def metadata(mobile, env):
+    version = json.loads((mobile / "package.json").read_text())["version"]
+    expo = json.loads((mobile / "app.json").read_text())["expo"]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII) or version != expo["version"]:
+        raise ValueError("Expected matching mobile versions in X.Y.Z format")
+    if not expo["ios"]["bundleIdentifier"] == expo["android"]["package"] == APPLICATION_ID:
+        raise ValueError("Unexpected mobile application ID")
+    if env["GITHUB_REF"] not in (
+        "refs/heads/feat/mobile-native", "refs/heads/main", f"refs/tags/mobile-v{version}"
+    ):
+        raise ValueError("Use a trusted branch or a mobile-vX.Y.Z tag matching the app")
+    build = env["WMIND_BUILD_NUMBER"]
+    if not re.fullmatch(r"[1-9][0-9]*", build) or int(build) > 2_100_000_000:
+        raise ValueError("Invalid native build number")
+    return version, build
+
+
+def unsigned_android(gradle):
+    """Only remove the release fallback from Expo's generated Groovy file."""
+    source = gradle.read_text()
+    release = re.compile(
+        r"(^[ \t]*release[ \t]*\{[ \t]*\n(?:[ \t]*//[^\n]*\n)*)"
+        r"[ \t]*signingConfig[ \t]+signingConfigs\.debug[ \t]*\n", re.M,
+    )
+    patched, matches = release.subn(r"\1", source)
+    if matches != 1:
+        raise ValueError("Expo release signing template changed; inspect before building")
+    gradle.write_text(patched)
+
+
+def xcrun(*args):
+    return subprocess.check_output(["xcrun", *args], text=True)
+
+
+def ensure_unsigned(path):
+    if "arm64" not in xcrun("lipo", "-archs", path).split():
+        raise ValueError(f"Missing device arm64 slice: {path}")
+    if "LC_CODE_SIGNATURE" in xcrun("otool", "-l", path):
+        # Some prebuilt frameworks contain a signature even when Xcode signing is off.
+        subprocess.run(["/usr/bin/codesign", "--remove-signature", path], check=True)
+        if "LC_CODE_SIGNATURE" in xcrun("otool", "-l", path):
+            raise ValueError(f"Signature still present: {path}")
+
+
+def prepare_app(app, version, build):
+    expected = {
+        "CFBundleIdentifier": APPLICATION_ID,
+        "CFBundleExecutable": "Wmind",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": build,
+        "DTPlatformName": "iphoneos",
+        "CFBundleSupportedPlatforms": ["iPhoneOS"],
+    }
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    for key, value in expected.items():
+        if info.get(key) != value:
+            raise ValueError(f"Unexpected {key} in iOS app")
+    executable = app / "Wmind"
+    bundle = app / "main.jsbundle"
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        raise ValueError("Missing iOS executable or execute permission")
+    if not bundle.is_file() or not bundle.stat().st_size:
+        raise ValueError("Missing bundled JavaScript")
+    device_platform = xcrun("vtool", "-show-build", executable)
+    if not re.search(r"^\s*platform\s+IOS\s*$", device_platform, re.M):
+        raise ValueError("Main executable is not built for an iOS device")
+    for path in list(app.rglob("*")):
+        if path.suffix == ".mobileprovision":
+            raise ValueError("Unexpected embedded provisioning profile")
+        if path.is_file():
+            with path.open("rb") as stream:
+                header = stream.read(4)
+            if header in MACH_HEADERS:
+                ensure_unsigned(path)
+            elif path == executable:
+                raise ValueError("Missing Mach-O header")
+    for path in list(app.rglob("_CodeSignature")):
+        shutil.rmtree(path)
+
+
+def create_ipa(source, output, version, build):
+    if source.name != "Wmind.app" or not source.is_dir():
+        raise ValueError("Expected the Wmind.app device build")
+    if source.is_symlink() or any(p.is_symlink() for p in source.rglob("*")):
+        raise ValueError("Unexpected symlink in device app")
+    output.mkdir(parents=True, exist_ok=True)
+    ipa = output / f"Wmind-{version}-ios-unsigned.ipa"
+    with tempfile.TemporaryDirectory() as tmp:
+        app = Path(tmp) / "Payload" / "Wmind.app"
+        shutil.copytree(source, app)
+        prepare_app(app, version, build)
+        with zipfile.ZipFile(ipa, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(app.rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(tmp))
+    with zipfile.ZipFile(ipa) as archive:
+        mode = archive.getinfo("Payload/Wmind.app/Wmind").external_attr >> 16
+        if archive.testzip() or not mode & 0o111:
+            raise ValueError("Invalid IPA or non-executable payload")
+        for name in archive.namelist():
+            if not name.startswith("Payload/Wmind.app/") or "_CodeSignature" in Path(name).parts:
+                raise ValueError(f"Unexpected IPA member: {name}")
+    digest = hashlib.sha256()
+    with ipa.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    (output / "SHA256SUMS").write_text(f"{digest.hexdigest()}  {ipa.name}\n")
+    return ipa
+
+
+if __name__ == "__main__":
+    mobile = Path("mobile")
+    version, build = metadata(mobile, os.environ)
+    if sys.argv[1:] == ["metadata"]:
+        print(f"version={version}")
+    elif sys.argv[1:] == ["unsigned-android"]:
+        unsigned_android(mobile / "android/app/build.gradle")
+    elif len(sys.argv) == 3 and sys.argv[1] == "ios":
+        print(create_ipa(Path(sys.argv[2]), Path("dist/ios"), version, build))
+    else:
+        sys.exit("Usage: packages.py metadata | unsigned-android | ios path/to/Wmind.app")
