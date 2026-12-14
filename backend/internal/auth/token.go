@@ -75,6 +75,15 @@ func (i *TokenIssuer) IssueWithSecurityVersion(userUID, role, version string) (s
 
 // IssueForSession binds the access token to a server-side login family.
 func (i *TokenIssuer) IssueForSession(userUID, role, version, sid string) (string, int, error) {
+	return i.IssueForSessionTTL(userUID, role, version, sid, i.ttl)
+}
+
+// IssueForSessionTTL uses the same lifetime for exp and expiresIn. No mutable
+// per-request state is stored on the issuer shared by all three clients.
+func (i *TokenIssuer) IssueForSessionTTL(userUID, role, version, sid string, ttl time.Duration) (string, int, error) {
+	if ttl < time.Second {
+		return "", 0, fmt.Errorf("invalid access token lifetime")
+	}
 	now := i.now().UTC()
 	claims := Claims{
 		SecurityVersion: version, SessionID: sid,
@@ -84,7 +93,7 @@ func (i *TokenIssuer) IssueForSession(userUID, role, version, sid string) (strin
 			Issuer:    tokenIssuerName,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 			// jti 让令牌可被单独追踪/拉黑；值本身不需要全局唯一到毫秒，
 			// 16 字节随机已远超碰撞概率。
 			ID: randomHex(16),
@@ -94,7 +103,7 @@ func (i *TokenIssuer) IssueForSession(userUID, role, version, sid string) (strin
 	if err != nil {
 		return "", 0, fmt.Errorf("签发访问令牌: %w", err)
 	}
-	return signed, int(i.ttl.Seconds()), nil
+	return signed, int(ttl.Seconds()), nil
 }
 
 // Parse 校验令牌并返回声明。

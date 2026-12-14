@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/woliubang256/wmind/backend/internal/domain"
@@ -118,6 +119,18 @@ func (r *RefreshTokenRepository) RevokeAllExcept(ctx context.Context, userID int
 func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	affected, err := queries(ctx, r.pool).DeleteExpiredRefreshTokens(ctx, pgTime(before))
 	return affected, mapPGError(err)
+}
+
+// LockSessionPolicy serializes updates to either half of a lifetime pair,
+// including the first write when there is no settings row to lock yet.
+func (r *SettingsRepository) LockSessionPolicy(ctx context.Context) error {
+	handle, _ := domain.TxHandle(ctx)
+	tx, ok := handle.(pgx.Tx)
+	if !ok {
+		return fmt.Errorf("session policy update requires a transaction")
+	}
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(1464682820, 1)")
+	return mapPGError(err)
 }
 
 func (r *SettingsRepository) List(ctx context.Context) ([]*domain.Setting, error) {

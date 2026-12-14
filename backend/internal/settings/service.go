@@ -24,17 +24,19 @@ const DefaultTTL = 60 * time.Second
 
 // Config 是 Service 的依赖。
 type Config struct {
-	Logger       *slog.Logger
-	Tx           domain.TxManager
-	Now          func() time.Time
-	TTL          time.Duration
-	UploadExists func(context.Context, string) (bool, error)
+	EnvAccessTTL, EnvRefreshTTL time.Duration
+	Logger                      *slog.Logger
+	Tx                          domain.TxManager
+	Now                         func() time.Time
+	TTL                         time.Duration
+	UploadExists                func(context.Context, string) (bool, error)
 }
 
 // Service 持有设置快照，并负责写入后重载。
 //
 // 读路径无锁：current 是 atomic.Value，指向一份不可变 Snapshot。
 type Service struct {
+	defaults     *Snapshot
 	repo         domain.SettingsRepo
 	tx           domain.TxManager
 	logger       *slog.Logger
@@ -69,6 +71,10 @@ func New(repo domain.SettingsRepo, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := defaults.applySessionDefaults(cfg); err != nil {
+		return nil, err
+	}
+	s.defaults = defaults
 	s.current.Store(defaults)
 	return s, nil
 }
@@ -90,20 +96,21 @@ func (s *Service) Reload(ctx context.Context) error {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 
+	values, err := s.readValues(ctx)
+	if err != nil {
+		return err
+	}
+	s.normalizeSessionPolicy(values)
+	s.current.Store(&Snapshot{values: values, loadedAt: s.now()})
+	return nil
+}
+
+func (s *Service) readValues(ctx context.Context) (map[string]any, error) {
 	rows, err := s.repo.List(ctx)
 	if err != nil {
-		return fmt.Errorf("读取站点设置: %w", err)
+		return nil, fmt.Errorf("读取站点设置: %w", err)
 	}
-
-	values := make(map[string]any, len(specs))
-	for _, spec := range specs {
-		value, err := spec.defaultValue()
-		if err != nil {
-			return err
-		}
-		values[spec.Key] = value
-	}
-
+	values := s.defaults.All()
 	for _, row := range rows {
 		// Private records are encrypted and managed by their own services.
 		if strings.HasPrefix(row.Key, "backup.") || strings.HasPrefix(row.Key, "ai.") {
@@ -125,8 +132,7 @@ func (s *Service) Reload(ctx context.Context) error {
 		values[row.Key] = value
 	}
 
-	s.current.Store(&Snapshot{values: values, loadedAt: s.now()})
-	return nil
+	return values, nil
 }
 
 // Snapshot 返回当前快照。调用方不应缓存它——每次读都要拿最新的。
@@ -212,6 +218,9 @@ func (s *Service) Update(ctx context.Context, patch map[string]any, actorID *int
 	}
 
 	write := func(ctx context.Context) error {
+		if err := s.validateSessionPatch(ctx, values); err != nil {
+			return err
+		}
 		now := s.now()
 		for _, key := range keys {
 			encoded, err := mustSpec(key).encode(values[key])
@@ -232,14 +241,19 @@ func (s *Service) Update(ctx context.Context, patch map[string]any, actorID *int
 		err = write(ctx)
 	}
 	if err != nil {
-		return nil, apperr.Wrap(apperr.CodeInternalError, err)
+		return nil, apperr.From(err)
 	}
 
 	if err := s.Reload(ctx); err != nil {
 		// 写已经成功，读不回来只是内存陈旧。用「旧快照 + 本次改动」兜住，
 		// 保证接口响应与库一致；下一次 TTL 刷新会修正。
 		s.logger.Error("设置已写入但重载失败，使用合并后的快照", "err", err)
-		return s.merge(values), nil
+		s.reloadMu.Lock()
+		defer s.reloadMu.Unlock()
+		merged := s.merge(values)
+		s.normalizeSessionPolicy(merged.values)
+		s.current.Store(merged)
+		return merged, nil
 	}
 	return s.Snapshot(), nil
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/woliubang256/wmind/backend/internal/domain"
 )
 
-// SiteConfigProvider 暴露站点级配置。认证流程需要其中三项：
-// 是否开放注册、密码最小长度、新用户默认角色。
+// SiteConfigProvider 暴露站点级配置。认证流程需要其中四项：
+// 是否开放注册、密码最小长度、新用户默认角色及各端会话期限。
 //
 // 定义成接口而不是直接读 settings 仓储，是因为这几个值在认证路径上是热数据
 // （每次注册都要读），实现方可以换成内存快照而不影响调用方。
@@ -17,6 +17,7 @@ type SiteConfigProvider interface {
 	RegistrationEnabled() bool
 	PasswordMinLength() int
 	DefaultRole() string
+	SessionTTLs(platform string) (access, refresh time.Duration)
 }
 
 // StaticSiteConfig 是一份固定配置，用于测试与「设置服务尚未接入」的场合。
@@ -47,6 +48,18 @@ func (c StaticSiteConfig) DefaultRole() string {
 		return string(domain.RoleUser)
 	}
 	return c.Role
+}
+
+// SessionTTLs mirrors the native defaults for static service fixtures.
+// Zero selects the issuer/refresh defaults supplied by the caller.
+func (c StaticSiteConfig) SessionTTLs(platform string) (time.Duration, time.Duration) {
+	switch platform {
+	case "desktop":
+		return 30 * time.Minute, 30 * 24 * time.Hour
+	case "mobile":
+		return 0, 30 * 24 * time.Hour
+	}
+	return 0, 0
 }
 
 // OpenSiteConfig 是「默认站点」：开放注册、密码至少 8 位。

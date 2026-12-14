@@ -38,6 +38,7 @@ type Repos struct {
 }
 
 func Run(t *testing.T, r Repos) {
+	t.Run("session policy constraints", func(t *testing.T) { sessionPolicy(t, r) })
 	t.Helper()
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Millisecond)

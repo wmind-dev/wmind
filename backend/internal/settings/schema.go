@@ -60,6 +60,12 @@ var specs = []Spec{
 	{Key: "auth.password_min_length", Kind: KindInt, Default: `8`, Public: true, Min: 8, Max: 128},
 	{Key: "auth.login_max_attempts", Kind: KindInt, Default: `5`, Min: 1, Max: 100},
 	{Key: "auth.login_lock_minutes", Kind: KindInt, Default: `15`, Min: 1, Max: 1440},
+	{Key: "auth.web_access_seconds", Kind: KindInt, Default: `900`, Min: 60, Max: 7200},
+	{Key: "auth.web_refresh_seconds", Kind: KindInt, Default: `604800`, Min: 3600, Max: 7776000},
+	{Key: "auth.desktop_access_seconds", Kind: KindInt, Default: `1800`, Min: 60, Max: 7200},
+	{Key: "auth.desktop_refresh_seconds", Kind: KindInt, Default: `2592000`, Min: 3600, Max: 7776000},
+	{Key: "auth.mobile_access_seconds", Kind: KindInt, Default: `900`, Min: 60, Max: 7200},
+	{Key: "auth.mobile_refresh_seconds", Kind: KindInt, Default: `2592000`, Min: 3600, Max: 7776000},
 
 	{Key: "limit.maps_per_user", Kind: KindInt, Default: `0`, Min: 0, Max: 1000000},
 	{Key: "limit.upload_max_mb", Kind: KindInt, Default: `10`, Min: 1, Max: 1024},

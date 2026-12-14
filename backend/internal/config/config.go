@@ -6,6 +6,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -92,10 +93,13 @@ type DB struct {
 
 // Auth 是认证配置。
 type Auth struct {
-	TwoFactorKey string        `mapstructure:"two_factor_key"`
-	JWTSecret    string        `mapstructure:"jwt_secret"`
-	AccessTTL    time.Duration `mapstructure:"access_ttl"`
-	RefreshTTL   time.Duration `mapstructure:"refresh_ttl"`
+	// Distinguish a deliberate legacy override from Viper's built-in Web defaults.
+	EnvAccessTTL  time.Duration `mapstructure:"-"`
+	EnvRefreshTTL time.Duration `mapstructure:"-"`
+	TwoFactorKey  string        `mapstructure:"two_factor_key"`
+	JWTSecret     string        `mapstructure:"jwt_secret"`
+	AccessTTL     time.Duration `mapstructure:"access_ttl"`
+	RefreshTTL    time.Duration `mapstructure:"refresh_ttl"`
 }
 
 // Storage 是文件存储配置。
@@ -134,6 +138,12 @@ func Load() (*Config, error) {
 	var cfg Config
 	if err := v.Unmarshal(&cfg); err != nil {
 		return nil, fmt.Errorf("解析配置失败: %w", err)
+	}
+	if os.Getenv(envBindings["auth.access_ttl"]) != "" {
+		cfg.Auth.EnvAccessTTL = cfg.Auth.AccessTTL
+	}
+	if os.Getenv(envBindings["auth.refresh_ttl"]) != "" {
+		cfg.Auth.EnvRefreshTTL = cfg.Auth.RefreshTTL
 	}
 	cfg.normalize()
 	if err := cfg.validate(); err != nil {

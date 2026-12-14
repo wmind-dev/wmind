@@ -32,9 +32,6 @@ type SessionMeta struct {
 	local     bool
 }
 
-// DesktopRefreshTTL permits restoring a native session after days offline.
-const DesktopRefreshTTL = 30 * 24 * time.Hour
-
 // AuthResult 是注册 / 登录 / 刷新的统一产物。
 //
 // RefreshToken 是明文，只在签发这一刻存在；调用方必须立刻写进 Cookie
@@ -568,7 +565,21 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 		meta.sessionID = id.Random()
 		meta.startedAt = now
 	}
-	accessToken, expiresIn, err := s.issuer.IssueForSession(user.UID, string(user.Role), version, meta.sessionID)
+	platform := sessionPlatform(meta.Platform)
+	accessTTL, refreshTTL := s.issuer.TTL(), s.refreshTTL
+	if meta.local {
+		// The embedded offline shell must not inherit remote session limits.
+		refreshTTL = max(accessTTL, refreshTTL)
+	} else {
+		access, refresh := s.site.SessionTTLs(platform)
+		if access > 0 {
+			accessTTL = access
+		}
+		if refresh > 0 {
+			refreshTTL = refresh
+		}
+	}
+	accessToken, expiresIn, err := s.issuer.IssueForSessionTTL(user.UID, string(user.Role), version, meta.sessionID, accessTTL)
 	if err != nil {
 		return nil, apperr.Wrap(apperr.CodeInternalError, err)
 	}
@@ -577,16 +588,7 @@ func (s *AuthService) issueSession(ctx context.Context, user *domain.User, meta 
 		return nil, apperr.Wrap(apperr.CodeInternalError, err)
 	}
 
-	platform := sessionPlatform(meta.Platform)
-	ttl := s.refreshTTL
-	if platform == "desktop" {
-		ttl = DesktopRefreshTTL
-	}
-	// Only IssueLocalSession can opt in to the embedded shell's lifetime.
-	if meta.local && s.issuer.TTL() > ttl {
-		ttl = s.issuer.TTL()
-	}
-	expiresAt := now.Add(ttl)
+	expiresAt := now.Add(refreshTTL)
 	if _, err := s.tokens.Create(ctx, domain.CreateRefreshTokenInput{
 		UserID: user.ID, TokenHash: hash, Platform: platform,
 		Device: deviceLabel(platform, meta.Device), SessionID: meta.sessionID, SessionStartedAt: meta.startedAt,

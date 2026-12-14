@@ -115,7 +115,7 @@ func TestDesktopSessionSurvivesDaysOfflineAndRotatesForThirtyDays(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if session.ExpiresIn != 900 || session.RefreshExpiresAt.Sub(*f.now) != 30*24*time.Hour {
+	if session.ExpiresIn != 1800 || session.RefreshExpiresAt.Sub(*f.now) != 30*24*time.Hour {
 		t.Fatalf("desktop TTL: access=%d refresh=%s", session.ExpiresIn, session.RefreshExpiresAt.Sub(*f.now))
 	}
 	*f.now = f.now.Add(10 * 24 * time.Hour)
@@ -123,7 +123,7 @@ func TestDesktopSessionSurvivesDaysOfflineAndRotatesForThirtyDays(t *testing.T) 
 	if err != nil {
 		t.Fatalf("ten days offline: %v", err)
 	}
-	if renewed.RefreshToken == session.RefreshToken || renewed.RefreshExpiresAt.Sub(*f.now) != 30*24*time.Hour {
+	if renewed.RefreshToken == session.RefreshToken || renewed.ExpiresIn != 1800 || renewed.RefreshExpiresAt.Sub(*f.now) != 30*24*time.Hour {
 		t.Fatal("desktop refresh must rotate and keep its original platform policy")
 	}
 	*f.now = renewed.RefreshExpiresAt

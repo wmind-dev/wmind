@@ -96,8 +96,8 @@ router   := httpapi.NewRouter(httpapi.Deps{Auth: authSvc, Map: mapSvc, ...})
 | 项 | 值 |
 | --- | --- |
 | 算法 | HS256（单实例场景足够；多实例共享密钥即可，无需 RS256 的密钥轮换复杂度） |
-| Access Token 生命周期 | 15 分钟 |
-| Refresh Token 生命周期 | 7 天（滑动续期：每次刷新后签发新令牌并作废旧的） |
+| Access Token 生命周期 | 默认 Web 15 分钟、桌面云端 30 分钟、移动 15 分钟 |
+| Refresh Token 生命周期 | 默认 Web 7 天、桌面云端及移动 30 天（滑动续期：每次刷新后签发新令牌并作废旧的） |
 | 密钥 | `WMIND_JWT_SECRET`，启动时校验长度 ≥ 32 字节，不足则拒绝启动 |
 
 **Access Token Claims**：
@@ -120,9 +120,9 @@ router   := httpapi.NewRouter(httpapi.Deps{Auth: authSvc, Map: mapSvc, ...})
 | 客户端 | Access Token | Refresh Token |
 | --- | --- | --- |
 | Web | `Authorization: Bearer <token>`，存内存（不落 localStorage） | `HttpOnly; Secure; SameSite=Lax` Cookie，路径 `/api/v1/auth` |
-| 客户端 App（预留） | 同上 | 请求体字段 `refreshToken`，由客户端安全存储 |
+| 桌面云端及移动 App | 同上 | 请求体字段 `refreshToken`，由客户端安全存储 |
 
-`POST /api/v1/auth/refresh` 同时接受 Cookie 与请求体两种来源，Web 与 App 共用同一接口。
+`POST /api/v1/auth/refresh` 同时接受 Cookie 与请求体两种来源，Web 与 App 共用同一接口。登录族从首次签发起绑定平台，后续刷新只用数据库记录的平台选取站点有效期设置。原生 JSON 传输不接受浏览器 Cookie 或 Origin 混用。
 
 ### 2.3 授权规则
 

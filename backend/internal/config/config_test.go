@@ -174,3 +174,25 @@ func TestTwoFactorKeyConfiguration(t *testing.T) {
 		t.Fatal("2FA key leaked in startup summary")
 	}
 }
+
+func TestExplicitTokenLifetimesAreNotConfusedWithViperDefaults(t *testing.T) {
+	t.Setenv("WMIND_JWT_SECRET", strings.Repeat("k", 48))
+	t.Setenv("WMIND_ACCESS_TOKEN_TTL", "")
+	t.Setenv("WMIND_REFRESH_TOKEN_TTL", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Auth.EnvAccessTTL != 0 || cfg.Auth.EnvRefreshTTL != 0 {
+		t.Fatal("defaults mistaken for operator overrides")
+	}
+	t.Setenv("WMIND_ACCESS_TOKEN_TTL", "15m")
+	t.Setenv("WMIND_REFRESH_TOKEN_TTL", "168h")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Auth.EnvAccessTTL.Seconds() != 900 || cfg.Auth.EnvRefreshTTL.Seconds() != 604800 {
+		t.Fatal("explicit values matching the Web defaults must also apply to native clients")
+	}
+}

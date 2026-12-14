@@ -40,8 +40,8 @@ func TestNativeSessionUsesJSONWithoutCookies(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Data.AccessToken == "" || result.Data.RefreshToken == "" || result.Data.ExpiresIn != 900 {
-		t.Fatal("native login did not return both tokens with a 15 minute access TTL")
+	if result.Data.AccessToken == "" || result.Data.RefreshToken == "" || result.Data.ExpiresIn != 1800 {
+		t.Fatal("native login did not return both tokens with a 30 minute access TTL")
 	}
 	if len(rec.Result().Cookies()) != 0 || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("native session must not set Cookies or allow caching")

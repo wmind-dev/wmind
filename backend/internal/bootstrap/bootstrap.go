@@ -278,7 +278,9 @@ func (a *App) assemble(ctx context.Context) error {
 		return err
 	}
 
-	settingsSvc, err := settings.New(settingsRepo, settings.Config{Logger: log, Tx: txManager, UploadExists: avatarStore.Exists})
+	settingsSvc, err := settings.New(settingsRepo, settings.Config{Logger: log, Tx: txManager, UploadExists: avatarStore.Exists,
+		EnvAccessTTL: cfg.Auth.EnvAccessTTL, EnvRefreshTTL: cfg.Auth.EnvRefreshTTL,
+	})
 	if err != nil {
 		return err
 	}
