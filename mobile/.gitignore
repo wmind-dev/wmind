@@ -2,7 +2,7 @@
 node_modules/
 dist/
 ios/
-android/
+/android/
 *.jks
 *.keystore
 *.mobileprovision

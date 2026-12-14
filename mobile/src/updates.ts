@@ -2,9 +2,21 @@ const owner = 'woliubang256/wmind';
 const endpoint = 'https://api.github.com/repos/' + owner + '/releases?per_page=100';
 const valid = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const partList = (v: string) => v.split('.').map(Number);
-export type Update = { version: string; url: string };
+type Asset = { url: string; size: number };
+export type Update = Asset & {
+  version: string; name: string; notes: string; digest: string | null; manifest: Asset | null;
+};
 type JsonObject = Record<string, unknown>;
 const record = (v: unknown): v is JsonObject => typeof v === 'object' && v !== null;
+
+function uploaded(assets: unknown[], name: string, prefix: string, maximum: number) {
+  const matching = assets.filter(record).filter(a => a.name === name);
+  if (matching.length !== 1) return null;
+  const { state, browser_download_url: url, size, digest } = matching[0];
+  if (state !== 'uploaded' || url !== prefix + name || typeof size !== 'number' ||
+    !Number.isSafeInteger(size) || size <= 0 || size > maximum) return null;
+  return { url, size, digest: digest == null ? null : typeof digest === 'string' ? digest : 'invalid' };
+}
 
 function newer(candidate: string, current: string) {
   if (!valid.test(candidate) || !valid.test(current)) return false;
@@ -29,14 +41,14 @@ export function findUpdate(releases: unknown, version: string, architectures: Ar
         || !row.tag_name.startsWith('mobile-v') || !Array.isArray(row.assets)) continue;
     const next = row.tag_name.slice(8);
     if (!newer(next, best?.version ?? version)) continue;
+    const prefix = 'https://github.com/' + owner + '/releases/download/' + row.tag_name + '/';
     for (const suffix of suffixes) {
       const name = 'Wmind-' + next + '-android-' + suffix + '.apk';
-      const url = 'https://github.com/' + owner + '/releases/download/' + row.tag_name + '/' + name;
-      if (row.assets.some(a => record(a) && a.name === name && a.state === 'uploaded' &&
-        typeof a.size === 'number' && a.size > 0 && a.browser_download_url === url)) {
-        best = { version: next, url };
-        break;
-      }
+      const apk = uploaded(row.assets, name, prefix, 256 * 1024 * 1024);
+      if (!apk) continue;
+      const notes = typeof row.body === 'string' ? row.body.slice(0, 12000).replace(/\r\n?/g, '\n').trim() : '';
+      best = { ...apk, version: next, name, notes, manifest: uploaded(row.assets, 'SHA256SUMS', prefix, 4096) };
+      break;
     }
   }
   return best;

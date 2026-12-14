@@ -44,7 +44,9 @@ test('accept only a higher stable release and an exact uploaded APK from this re
     bad({ browser_download_url: 'https://github.com/other/wmind/releases/download/mobile-v1.4.0/' + item.assets[0].name }),
     null, {}], '1.3.0'), null);
   const result = findUpdate([release('1.9.0'), release('1.10.0'), item], '1.3.0');
-  assert.deepEqual(result, { version: '1.10.0', url: release('1.10.0').assets[0].browser_download_url });
+  assert.equal(result?.version, '1.10.0');
+  assert.equal(result?.url, release('1.10.0').assets[0].browser_download_url);
+  assert.equal(result?.manifest, null);
 });
 
 test('startup/foreground checks are throttled and manual taps coalesce', async () => {
