@@ -44,22 +44,32 @@ function Shine() {
   </Group>;
 }
 
-export function BrandingLoader({ label, size = 'default' }: { label?: string; size?: keyof typeof widths }) {
-  const { lang, colors } = useUI();
+type MarkSize = keyof typeof widths;
+
+export function BrandingMark({ size, animate = false }: { size: MarkSize; animate?: boolean }) {
+  const { colors } = useUI();
   const [edge, face, fold] = colors.dark ? dark : light;
   const width = widths[size];
   const scale = width / 888;
+  return <Canvas style={{ width, height: Math.ceil(scale * 606) }}>
+    <Group transform={[{ scale }, { translateX: -180 }, { translateY: -314 }]}>
+      <Path path={RIBBONS[0]}><LinearGradient start={vec(240, 400)} end={vec(440, 720)} colors={[edge, fold]} /></Path>
+      <Path path={RIBBONS[1]}><LinearGradient start={vec(1000, 360)} end={vec(850, 810)} colors={[edge, fold]} /></Path>
+      <Path path={RIBBONS[2]}><LinearGradient start={vec(650, 500)} end={vec(790, 870)} colors={[fold, face]} positions={[0, 0.7]} /></Path>
+      <Path path={RIBBONS[3]} color={face} />
+      {animate && <Shine />}
+    </Group>
+  </Canvas>;
+}
+
+export function BrandingLoader({ label, size = 'default', decorative = false }: {
+  label?: string; size?: MarkSize; decorative?: boolean;
+}) {
+  const { lang } = useUI();
   const animate = useSweep();
+  if (decorative) return <BrandingMark size={size} animate={animate} />;
   return <View accessible accessibilityRole="progressbar" accessibilityLabel={label ?? strings[lang].loading}
     accessibilityState={{ busy: true }} accessibilityLiveRegion="polite" pointerEvents="none">
-    <Canvas style={{ width, height: Math.ceil(scale * 606) }}>
-      <Group transform={[{ scale }, { translateX: -180 }, { translateY: -314 }]}>
-        <Path path={RIBBONS[0]}><LinearGradient start={vec(240, 400)} end={vec(440, 720)} colors={[edge, fold]} /></Path>
-        <Path path={RIBBONS[1]}><LinearGradient start={vec(1000, 360)} end={vec(850, 810)} colors={[edge, fold]} /></Path>
-        <Path path={RIBBONS[2]}><LinearGradient start={vec(650, 500)} end={vec(790, 870)} colors={[fold, face]} positions={[0, 0.7]} /></Path>
-        <Path path={RIBBONS[3]} color={face} />
-        {animate && <Shine />}
-      </Group>
-    </Canvas>
+    <BrandingMark size={size} animate={animate} />
   </View>;
 }

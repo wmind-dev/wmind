@@ -9,11 +9,12 @@ import { TEMPLATE_CATEGORIES, type BuiltinTemplate } from '@/features/templates/
 import type { WmindDocument } from '@/editor/model/types';
 import { categoryName, newMap, templateName, templates } from './documents';
 import type { Entry } from './library';
-import { fit, sceneFor } from './geometry';
+import { fitThumbnail, sceneFor } from './geometry';
 import { record } from './render';
 import { LibraryActions } from './LibraryActions';
 import { showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
+import { BrandingLoader, BrandingMark } from './BrandingLoader';
 import { Boundary } from './Boundary';
 import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
 import { languageOptions } from './appearance';
@@ -29,10 +30,9 @@ type Thumbnail = ReturnType<typeof thumbnail>;
 type ThumbnailCache = Map<string, Thumbnail | null>;
 
 function PreviewImage({ image, width, height, padding }: { image: Thumbnail; width: number; height: number; padding: number }) {
-  const margin = 18 - padding;
-  const view = fit(image.bounds, { width: width + margin * 2, height: height + margin * 2 });
+  const view = fitThumbnail(image.bounds, { width, height }, padding);
   return <Canvas style={{ width, height, backgroundColor: image.background }} pointerEvents="none">
-    <Group transform={[{ translateX: view.x - margin }, { translateY: view.y - margin }, { scale: view.zoom }]}>
+    <Group transform={[{ translateX: view.x }, { translateY: view.y }, { scale: view.zoom }]}>
       <Picture picture={image.picture} />
     </Group>
   </Canvas>;
@@ -45,7 +45,7 @@ function TemplatePreview({ template }: { template: BuiltinTemplate }) {
 
 function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
   entry: Entry; visible: boolean; width: number; height: number; cache: ThumbnailCache;
-  preview: Props['preview']; icon: ReactNode;
+  preview: Props['preview']; icon?: ReactNode;
 }) {
   const { colors } = useUI();
   const key = entry.key + ':' + entry.rev;
@@ -64,16 +64,21 @@ function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
       try {
         const doc = preview(entry);
         if (doc) image = thumbnail(doc, true);
-      } catch { /* Invalid coordinates or unsupported drawing: show the file icon. */ }
+      } catch { /* Keep the placeholder for an invalid or unsupported document. */ }
       cache.set(key, image);
       if (cache.size > 24) cache.delete(cache.keys().next().value!);
       setLoaded({ key, image });
     });
     return () => cancelIdleCallback(idle);
   }, [visible, key, loaded, cache, preview, entry]);
-  const image = loaded?.key === key && loaded.image;
-  return <View style={[styles.preview, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
-    {image ? <PreviewImage image={image} width={width} height={height} padding={8} /> : icon}
+  const settled = loaded?.key === key;
+  const image = settled && loaded.image;
+  const placeholder = icon ?? (visible && !settled
+    ? <BrandingLoader size="inline" decorative />
+    : <BrandingMark size="inline" />);
+  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[styles.preview, !icon && { width, flexShrink: 0 }, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
+    {image ? <PreviewImage image={image} width={width} height={height} padding={icon ? 8 : 4} /> : placeholder}
   </View>;
 }
 
@@ -241,7 +246,8 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         accessibilityLabel={item.title + ' · ' + detail + ' · ' + date}
         style={({ pressed }) => [grid ? { flexGrow: 1 } : [s.row, { flex: 1 }], { gap: 10, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
         {grid ? <MapPreview entry={item} visible={inVisibleRow} width={previewWidth} height={previewHeight}
-          cache={cache} preview={preview} icon={tile} /> : !compact && tile}
+          cache={cache} preview={preview} icon={tile} /> : <MapPreview entry={item} visible={inVisibleRow}
+          width={narrow ? 46 : 58} height={38} cache={cache} preview={preview} />}
         <View style={[!grid && { flex: 1 }, { gap: 3 }]}>
           <Text numberOfLines={grid ? 2 : 1} style={s.body}>{item.title}</Text>
           <Text style={s.small}>{detail}{!grid && ' · ' + date}</Text>

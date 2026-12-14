@@ -29,6 +29,12 @@ export function fit(bounds: Rect, size: Size) {
   return centered(bounds, size, zoom);
 }
 
+export function fitThumbnail(bounds: Rect, size: Size, padding: number) {
+  const margin = 18 - padding;
+  const view = fit(bounds, { width: size.width + margin * 2, height: size.height + margin * 2 });
+  return { x: view.x - margin, y: view.y - margin, zoom: view.zoom };
+}
+
 export function world(view: Viewport, point: Point): Point {
   'worklet';
   return { x: (point.x - view.x) / view.zoom, y: (point.y - view.y) / view.zoom };
