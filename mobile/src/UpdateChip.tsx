@@ -53,6 +53,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
   const { lang, colors, s } = useUI();
   const t = strings[lang];
   const [page, navigate] = useState<'closed' | 'settings' | 'dismissing' | 'ai'>('closed');
+  const aiQueued = useRef(false);
   const [expanded, expand] = useState(false);
   const ready = useMemo(() => expanded && updaterReady(), [expanded]);
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
@@ -74,9 +75,13 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
     {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
       top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
     {(page === 'settings' || page === 'dismissing') && <Panel compact title={t.settings} close={close}
-      visible={page === 'settings'} onDismiss={() => { if (page === 'dismissing') navigate('ai'); }}>
+      visible={page === 'settings'} canClose={() => !aiQueued.current} onDismiss={() => {
+        if (!aiQueued.current) return;
+        aiQueued.current = false;
+        navigate('ai');
+      }}>
       <Row testID="settings-ai" title={t.aiSettings} icon="zap"
-        action={() => navigate(Platform.OS === 'ios' ? 'dismissing' : 'ai')} />
+        action={() => { if (!aiQueued.current) { aiQueued.current = true; navigate('dismissing'); } }} />
       <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
         expanded={expanded} action={() => expand(!expanded)} />
       {expanded && <View style={[s.card, { gap: 12 }]}>

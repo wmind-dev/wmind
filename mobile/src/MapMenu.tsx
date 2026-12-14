@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useMapSync } from './Cloud';
 import type { Entry } from './library';
@@ -29,7 +29,6 @@ export function MapMenu({ item, open, close, rename, shareCopy, remove }: Props)
     if (queued.current) return;
     queued.current = action;
     setVisible(false);
-    if (Platform.OS !== 'ios') requestAnimationFrame(finish);
   }
   const options: { key: string; icon: Icon; title: string; action: () => void; detail?: string; disabled?: boolean }[] = [
     { key: 'open', icon: 'folder', title: t.open, action: () => open(item.key) },
@@ -40,7 +39,7 @@ export function MapMenu({ item, open, close, rename, shareCopy, remove }: Props)
       lang === 'zh' ? '删除「' + item.title + '」？' : 'Delete “' + item.title + '”?',
       t.removeText, () => remove(item), lang) },
   ];
-  return <Panel compact title={item.title} visible={visible} onDismiss={finish} close={() => { if (!queued.current) close(); }}>
+  return <Panel compact title={item.title} visible={visible} onDismiss={finish} close={close} canClose={() => !queued.current}>
     <View style={{ gap: 3 }}>
       {options.map(({ key, icon, title, action, detail, disabled }) =>
         <Pressable key={key} testID={'home-menu-' + key} accessibilityRole="button"

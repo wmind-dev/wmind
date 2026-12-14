@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
 import { CloudAI, useSaveAIDocument } from '../Cloud';
@@ -13,12 +13,20 @@ export function AIModePanel({ close, create }: { close: () => void; create?: (do
   const { s, lang, colors } = useUI();
   const t = cloudStrings[lang];
   const a = localCopy[lang];
-  const [pick, setPick] = useState<Mode>();
+  const choice = useRef<Mode | undefined>(undefined);
+  const [pending, setPending] = useState(false);
   const [page, setPage] = useState<Mode>();
   const saveLocal = useSaveAIDocument();
   const choose = (mode: Mode) => {
-    if (Platform.OS === 'ios') setPick(mode);
-    else setPage(mode);
+    if (choice.current) return;
+    choice.current = mode;
+    setPending(true);
+  };
+  const finish = () => {
+    const next = choice.current;
+    if (!next) return;
+    choice.current = undefined;
+    setPage(next);
   };
   if (page === 'server') return <CloudAI aiEntry={create ? 'ai' : 'aiSettings'} close={close} create={create} />;
   if (page === 'local') return <LocalPanel isNew={!!create} close={close} save={doc => {
@@ -36,7 +44,7 @@ export function AIModePanel({ close, create }: { close: () => void; create?: (do
       <Feather name="chevron-right" size={18} color={colors.dim} />
     </Pressable>;
   }
-  return <Panel title={create ? t.ai : t.aiSettings} close={close} compact visible={!pick} onDismiss={() => { if (pick) setPage(pick); }}>
+  return <Panel title={create ? t.ai : t.aiSettings} close={close} compact visible={!pending} onDismiss={finish} canClose={() => !choice.current}>
     <Text style={s.small}>{a.mode}</Text>
     {option('server', a.server, a.serverDetail, 'server')}
     {option('local', a.phone, a.phoneDetail, 'smartphone')}

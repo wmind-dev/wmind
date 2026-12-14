@@ -264,6 +264,24 @@ def settings(pid):
     wait_for(pid, "#home-new", "#settings", absent=("#ai-local-apiKey",))
 
 
+def animated_panels(pid):
+    # Leave the rest of the suite in Reduce Motion; this path enables the real
+    # app transition on the AVD and exercises button/outside/back + handoffs.
+    shell("settings", "put", "global", "transition_animation_scale", "1")
+    try:
+        tap(pid, "#settings")
+        wait_for(pid, "#settings-update", "#panel-close")
+        # Narrow/portrait fixture: x=8 is outside the panel's 9 dp side inset.
+        shell("input", "tap", "8", "300")
+        wait_for(pid, "#home-new", "#settings", absent=("#settings-update",))
+        tap(pid, "#settings")
+        tap(pid, "#panel-close", "#settings-update")
+        wait_for(pid, "#home-new", "#settings", absent=("#settings-update",))
+        settings(pid)
+    finally:
+        shell("settings", "put", "global", "transition_animation_scale", "0")
+
+
 def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
@@ -283,7 +301,7 @@ def exercise(reopen):
             open_after_menu(pid)
         else:
             appearance(pid)
-            settings(pid)
+            animated_panels(pid)
             tap(pid, "#home-view", "切换到宫格视图")
             tap(pid, "#home-new", "切换到列表视图")
             tap(pid, "#new-ai", "AI 生成导图", "#new-blank", "#new-template-mindmap", "从模板开始")

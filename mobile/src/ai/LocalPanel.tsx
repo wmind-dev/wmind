@@ -54,7 +54,7 @@ export function LocalPanel({ close, save, isNew }: {
   }
   const generating = !!profile && tab === 'generate';
   const edit = () => { setError(undefined); setNote(''); setTab('settings'); };
-  return <Panel title={generating ? t.ai : t.aiSettings + ' · ' + a.phone} close={() => { if (!saving.current) close(); }}>
+  return <Panel title={generating ? t.ai : t.aiSettings + ' · ' + a.phone} close={close} canClose={() => !saving.current}>
     {note && <Text accessibilityLiveRegion="polite" style={s.body}>{note}</Text>}
     {error && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{localError(lang, error)}</Text>}
     {profile === undefined ? error

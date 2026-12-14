@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -94,9 +94,8 @@ function NewMapPicker({ close, select, generate }: {
     if (queued.current) return;
     queued.current = action;
     show(false);
-    if (Platform.OS !== 'ios') requestAnimationFrame(finish);
   }
-  return <Panel title={t.newMap} close={() => { if (!queued.current) close(); }} visible={visible} onDismiss={finish}>
+  return <Panel title={t.newMap} close={close} canClose={() => !queued.current} visible={visible} onDismiss={finish}>
     <BrandButton testID="new-blank" label={t.blankMap} icon="plus" action={() => next(() => select())} />
     <Action testID="new-ai" label={t.generateMap} icon="zap" action={() => next(generate)} grow={false} narrow={false} />
     <Text accessibilityRole="header" style={s.h2}>{t.templates}</Text>

@@ -93,7 +93,7 @@ function ExportPanel({ doc, sheetId, close }: Props & { close: () => void }) {
   }
 
   const row = [s.row, { flexWrap: 'wrap' as const, gap: 7 }];
-  return <Panel title={t.title} close={() => { if (!locked.current) close(); }}>
+  return <Panel title={t.title} close={close} canClose={() => !locked.current}>
     {busy && <View style={[s.row, { gap: 10, justifyContent: 'center', padding: 10 }]}>
       <BrandingLoader size="small" label={t.busy} />
       <Text style={s.body}>{t.busy}</Text>

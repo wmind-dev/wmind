@@ -76,7 +76,6 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     setPage(to);
   }
   function leave() {
-    if (lock.current) return;
     client.cancelVerification();
     close();
   }
@@ -389,7 +388,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     }
   }
   const back = page === 'ai' && aiEntry === 'aiSettings' ? 'aiSettings' : page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
-  return <Panel compact={!!user && (page === 'account' || page === 'recent')} title={!user ? t.connect : t[page]} close={leave}>
+  return <Panel compact={!!user && (page === 'account' || page === 'recent')} title={!user ? t.connect : t[page]} close={leave} canClose={() => !lock.current}>
     {user && <View style={[s.row, { gap: 8 }]}>
       {page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>

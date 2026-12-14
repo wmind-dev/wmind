@@ -59,6 +59,19 @@ class AndroidSmokeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "update-unavailable"):
             smoke.settings("44")
 
+    @patch("android_smoke.settings")
+    @patch("android_smoke.wait_for")
+    @patch("android_smoke.tap")
+    @patch("android_smoke.shell")
+    def test_panel_smoke_enables_motion_temporarily(self, shell, tap, wait, settings):
+        smoke.animated_panels("44")
+        shell.assert_any_call("input", "tap", "8", "300")
+        self.assertEqual(shell.call_args_list[0].args, ("settings", "put", "global", "transition_animation_scale", "1"))
+        self.assertEqual(shell.call_args_list[-1].args, ("settings", "put", "global", "transition_animation_scale", "0"))
+        tap.assert_any_call("44", "#panel-close", "#settings-update")
+        wait.assert_called_with("44", "#home-new", "#settings", absent=("#settings-update",))
+        settings.assert_called_once_with("44")
+
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])
         self.assertEqual(smoke.labels(screen("完成", enabled="false")), [])

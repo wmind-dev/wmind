@@ -1,5 +1,5 @@
-import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Keyboard, KeyboardAvoidingView, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Image, Keyboard, KeyboardAvoidingView, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
@@ -8,6 +8,7 @@ import { layoutFor, languageFor, palette, savedLanguage, saveLanguage, type Lang
 import { strings } from './strings';
 
 import { GlassAlert, panelScrolls } from './dialogs';
+import { initialSheet, sheetFrames, sheetStep } from './sheetMotion';
 export { GlassAlert };
 export const useResponsive = () => layoutFor(useWindowDimensions());
 
@@ -37,12 +38,13 @@ export const s = makeStyles(light);
 
 type UI = {
   colors: ReturnType<typeof palette>; s: ReturnType<typeof makeStyles>;
-  lang: Language; mode: LanguageMode; setMode: (mode: LanguageMode) => void;
+  lang: Language; mode: LanguageMode; setMode: (mode: LanguageMode) => void; reducedMotion: boolean;
 };
-const UIContext = createContext<UI>({ colors: light, s, lang: 'en', mode: 'system', setMode: () => {} });
+const UIContext = createContext<UI>({ colors: light, s, lang: 'en', mode: 'system', setMode: () => {}, reducedMotion: true });
 export const useUI = () => useContext(UIContext);
 
 export function UIProvider({ children }: { children: ReactNode }) {
+  const reducedMotion = useMotionPreference();
   const dark = useColorScheme() === 'dark';
   const locales = useLocales();
   const [mode, change] = useState(() => savedLanguage(Storage));
@@ -66,7 +68,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, [locales]);
   const colors = useMemo(() => palette(dark, solid), [dark, solid]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const value = useMemo(() => ({ colors, s: styles, lang, mode, setMode }), [colors, styles, lang, mode, setMode]);
+  const value = useMemo(() => ({ colors, s: styles, lang, mode, setMode, reducedMotion }), [colors, styles, lang, mode, setMode, reducedMotion]);
   return <UIContext.Provider value={value}><DialogHost>{children}</DialogHost></UIContext.Provider>;
 }
 
@@ -109,37 +111,115 @@ export function BrandButton({ label, action, disabled, icon, testID }: Omit<Butt
   </Pressable>;
 }
 
-export function Panel({ title, close, children, visible = true, onDismiss, compact = false }: {
-  title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void; compact?: boolean;
+export function Panel({ title, close, children, visible = true, onDismiss, compact = false, canClose }: {
+  title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void;
+  compact?: boolean; canClose?: () => boolean;
 }) {
   const inset = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [host] = useState(() => Symbol());
   const [viewport, setViewport] = useState(0);
   const [content, setContent] = useState(0);
+  const [height, setHeight] = useState(0);
+  const [progress] = useState(() => new Animated.Value(0));
+  const [nativeShown, shown] = useState(false);
+  const closeRequested = useRef(false);
+  const [closing, setClosing] = useState(false);
+  const open = visible && !closing;
+  const [{ phase, ticket }, transition] = useReducer(sheetStep, open, initialSheet);
+  const handled = useRef(0);
+  const { s, colors, lang, reducedMotion } = useUI();
+  const bottom = Math.max(10, inset.bottom);
   const scroll = !compact || panelScrolls(viewport, content, PixelRatio.get());
-  const reduceMotion = useMotionPreference();
-  const dismiss = () => { const front = GlassAlert.current(host); if (front && !front.toast) GlassAlert.choose(front); else close(); };
-  const { s, colors, lang } = useUI();
-  return <Modal transparent visible={visible} onDismiss={onDismiss} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={dismiss}>
+
+  useLayoutEffect(() => { transition({ type: 'visibility', open }); }, [open, phase]);
+
+  useLayoutEffect(() => {
+    if (phase !== 'shown' && phase !== 'exiting') return;
+    const opening = phase === 'shown';
+    if (opening && !nativeShown) return;
+    const value = opening ? 1 : 0;
+    const complete = () => { if (!opening) transition({ type: 'exitFinished', ticket }); };
+    if (reducedMotion) { progress.setValue(value); complete(); return; }
+    const timer = Animated.timing(progress, {
+      toValue: value, duration: opening ? 230 : 180,
+      easing: opening ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic), useNativeDriver: true,
+    });
+    timer.start(({ finished }) => { if (finished) complete(); });
+    return () => timer.stop();
+  }, [phase, ticket, progress, nativeShown, reducedMotion]);
+
+  const detached = useCallback(() => {
+    if (phase !== 'detaching') return;
+    shown(false);
+    transition({ type: 'nativeDismissed', ticket });
+  }, [phase, ticket]);
+
+  useEffect(() => {
+    if (Platform.OS === 'ios' || phase !== 'detaching') return;
+    // Android dismisses the native Dialog when React removes its Modal host.
+    // Let that commit reach the UI before presenting the next window.
+    let next: number | undefined;
+    const frame = requestAnimationFrame(() => { next = requestAnimationFrame(detached); });
+    return () => { cancelAnimationFrame(frame); if (next !== undefined) cancelAnimationFrame(next); };
+  }, [phase, detached]);
+
+  useEffect(() => {
+    if (phase !== 'hidden' || ticket <= handled.current) return;
+    handled.current = ticket;
+    if (open) return;
+    if (closeRequested.current) close();
+    else onDismiss?.();
+  }, [phase, ticket, open, close, onDismiss]);
+
+  const interactive = phase === 'shown' && open && nativeShown;
+  const dismiss = () => {
+    if (!interactive || closeRequested.current) return;
+    const front = GlassAlert.current(host);
+    if (front && !front.toast) { GlassAlert.choose(front); return; }
+    if (canClose?.() === false) return;
+    closeRequested.current = true;
+    setClosing(true);
+  };
+  const frames = useMemo(() => {
+    const ranges = sheetFrames(height || windowHeight, bottom);
+    return {
+      opacity: progress.interpolate({ inputRange: [0, 1], outputRange: ranges.veil.opacity }),
+      translateY: progress.interpolate({ inputRange: [0, 1], outputRange: ranges.panel.translateY }),
+    };
+  }, [progress, height, windowHeight, bottom]);
+  if (phase === 'hidden') return null;
+  return <Modal transparent visible={phase !== 'detaching'} animationType="none" onShow={() => shown(true)}
+    onDismiss={detached} onRequestClose={dismiss}>
     <DialogHost id={host}>
-    <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.veil,
-      paddingHorizontal: 9, paddingBottom: Math.max(10, inset.bottom) }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
-      <View accessibilityViewIsModal style={[s.glass, { alignSelf: 'center', width: '100%', maxWidth: 660, maxHeight: '90%',
-        borderRadius: 28, paddingHorizontal: 18, paddingBottom: 10 }]}>
-        <View style={[s.row, { marginVertical: compact ? 4 : 8 }]}>
-          <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
-          <Button action={close} icon="x" label={strings[lang].close} />
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={scroll} showsVerticalScrollIndicator={scroll}
-          style={compact && { flexGrow: 0, flexShrink: 1 }} alwaysBounceVertical={compact ? false : undefined}
-          onLayout={compact ? event => setViewport(event.nativeEvent.layout.height) : undefined}
-          onContentSizeChange={compact ? (_, height) => setContent(height) : undefined}
-          contentContainerStyle={{ gap: compact ? 6 : 10, paddingBottom: compact ? 4 : 8 }}>
-          {children}
-        </ScrollView>
+      <View style={{ flex: 1 }} pointerEvents={interactive ? 'auto' : 'none'}
+        accessibilityElementsHidden={!interactive} importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}>
+        <Animated.View testID="panel-veil" pointerEvents="none" style={[StyleSheet.absoluteFill, {
+          backgroundColor: colors.veil, opacity: frames.opacity,
+        }]} />
+        <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 9, paddingBottom: bottom }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable accessible={false} onPress={dismiss} style={StyleSheet.absoluteFill} />
+          <Animated.View testID="panel-sheet" accessibilityViewIsModal onAccessibilityEscape={dismiss}
+            onLayout={event => setHeight(event.nativeEvent.layout.height)}
+            style={[s.glass, { alignSelf: 'center', width: '100%', maxWidth: 660, maxHeight: '90%',
+              borderRadius: 28, paddingHorizontal: 18, paddingBottom: 10,
+              transform: [{ translateY: frames.translateY }],
+            }]}>
+            <View style={[s.row, { marginVertical: compact ? 4 : 8 }]}>
+              <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
+              <Button testID="panel-close" action={dismiss} icon="x" label={strings[lang].close} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={scroll} showsVerticalScrollIndicator={scroll}
+              style={compact && { flexGrow: 0, flexShrink: 1 }} alwaysBounceVertical={compact ? false : undefined}
+              onLayout={compact ? event => setViewport(event.nativeEvent.layout.height) : undefined}
+              onContentSizeChange={compact ? (_, size) => setContent(size) : undefined}
+              contentContainerStyle={{ gap: compact ? 6 : 10, paddingBottom: compact ? 4 : 8 }}>
+              {children}
+            </ScrollView>
+          </Animated.View>
+        </KeyboardAvoidingView>
       </View>
-    </KeyboardAvoidingView>
     </DialogHost>
   </Modal>;
 }
