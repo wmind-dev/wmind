@@ -141,7 +141,7 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
         <View style={row}>{([24, 40, 80] as const).map(n => option('pad-' + n, n + ' px', n === padding, () => pad(n)))}</View>
         {(format === 'png' || format === 'svg') && <View style={s.row}>
           <Text style={[s.body, { flex: 1 }]}>{t.transparent}</Text>
-          <Switch accessibilityLabel={t.transparent} value={transparent} disabled={busy} onValueChange={alpha}
+          <Switch testID="export-transparent" accessibilityLabel={t.transparent} value={transparent} disabled={busy} onValueChange={alpha}
             trackColor={{ false: colors.muted, true: colors.brand }} />
         </View>}
         <Pressable testID="export-preview" accessibilityRole="button" accessibilityState={{ disabled: busy }}

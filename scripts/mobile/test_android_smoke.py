@@ -110,11 +110,12 @@ class AndroidSmokeTests(unittest.TestCase):
                 smoke.home("44", "reopen", "zh", dark=False)
         screenshot.assert_called_once()
 
+    @patch("android_smoke.inspect_export_preview")
     @patch("android_smoke.diagnostics")
     @patch("android_smoke.screenshot")
     @patch("android_smoke.home")
     @patch("android_smoke.shell")
-    def test_reopen_taps_local_row_not_sync_with_same_title(self, shell, _home, _shot, _log):
+    def test_reopen_taps_local_row_not_sync_with_same_title(self, shell, _home, _shot, _log, preview):
         # Both controls expose the title; the sync button appears last in the UI tree.
         library = ("<root>" + screen("未命名导图 2 主题", attr="content-desc",
                                     resource=smoke.APP + ":id/home-open-0")
@@ -130,7 +131,7 @@ class AndroidSmokeTests(unittest.TestCase):
         rows = grid.replace("切换到列表视图", "切换到宫格视图")
         editor = editor.replace("</root>", screen("导出", resource="export-open") + "</root>")
         export = "<root>" + screen("分享", resource="export-share") + screen("Wmind", resource="export-wmind") + "</root>"
-        frames = iter([grid, menu, menu, grid, grid, rows, editor, editor,
+        frames = iter([grid, menu, menu, grid, grid, rows, editor, export,
                        export, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
         taps = []
         back = []
@@ -156,6 +157,16 @@ class AndroidSmokeTests(unittest.TestCase):
         self.assertEqual(len(taps), 6)
         self.assertEqual(len(back), 2)
         self.assertIsNone(next(frames, None))
+        preview.assert_called_once_with("44")
+
+    @patch("android_smoke.time.sleep")
+    @patch("android_smoke.shell")
+    def test_preview_returns_to_selected_export_settings_not_defaults(self, shell, _sleep):
+        shown = screen("PNG", resource="export-png")
+        selected = shown.replace('enabled="true"', 'enabled="true" selected="true"')
+        shell.side_effect = ["44", shown, "44", selected]
+        smoke.wait_for("44", "#export-png", selected=("export-png",), absent=("#export-preview-back",))
+        self.assertEqual(shell.call_count, 4)
 
     @patch("android_smoke.shell")
     def test_sharesheet_never_counts_a_permission_dialog_or_recipient(self, shell):

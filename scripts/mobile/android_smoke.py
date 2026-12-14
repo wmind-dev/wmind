@@ -111,7 +111,7 @@ def xml_dump():
                  ">/dev/null && cat /sdcard/wmind-smoke.xml")
 
 
-def wait_for(pid, *expected, absent=()):
+def wait_for(pid, *expected, absent=(), selected=()):
     deadline = time.monotonic() + 40
     missing = list(expected)
     visible = []
@@ -121,7 +121,8 @@ def wait_for(pid, *expected, absent=()):
             raise RuntimeError("App process disappeared or restarted")
         # Ignore transient dumps during launch/modal transitions, not error labels.
         try:
-            nodes = labels(xml_dump())
+            xml = xml_dump()
+            nodes = labels(xml)
         except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             time.sleep(0.5)
             continue
@@ -129,6 +130,12 @@ def wait_for(pid, *expected, absent=()):
         matches = {word: center for word in expected for text, center in nodes
                    if (word == text if word.startswith("#") else word in text)}
         missing = [word for word in expected if word not in matches]
+        if not missing and selected:
+            active = {node.get("resource-id", "").rsplit("/", 1)[-1]
+                      for node in ElementTree.fromstring(xml).iter("node")
+                      if node.get("package") == APP and
+                      (node.get("selected") == "true" or node.get("checked") == "true")}
+            missing.extend("selected:" + control for control in selected if control not in active)
         if not missing:
             unexpected = [word for word in absent if any(
                 word == text if word.startswith("#") else word in text for text, _ in nodes)]
@@ -282,6 +289,28 @@ def animated_panels(pid):
         shell("settings", "put", "global", "transition_animation_scale", "0")
 
 
+def inspect_export_preview(pid):
+    tap(pid, "#export-open")
+    tap(pid, "#export-png")
+    tap(pid, "#export-scale-1")
+    tap(pid, "#export-pad-24")
+    tap(pid, "#export-transparent")
+    tap(pid, "#export-preview")
+    wait_for(pid, "#export-preview-details", "PNG ·", "当前画布", "#export-preview-fit",
+             "棋盘格代表透明区域", absent=("#export-share", "#editor-back"))
+    screenshot("10-zh-png-export-preview")
+    tap(pid, "#export-preview-plus")
+    tap(pid, "#export-preview-fit")
+    shell("input", "keyevent", "KEYCODE_BACK")
+    wait_for(pid, "#export-preview", "#export-share", absent=("#export-preview-back",),
+             selected=("export-png", "export-scale-1", "export-pad-24", "export-transparent"))
+    tap(pid, "#export-jpeg")
+    tap(pid, "#export-preview")
+    wait_for(pid, "#export-preview-details", "JPEG ·", absent=("棋盘格代表透明区域",))
+    tap(pid, "#export-preview-back")
+    wait_for(pid, "#export-preview", selected=("export-jpeg", "export-scale-1", "export-pad-24"))
+
+
 def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
@@ -322,7 +351,8 @@ def exercise(reopen):
         wait_for(pid, "#editor-outline", "#editor-back", "已保存到本机")
         screenshot(f"{stage}-editor")
         if reopen:
-            tap(pid, "#export-open")
+            inspect_export_preview(pid)
+            tap(pid, "#export-wmind")
             tap(pid, "#export-share", "#export-wmind")
             cancel_system_share(pid)
             wait_for(pid, "#editor-back", "#editor-outline", "已保存到本机", absent=("#export-share",))

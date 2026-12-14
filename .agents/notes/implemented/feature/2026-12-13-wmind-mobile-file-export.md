@@ -25,6 +25,8 @@ The graphics-only Preview action dismisses the options controller before opening
 
 PNG and JPEG preview decodes the actual export encoder’s bytes. PDF previews the same JPEG that goes into the single-page PDF. SVG validates the serialized size, then replays the whole vector layout through the bounded Skia drawing path, not the SVG XML. This avoids a WebView, external content, arbitrary SVG parsing and unbounded inline-image pixels; glyphs and small rendering details may differ in other SVG viewers. The preview holds one temporary in-memory result, uses the export limits and shows omissions rather than hiding them. Only the explicit share/save controls can write a file or present the OS chooser.
 
+Host tests compare decoded raster pixels, the PDF JPEG stream, vector layers, transparency and omissions. Android smoke exercises the preview screen, its controls and the preserved option selections on both hardware back and the on-screen button. Host checks alone do not verify a device's pinch gestures, fonts or screen reader.
+
 ## Native handoff
 The responsive themed export panel keeps review and failures in place in either language. Unavailable images require explicit confirmation before handoff. Android saves through the selected SAF directory using createFile, a randomized suffix and a byte-count check. Only new non-overwriting cache files are submitted to the system share dialog. iOS uses its share panel including Save to Files; avoid UTType hints that rename custom extensions. Returning from the chooser is not evidence of delivery. Keep granted cache files available to asynchronously reading receivers, subject to OS cache eviction.
 

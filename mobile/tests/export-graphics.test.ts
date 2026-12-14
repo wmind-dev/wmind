@@ -66,7 +66,8 @@ test('native methods in the pinned JSI headers match the export entry points', (
   for (const [klass, names] of Object.entries({
     SurfaceFactory: ['Make'], Surface: ['getCanvas', 'flush', 'makeImageSnapshot', 'dispose'],
     Canvas: ['clear', 'save', 'scale', 'translate', 'drawPicture', 'restore'],
-    Picture: ['dispose'], Image: ['encodeToBytes', 'dispose'],
+    Picture: ['dispose'], Image: ['encodeToBytes', 'dispose'], ImageFactory: ['MakeImageFromEncoded'],
+    DataFactory: ['fromBytes'], PictureRecorder: ['beginRecording', 'finishRecordingAsPicture'],
   })) {
     const header = readFileSync('node_modules/@shopify/react-native-skia/cpp/api/JsiSk' + klass + '.h', 'utf8');
     const methods = [...header.matchAll(/install(?:Chainable|Host)?Method\(runtime,\s*prototype,\s*"(\w+)"/g)].map(m => m[1]);
@@ -101,7 +102,8 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
   const entry = require.resolve('@shopify/react-native-skia');
   require.cache[entry] = module;
   try {
-    const { rasterFile } = require('../src/export/raster') as typeof import('../src/export/raster');
+    const { rasterFile, rasterBytes } = require('../src/export/raster') as typeof import('../src/export/raster');
+    const { buildPreview } = require('../src/export/preview') as typeof import('../src/export/preview');
     const doc = newMap('测试 Test', templates.find(item => item.uid === 'flowchart'));
     const sheetId = doc.sheets[0].id;
     const plan = graphicPlan(doc, sheetId, { ...options, format: 'png' });
@@ -131,6 +133,64 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
       alphaType: canvasKit.AlphaType.Unpremul, colorSpace: canvasKit.ColorSpace.SRGB });
     assert.equal(corner[3], 0);
     layer.delete();
+
+    const second = createSheet({ title: '第二张' });
+    second.rootTopic.title = 'Second sheet';
+    second.rootTopic.image = { src: 'https://invalid.example/external-image', width: 36, height: 32 };
+    doc.sheets.push(second);
+    const before = JSON.stringify(doc);
+    const pixelFormat = { colorType: types.ColorType.RGBA_8888, alphaType: types.AlphaType.Unpremul };
+    for (const format of ['png', 'jpeg', 'pdf'] as const) {
+      const request: GraphicOptions = { format, scope: 'all', scale: 0.5, padding: 24, transparent: true };
+      const p = graphicPlan(doc, sheetId, request);
+      const preview = buildPreview({ doc, sheetId, options: request });
+      assert.ok(preview.kind === 'image');
+      try {
+        const file = rasterFile(doc, format, p);
+        const bytes = format === 'pdf' ? rasterBytes('jpeg', p).bytes : file.bytes;
+        if (format === 'pdf') assert.ok(Buffer.from(file.bytes).includes(Buffer.from(bytes)));
+        const actual = skia.Image.MakeImageFromEncoded(skia.Data.fromBytes(bytes));
+        assert.ok(actual);
+        try {
+          const expected = actual.readPixels(0, 0, { ...actual.getImageInfo(), ...pixelFormat });
+          const pixels = preview.image.readPixels(0, 0, { ...preview.image.getImageInfo(), ...pixelFormat });
+          assert.ok(pixels && expected);
+          assert.deepEqual([preview.width, preview.height], [p.width, p.height]);
+          assert.equal(preview.transparent, format === 'png');
+          assert.equal(expected[3], format === 'png' ? 0 : 255);
+          assert.equal(preview.missingImages, 2);
+          assert.equal(preview.missingImages, file.missingImages);
+          assert.deepEqual(Buffer.from(pixels), Buffer.from(expected), format + ' preview differs from exported pixels');
+        } finally { actual.dispose(); }
+      } finally { preview.image.dispose(); }
+    }
+
+    const request: GraphicOptions = { format: 'svg', scope: 'all', scale: 1, padding: 80, transparent: true };
+    const planVector = graphicPlan(doc, sheetId, request);
+    const vector = buildPreview({ doc, sheetId, options: request });
+    assert.ok(vector.kind === 'vector');
+    assert.deepEqual([vector.width, vector.height], [planVector.width, planVector.height]);
+    assert.equal(vector.transparent, true);
+    assert.equal(vector.missingImages, 2);
+    const surface = skia.Surface.Make(vector.width, vector.height);
+    try {
+      assert.ok(surface);
+      surface.getCanvas().clear(skia.Color('transparent'));
+      surface.getCanvas().drawPicture(vector.picture);
+      const sample = surface.makeImageSnapshot();
+      try {
+        const rgba: Uint8Array = sample.readPixels(0, 0, { ...sample.getImageInfo(), ...pixelFormat });
+        const layerAlphas = planVector.ctx.sheets.map(({ offsetY, bounds }) => {
+          const start = Math.floor(offsetY) * vector.width * 4;
+          const end = Math.ceil(offsetY + bounds.height) * vector.width * 4;
+          return rgba.subarray(start, end).some((v, i) => i % 4 === 3 && v > 200);
+        });
+        assert.equal(rgba[3], 0);
+        assert.deepEqual(layerAlphas, [true, true], 'both actual vector layers must be painted without a background');
+      } finally { sample.dispose(); }
+    } finally { surface?.dispose(); vector.picture.dispose(); }
+    assert.throws(() => buildPreview({ doc, sheetId: 'stale', options: { ...request, scope: 'current' } }), /render/);
+    assert.equal(JSON.stringify(doc), before);
   } finally {
     delete require.cache[entry];
     setMeasureBackend(null);
