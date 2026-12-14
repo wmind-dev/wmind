@@ -12,6 +12,7 @@ import type { Entry } from './library';
 import { fitThumbnail, sceneFor } from './geometry';
 import { record } from './render';
 import { LibraryActions } from './LibraryActions';
+import { LibraryGlassProvider, LibrarySurface } from './LibraryGlass';
 import { showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
 import { BrandingLoader, BrandingMark } from './BrandingLoader';
@@ -242,7 +243,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
       </View>
     </View>;
   }
-  return <View style={s.page}>
+  return <LibraryGlassProvider><View style={s.page}>
     <View style={[s.section, { alignSelf: 'center', maxWidth: widthLimit, width: '100%',
       paddingHorizontal: inset, paddingVertical: 6, gap: 8 }]}>
       <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 }]}>
@@ -250,11 +251,11 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
           <Image accessible={false} source={require('../assets/icon.png')} style={{ width: 32, height: 32, borderRadius: 10 }} />
           <Text accessibilityRole="header" style={[s.h1, { fontSize: compact ? 22 : 25, lineHeight: 32 }]}>Wmind</Text>
         </View>
-        <View style={[s.row, s.glass, { marginLeft: 'auto' }]}>
+        <LibrarySurface style={[s.row, { marginLeft: 'auto' }]}>
           {update}
           <MySharesButton openMap={open} />
           {account}
-        </View>
+        </LibrarySurface>
       </View>
     </View>
     <View style={{ flex: 1, alignSelf: 'center', maxWidth: widthLimit, width: '100%' }}>
@@ -299,5 +300,5 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}
       rename={entry => ask({ label: t.rename, initial: entry.title, submit: title => rename(entry, title) })} />}
     {request && <Prompt request={request} close={() => ask(null)} />}
-  </View>;
+  </View></LibraryGlassProvider>;
 }
