@@ -3,6 +3,10 @@ import type { ErrorCode } from './cloud/client';
 const zh = {
   account: '云端账号', connect: '连接自托管服务', server: '服务器地址（https://…）', user: '用户名或邮箱',
   pass: '登录密码', code: '动态验证码或恢复码', verify: '验证并登录', back: '返回', cancel: '取消',
+  rememberPassword: '记住密码', savedPassword: '密码已保存，输入可替换', rememberHint: '密码保存在本机安全存储中，退出登录后仍保留。请勿在共用设备上开启。',
+  forgetPassword: '忘记已保存的密码', dropHint: '不会退出当前登录。', forgetLogin: '清除登录信息',
+  forgetHint: '从本机移除已保存的服务器地址、账号和密码，不会删除导图。',
+  memoryError: '无法读写已保存的登录信息。请解锁设备后重试，或清除登录信息。',
   login: '登录', logout: '退出登录', logoutHint: '此设备保留本机导图，不会删除云端数据。',
   offlineLogout: '本机已退出。服务器未确认注销，请联网后在其他设备撤销此会话。',
   signedOut: '已退出登录，导图仍保存在本机。', loginHint: '只连接你信任的 Wmind 服务器。登录会下载云端导图，不会上传未绑定的本机导图。',
@@ -49,6 +53,11 @@ const zh = {
 const en: Record<keyof typeof zh, string> = {
   account: 'Cloud account', connect: 'Connect to your server', server: 'Server URL (https://…)', user: 'Username or email',
   pass: 'Password', code: 'Authenticator or recovery code', verify: 'Verify and sign in', back: 'Back', cancel: 'Cancel',
+  rememberPassword: 'Remember password', savedPassword: 'Password saved. Type to replace.',
+  rememberHint: 'The password stays in secure storage on this device after sign-out. Avoid this on shared devices.',
+  forgetPassword: 'Forget saved password', dropHint: 'You will stay signed in.', forgetLogin: 'Clear saved login',
+  forgetHint: 'Remove the saved server, account and password from this device. Your maps will not be deleted.',
+  memoryError: 'Could not access the saved login. Unlock your device and try again or clear the saved login.',
   login: 'Sign in', logout: 'Sign out', logoutHint: 'Your local maps will stay on this device. Cloud files will not be deleted.',
   offlineLogout: 'Signed out locally. The server did not confirm sign-out. Revoke this session from another device when online.',
   signedOut: 'Signed out. Local maps are still available.', loginHint: 'Use a trusted Wmind server. Signing in downloads cloud maps. Unlinked local maps are never uploaded.',

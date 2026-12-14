@@ -1,7 +1,7 @@
 import { fromByteArray, toByteArray } from 'base64-js';
 
-// Passwords and access JWTs never leave memory. The only persisted object is
-// the native refresh secret and the identity to which its rotation is bound.
+// Rotating sessions and the optional last-used login are separate keychain entries.
+// Neither the access JWT nor any second factor is persisted.
 export type Identity = { server: string; uid: string; username: string };
 export type Saved = Identity & { refreshToken: string };
 type Active = Saved & { accessToken: string; expiresAt: number };
@@ -9,6 +9,12 @@ export interface Vault {
   read(): Promise<Saved | null>;
   write(value: Saved | null): Promise<void>;
 }
+export type LoginProfile = { server: string; identifier: string; uid: string; password?: string };
+export interface LoginVault {
+  read(): Promise<unknown>;
+  write(value: LoginProfile | null): Promise<void>;
+}
+type LoginAttempt = Omit<LoginProfile, 'uid'> & { uid?: string };
 type TransportResponse = Pick<Response, 'status' | 'headers' | 'arrayBuffer' | 'text'>;
 export type Transport = (url: string, init: {
   method: string; headers: Record<string, string>; body?: string;
@@ -37,6 +43,15 @@ export function address(input: string) {
   ensure(parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password
     && /^\/[A-Za-z0-9_./~-]*$/.test(parsed.pathname) && !raw.split('/').includes('..'), 'https');
   return parsed.origin + parsed.pathname.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
+}
+
+function loginProfile(raw: unknown): LoginProfile {
+  ensure(object(raw) && typeof raw.server === 'string' && address(raw.server) === raw.server && validId(raw.uid)
+    && typeof raw.identifier === 'string' && raw.identifier.trim() === raw.identifier && raw.identifier.length > 0
+    && raw.identifier.length <= 500 && (raw.password === undefined || (typeof raw.password === 'string'
+      && raw.password.length > 0 && new TextEncoder().encode(raw.password).length <= 72)), 'secure');
+  return { server: raw.server, identifier: raw.identifier, uid: raw.uid,
+    ...(raw.password === undefined ? {} : { password: raw.password }) };
 }
 
 function responseError(status: number, code: unknown) {
@@ -136,11 +151,85 @@ function session(server: string, data: unknown): Active {
 export class CloudClient {
   private active?: Active;
   private rotating?: Promise<void>;
-  private pending?: { server: string; token: string };
+  private pending?: { login: LoginAttempt; token: string; timer: ReturnType<typeof setTimeout> };
+  private last?: Omit<LoginProfile, 'password'> & { hasPassword: boolean };
+  private memoryError = false;
   private persisted = true;
   private epoch = 0;
   private changing = false;
-  constructor(private runtime: Runtime, private vault: Vault, private changed: () => void = () => {}) {}
+  constructor(private runtime: Runtime, private vault: Vault, private changed: () => void = () => {},
+    private logins?: LoginVault) {}
+
+  // UI state never contains the stored password. A redacted hint is not a credential.
+  loginHint() {
+    if (!this.last) return;
+    const { server, identifier, hasPassword } = this.last;
+    return { server, identifier, hasPassword };
+  }
+  get loginMemoryError() { return this.memoryError; }
+  private remember(value: LoginProfile) {
+    const { server, identifier, uid } = value;
+    this.last = { server, identifier, uid, hasPassword: !!value.password };
+    this.memoryError = false;
+  }
+  private async saveLogin(value: LoginProfile) {
+    if (!this.logins) return;
+    try {
+      const profile = loginProfile(value);
+      await this.logins.write(profile);
+      this.remember(profile);
+    } catch {
+      // Never let a failed optional write undo a valid refresh session, or
+      // accidentally retain the previous account when the new one signs out.
+      this.last = undefined;
+      this.memoryError = true;
+      await this.logins.write(null).catch(() => {});
+    }
+  }
+  private async restoreLogin() {
+    if (!this.logins) return;
+    const active = this.identity();
+    const fallback = active && { server: active.server, identifier: active.username, uid: active.uid };
+    this.last = undefined;
+    try {
+      const raw = await this.logins.read();
+      const profile = raw === null ? null : loginProfile(raw);
+      if (profile && (!active || (profile.server === active.server && profile.uid === active.uid))) {
+        this.remember(profile);
+      } else if (fallback) await this.saveLogin(fallback); // v1 refresh-only installation
+    } catch {
+      if (fallback) this.remember(fallback);
+      this.memoryError = true;
+    }
+  }
+  private async dropPassword() {
+    if (!this.last?.hasPassword) return;
+    const { server, identifier, uid } = this.last;
+    await this.saveLogin({ server, identifier, uid });
+  }
+  async forgetPassword() {
+    return this.transition(async () => {
+      ensure(!this.pending, 'busy');
+      await this.dropPassword();
+      ensure(!this.memoryError, 'secure');
+    });
+  }
+  async forgetLogin() {
+    return this.transition(async () => {
+      ensure(!this.pending && !this.active, 'busy');
+      try { await this.logins?.write(null); } catch { throw new CloudError('secure'); }
+      this.last = undefined;
+      this.memoryError = false;
+    });
+  }
+  private async savedLogin(server: string, identifier: string) {
+    ensure(this.last?.hasPassword && this.last.server === server && this.last.identifier === identifier, 'wrongAccount');
+    let profile: LoginProfile;
+    try { profile = loginProfile(await this.logins?.read()); } catch { throw new CloudError('secure'); }
+    ensure(profile.server === server && profile.identifier === identifier && profile.uid === this.last.uid && profile.password,
+      'wrongAccount');
+    return profile;
+  }
 
   identity(): Identity | undefined {
     if (!this.active) return;
@@ -150,7 +239,11 @@ export class CloudClient {
   get generation() { return this.epoch; }
   isCurrent(generation: number) { return !!this.active && generation === this.epoch && !this.changing; }
   get verifying() { return !!this.pending; }
-  cancelVerification() { this.pending = undefined; this.changed(); }
+  private discardVerification() {
+    if (this.pending) clearTimeout(this.pending.timer);
+    this.pending = undefined;
+  }
+  cancelVerification() { this.discardVerification(); this.changed(); }
 
   // Only one credential transition may write the keychain at a time.
   private async transition<T>(fn: () => Promise<T>) {
@@ -168,6 +261,7 @@ export class CloudClient {
           this.epoch++;
         }
       } catch { throw new CloudError('secure'); }
+      await this.restoreLogin();
     });
   }
   private async persist() {
@@ -177,9 +271,15 @@ export class CloudClient {
     catch { throw new CloudError('secure'); }
     if (current === this.active) this.persisted = true;
   }
-  private async accept(server: string, reply: unknown) {
+  private async accept(login: LoginAttempt, reply: unknown) {
+    const { server } = login;
     const next = session(server, reply);
-    this.pending = undefined;
+    this.discardVerification();
+    if (login.uid && login.uid !== next.uid) {
+      await this.dropPassword();
+      void wire(this.runtime, server, loginPath + 'logout', 'POST', { refreshToken: next.refreshToken }).catch(() => {});
+      throw new CloudError('wrongAccount');
+    }
     this.active = next;
     this.epoch++;
     this.persisted = false;
@@ -189,14 +289,20 @@ export class CloudClient {
       void wire(this.runtime, server, loginPath + 'logout', 'POST', { refreshToken: next.refreshToken }).catch(() => {});
       throw e;
     }
+    await this.saveLogin({ ...login, uid: next.uid });
   }
-  async login(url: string, identifier: string, password: string) {
+  async login(url: string, identifier: string, password: string | undefined, rememberPassword = false) {
     return this.transition(async () => {
       ensure(!this.active, 'busy');
-      this.pending = undefined;
+      this.discardVerification();
       const server = address(url);
       identifier = identifier.trim();
-      ensure(identifier && password, 'loginFailed');
+      ensure(identifier, 'loginFailed');
+      const login: LoginAttempt = password === undefined ? await this.savedLogin(server, identifier)
+        : { server, identifier, ...(rememberPassword ? { password } : {}) };
+      password ??= login.password;
+      ensure(password, 'loginFailed');
+      if (!rememberPassword) delete login.password;
       const challenge = await wire(this.runtime, server, loginPath + 'login/challenge', 'POST', { identifier });
       ensure(object(challenge));
       const encryptedPassword = await sealPassword(this.runtime, challenge, password);
@@ -205,27 +311,29 @@ export class CloudClient {
       });
       if (object(result) && result.twoFactorRequired === true) {
         ensure(typeof result.challengeToken === 'string' && result.challengeToken.length > 0);
-        this.pending = { server, token: result.challengeToken };
-      } else await this.accept(server, result);
+        // Bound the lifetime of an opted-in password if verification is abandoned.
+        this.pending = { login, token: result.challengeToken, timer: setTimeout(() => this.cancelVerification(), 300000) };
+      } else await this.accept(login, result);
     });
   }
   async verify(code: string) {
     return this.transition(async () => {
       ensure(!this.active && this.pending, 'expired');
-      const { server, token } = this.pending;
+      const { login, token } = this.pending;
       try {
-        const reply = await wire(this.runtime, server, loginPath + '2fa/verify', 'POST', { challengeToken: token, code: code.trim() });
-        await this.accept(server, reply);
+        const reply = await wire(this.runtime, login.server, loginPath + '2fa/verify', 'POST', { challengeToken: token, code: code.trim() });
+        await this.accept(login, reply);
       } catch (e) {
-        if (e instanceof CloudError && e.code === 'expired') this.pending = undefined;
+        if (e instanceof CloudError && e.code === 'expired') this.discardVerification();
         throw e;
       }
     });
   }
-  private async clear() {
+  private async clear(revoked = true) {
+    if (revoked) await this.dropPassword();
     try { await this.vault.write(null); } catch { throw new CloudError('secure'); }
     this.active = undefined;
-    this.pending = undefined;
+    this.discardVerification();
     this.epoch++;
     this.changed();
   }
@@ -233,7 +341,7 @@ export class CloudClient {
     return this.transition(async () => {
       await this.rotating?.catch(() => {});
       const old = this.active;
-      await this.clear();
+      await this.clear(false);
       if (old) {
         try {
           await wire(this.runtime, old.server, loginPath + 'logout', 'POST', { refreshToken: old.refreshToken });

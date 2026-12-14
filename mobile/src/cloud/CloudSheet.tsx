@@ -45,8 +45,12 @@ function Line({ icon, label, detail, action, danger, disabled }: {
 export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow }: Props) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
-  const [server, setServer] = useState(client.identity()?.server ?? '');
-  const [name, setName] = useState('');
+  const hint = client.loginHint();
+  const [server, setServer] = useState(client.identity()?.server ?? hint?.server ?? '');
+  const [name, setName] = useState(hint?.identifier ?? '');
+  const [rememberPassword, setRememberPassword] = useState(!!hint?.hasPassword);
+  const [useSaved, setUseSaved] = useState(!!hint?.hasPassword);
+  const saved = useSaved && rememberPassword && hint?.hasPassword && hint.server === server && hint.identifier === name;
   const [pass, setPass] = useState('');
   const [code, setCode] = useState('');
   const [page, setPage] = useState<Page>(aiEntry ?? (initial ? 'sync' : 'account'));
@@ -128,7 +132,23 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       run(async () => { await client.verify(code); setSuccess('signedIn'); }, true);
     } else {
       setPass('');
-      run(async () => { await client.login(server, name, pass); if (!client.verifying) setSuccess('signedIn'); }, true);
+      run(async () => {
+        await client.login(server, name, saved ? undefined : pass, rememberPassword);
+        if (!client.verifying) setSuccess('signedIn');
+      }, true);
+    }
+  }
+  function changeIdentity(set: (value: string) => void, value: string) {
+    setPass(''); setUseSaved(false); setRememberPassword(false); clearMessages();
+    set(value);
+  }
+  function updateRemember(enabled: boolean) {
+    setRememberPassword(enabled);
+    if (!enabled) {
+      setUseSaved(false);
+      if (hint?.hasPassword && hint.server === server && hint.identifier === name) {
+        run(() => client.forgetPassword(), true);
+      }
     }
   }
   function signIn() {
@@ -140,10 +160,23 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     </>;
     return <>
       <Text style={s.small}>{t.loginHint}</Text>
-      {field(t.server, server, setServer, 'url')}
-      {field(t.user, name, setName)}
-      {field(t.pass, pass, setPass, 'secret')}
-      <BrandButton icon="log-in" label={t.login} action={doLogin} disabled={!name.trim() || !pass || !server.trim()} />
+      {field(t.server, server, value => changeIdentity(setServer, value), 'url')}
+      {field(t.user, name, value => changeIdentity(setName, value))}
+      {field(saved ? t.savedPassword : t.pass, pass, value => { setUseSaved(false); setPass(value); }, 'secret')}
+      <View style={[s.row, { minHeight: 44 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.body}>{t.rememberPassword}</Text>
+          {rememberPassword && <Text style={s.small}>{t.rememberHint}</Text>}
+        </View>
+        <Switch testID="remember-password" accessibilityLabel={t.rememberPassword} value={rememberPassword}
+          onValueChange={updateRemember} />
+      </View>
+      <BrandButton icon="log-in" label={t.login} action={doLogin} disabled={!name.trim() || (!pass && !saved) || !server.trim()} />
+      {(hint || client.loginMemoryError) && <Line icon="trash-2" label={t.forgetLogin} action={() =>
+        confirm(t.forgetLogin, t.forgetHint, () => run(async () => {
+          await client.forgetLogin();
+          changeIdentity(setServer, ''); setName('');
+        }, true), true)} />}
     </>;
   }
 
@@ -236,10 +269,13 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       <Line label={t.trash} icon="trash-2" action={() => loadMaps(1, true)} />
       <Line label={t.ai} icon="zap" action={() => navigate('ai')} />
       {!!recent.length && <Line label={t.recent} icon="clock" action={() => navigate('recent')} />}
-      <Line label={t.logout} icon="log-out" danger action={() => confirm(t.logout, t.logoutHint, () => run(async () => {
+      {hint?.hasPassword && <Line label={t.forgetPassword} icon="key" action={() =>
+        confirm(t.forgetPassword, t.dropHint, () => run(() => client.forgetPassword(), true), true)} />}
+      <Line label={t.logout} icon="log-out" danger action={() => confirm(t.logout,
+        hint?.hasPassword ? t.logoutHint + ' ' + t.rememberHint : t.logoutHint, () => run(async () => {
         const remote = await client.logout();
         setEntry(undefined); setShares([]); setSessions([]); setItems([]); setDeleted([]);
-        setPreview(undefined); setPrompt(''); setName(''); setFactor(undefined);
+        setPreview(undefined); setPrompt(''); setFactor(undefined);
         navigate('account');
         setSuccess(remote ? 'signedOut' : 'offlineLogout');
       }, true), true)} />
@@ -406,6 +442,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         <Text style={s.small}>{user.server}</Text>
       </View>
     </View>}
+    {client.loginMemoryError && <Text accessibilityRole="alert" style={[s.body, { color: colors.red }]}>{t.memoryError}</Text>}
     {!!error && <Text accessibilityRole="alert" style={[s.body, { color: colors.red }]}>{t[error]}</Text>}
     {!!success && <Text accessibilityLiveRegion="polite" style={[s.body, { color: colors.accent }]}>{t[success]}</Text>}
     {busy ? <>
