@@ -72,7 +72,7 @@ export async function disposable(t: TestContext) {
     },
   };
   const phone = (vault = memoryVault()) => new CloudClient(runtime, vault);
-  return { runtime, phone, login, password };
+  return { runtime, phone, login, password, sqlitePath: join(cwd, 'data.db') };
 }
 
 export function totp(secret: string) {

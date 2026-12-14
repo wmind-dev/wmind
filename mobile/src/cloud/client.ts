@@ -20,7 +20,7 @@ export type Transport = (url: string, init: {
   method: string; headers: Record<string, string>; body?: string;
   credentials: 'omit'; redirect: 'error'; signal: AbortSignal;
 }) => Promise<TransportResponse>;
-type Verb = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Verb = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type Runtime = { send: Transport; random: (length: number) => Promise<Uint8Array>; platform: string };
 export type ErrorCode = 'network' | 'protocol' | 'https' | 'secure' | 'reauth' | 'password' | 'loginFailed' |
   'badCode' | 'expired' | 'limit' | 'busy' | 'tooLarge' | 'missing' | 'changed' | 'wrongAccount' | 'serverError' |
@@ -74,7 +74,7 @@ function responseError(status: number, code: unknown) {
 const maxWire = 16 << 20;
 const loginPath = '/api/v1/auth/';
 async function wire(runtime: Runtime, server: string, path: string, method: Verb, body?: unknown, token?: string,
-  binary = false, controller = new AbortController()): Promise<unknown> {
+  binary = false, controller = new AbortController(), paginated = false): Promise<unknown> {
   const timer = setTimeout(() => controller.abort(), path === '/api/v1/ai/generate' ? 150000 : 25000);
   try {
     ensure(server === address(server) && (path.startsWith('/api/v1/') || path.startsWith('/uploads/')));
@@ -102,7 +102,7 @@ async function wire(runtime: Runtime, server: string, path: string, method: Verb
       throw responseError(status, object(payload) && object(payload.error) ? payload.error.code : null);
     }
     ensure(object(payload) && 'data' in payload);
-    return payload.data;
+    return paginated ? { data: payload.data, pagination: payload.pagination } : payload.data;
   } catch (e) {
     if (e instanceof CloudError) throw e;
     throw new CloudError('network');
@@ -375,14 +375,21 @@ export class CloudClient {
   cancelRequests() {
     for (const request of this.requests) { this.cancelled.add(request); request.abort(); }
   }
-  async request(path: string, method: Verb = 'GET', body?: unknown, binary = false, signal?: AbortSignal) {
+  request(path: string, method: Verb = 'GET', body?: unknown, binary = false, signal?: AbortSignal) {
+    return this.requestWithMode(path, method, body, binary, signal, false);
+  }
+  list(path: string, signal?: AbortSignal) {
+    return this.requestWithMode(path, 'GET', undefined, false, signal, true);
+  }
+  private async requestWithMode(path: string, method: Verb, body: unknown, binary: boolean,
+    signal: AbortSignal | undefined, paginated: boolean) {
     ensure(!signal?.aborted, 'cancelled');
     const controller = new AbortController();
     const stop = () => { this.cancelled.add(controller); controller.abort(); };
     signal?.addEventListener('abort', stop);
     this.requests.add(controller);
     try {
-      const result = await this.authorized(controller, path, method, body, binary);
+      const result = await this.authorized(controller, path, method, body, binary, paginated);
       ensure(!controller.signal.aborted, 'cancelled');
       return result;
     } catch (e) {
@@ -393,7 +400,7 @@ export class CloudClient {
       signal?.removeEventListener('abort', stop);
     }
   }
-  private async authorized(controller: AbortController, path: string, method: Verb, body: unknown, binary: boolean): Promise<unknown> {
+  private async authorized(controller: AbortController, path: string, method: Verb, body: unknown, binary: boolean, paginated: boolean): Promise<unknown> {
     ensure(!this.changing && this.active, 'reauth');
     const epoch = this.epoch;
     if (this.rotating) await this.rotating;
@@ -405,7 +412,7 @@ export class CloudClient {
       const current: Active = this.active;
       try {
         ensure(!controller.signal.aborted, 'cancelled');
-        const result = await wire(this.runtime, current.server, path, method, body, current.accessToken, binary, controller);
+        const result = await wire(this.runtime, current.server, path, method, body, current.accessToken, binary, controller, paginated);
         ensure(epoch === this.epoch && !this.changing, 'reauth');
         return result;
       } catch (e) {

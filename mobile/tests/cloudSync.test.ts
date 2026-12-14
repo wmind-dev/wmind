@@ -1,6 +1,8 @@
 import { test, type TestContext } from 'node:test';
 import { devices, security, revokeDevice, trash, restoreMap, generate, links, createLink, revokeLink, type ShareSettings } from '../src/cloud/actions';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { listOwnedLinks, updateOwnedLink, revokeOwnedLink } from '../src/cloud/ownedLinks';
 import { DatabaseSync } from 'node:sqlite';
 import { ulid } from '@/editor/model/ids';
 import { changeTitleCommand } from '@/editor/commands/document';
@@ -450,4 +452,71 @@ test('Go + SQLite: after 2FA, cache cloud maps automatically, sync bound edits, 
   assert.equal(b.sync.find(uid), undefined);
   assert.equal((await b.sync.download(uid)).kind, 'downloaded');
   assert.ok(b.lib.list().some(row => row.title === '冲突保留副本'));
+});
+
+test('Go + SQLite: own-link pagination, legacy password protection, updates and revocation', { skip: !serverBinary }, async t => {
+  const { phone, login, password, sqlitePath } = await disposable(t);
+  const a = device(t, phone());
+  const outsider = phone();
+  await a.client.login(origin, login, password);
+  const otherPassword = randomBytes(20).toString('hex') + 'B3!';
+  await a.client.request('/api/v1/admin/users', 'POST', {
+    username: 'other', email: 'other@example.test', password: otherPassword, nickname: 'Other', role: 'user',
+  });
+  await outsider.login(origin, 'other', otherPassword);
+  const key = a.lib.insert(newMap('Test ownership'));
+  await a.sync.sync(key, true);
+  const settings: ShareSettings = { password: 'fixture-1234', allowDownload: false, showNotes: false, expiresInDays: 7 };
+  const legacy = await createLink(a.client, a.sync, key, settings);
+  const fresh = await createLink(a.client, a.sync, key, settings);
+  const db = new DatabaseSync(sqlitePath);
+  try { db.prepare('UPDATE share_links SET password_ciphertext = ? WHERE uid = ?').run('', legacy.uid); }
+  finally { db.close(); }
+  const page1 = await listOwnedLinks(a.client, { page: 1, pageSize: 1, mapUid: legacy.mapUid });
+  const page2 = await listOwnedLinks(a.client, { page: 2, pageSize: 1, mapUid: legacy.mapUid });
+  assert.deepEqual(page1.pagination, { page: 1, pageSize: 1, total: 2, totalPages: 2 });
+  assert.deepEqual(page2.pagination, { page: 2, pageSize: 1, total: 2, totalPages: 2 });
+  const listed = [...page1.items, ...page2.items];
+  assert.equal(listed.find(link => link.uid === fresh.uid)?.password, settings.password);
+  const old = listed.find(link => link.uid === legacy.uid)!;
+  assert.equal(old.url, legacy.url);
+  assert.equal(old.hasPassword, true);
+  assert.equal(old.password, null);
+  assert.equal(old.mapTitle, 'Test ownership');
+  assert.equal((await listOwnedLinks(a.client, { mapUid: ulid() })).pagination.total, 0);
+  assert.deepEqual((await listOwnedLinks(outsider)).items, []);
+  await assert.rejects(updateOwnedLink(outsider, fresh.uid, { showNotes: true }), /missing|denied/);
+  await assert.rejects(revokeOwnedLink(outsider, fresh.uid), /missing|denied/);
+  const changed = await updateOwnedLink(a.client, legacy.uid, { allowDownload: true, showNotes: true, expiresInDays: 0 });
+  assert.equal(changed.hasPassword, true);
+  assert.equal(changed.password, null);
+  assert.equal(changed.allowDownload, true);
+  assert.equal(changed.showNotes, true);
+  assert.equal(changed.expiresAt, null);
+  const replacement = await updateOwnedLink(a.client, legacy.uid, { password: 'new-fixture', expiresInDays: 30 });
+  assert.equal(replacement.password, 'new-fixture');
+  assert.ok(replacement.expiresAt);
+  const cleared = await updateOwnedLink(a.client, legacy.uid, { password: null });
+  assert.equal(cleared.hasPassword, false);
+  assert.equal(cleared.password, null);
+  await revokeOwnedLink(a.client, fresh.uid);
+  assert.ok((await listOwnedLinks(a.client)).items.find(link => link.uid === fresh.uid)?.revokedAt);
+  assert.deepEqual((await links(a.client, a.sync, key)).map(link => link.uid), [legacy.uid]);
+});
+
+test('owned-link API rejects inconsistent pages and cannot copy untrusted URLs or password fields', async () => {
+  const row = { uid: ulid(), mapUid: ulid(), mapTitle: 'Sample', token: 'a'.repeat(22),
+    url: 'https://external.invalid/path', hasPassword: false, password: 'unexpected!',
+    allowDownload: true, showNotes: false, createdAt: '2026-01-01T00:00:00Z',
+    expiresAt: null, revokedAt: null, lastViewedAt: null, viewCount: 0 };
+  let malformed = false;
+  const client = await fake(async () => Response.json({ data: [row], pagination: {
+    page: 1, pageSize: 20, total: 1, totalPages: malformed ? 9 : 1,
+  } }));
+  const result = await listOwnedLinks(client);
+  assert.equal(result.items[0].url, origin + '/s/' + row.token);
+  assert.equal(result.items[0].password, null);
+  malformed = true;
+  await assert.rejects(listOwnedLinks(client), /protocol/);
+  await assert.rejects(updateOwnedLink(client, row.uid, { expiresInDays: 3651 }), /shareInvalid/);
 });
