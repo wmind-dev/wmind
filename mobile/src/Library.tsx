@@ -16,6 +16,7 @@ import { Boundary } from './Boundary';
 import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
 import { languageOptions } from './appearance';
 import { strings } from './strings';
+import { AIGeneratePanel } from './ai/AIGeneratePanel';
 
 function thumbnail(doc: WmindDocument, skipImages = false) {
   const scene = sceneFor(doc.sheets[0], doc.theme);
@@ -74,7 +75,9 @@ function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
   </View>;
 }
 
-function NewMapPicker({ close, select }: { close: () => void; select: (template?: BuiltinTemplate) => void }) {
+function NewMapPicker({ close, select, generate }: {
+  close: () => void; select: (template?: BuiltinTemplate) => void; generate: () => void;
+}) {
   const { lang, s, colors } = useUI();
   const t = strings[lang];
   const [category, choose] = useState<(typeof TEMPLATE_CATEGORIES)[number]>('basic');
@@ -87,14 +90,15 @@ function NewMapPicker({ close, select }: { close: () => void; select: (template?
     close();
     action();
   }
-  function next(template?: BuiltinTemplate) {
+  function next(action: () => void) {
     if (queued.current) return;
-    queued.current = () => select(template);
+    queued.current = action;
     show(false);
     if (Platform.OS !== 'ios') requestAnimationFrame(finish);
   }
   return <Panel title={t.newMap} close={() => { if (!queued.current) close(); }} visible={visible} onDismiss={finish}>
-    <BrandButton testID="new-blank" label={t.blankMap} icon="plus" action={() => next()} />
+    <BrandButton testID="new-blank" label={t.blankMap} icon="plus" action={() => next(() => select())} />
+    <Action testID="new-ai" label={t.generateMap} icon="zap" action={() => next(generate)} grow={false} narrow={false} />
     <Text accessibilityRole="header" style={s.h2}>{t.templates}</Text>
     <ScrollView showsHorizontalScrollIndicator={false} horizontal contentContainerStyle={{ gap: 8 }}>
       {TEMPLATE_CATEGORIES.map(item => <Pressable key={item} testID={'new-category-' + item}
@@ -107,7 +111,7 @@ function NewMapPicker({ close, select }: { close: () => void; select: (template?
       initialNumToRender={5} data={templates.filter(item => item.category === category)} keyExtractor={item => item.uid}
       renderItem={({ item }) => <Pressable testID={'new-template-' + item.uid} accessibilityRole="button"
         accessibilityLabel={templateName(item, lang)}
-        style={({ pressed }) => [styles.template, { backgroundColor: pressed ? colors.pressed : colors.card }]} onPress={() => next(item)}>
+        style={({ pressed }) => [styles.template, { backgroundColor: pressed ? colors.pressed : colors.card }]} onPress={() => next(() => select(item))}>
         <Boundary area="preview"><TemplatePreview template={item} /></Boundary>
         <Text numberOfLines={2} style={[s.small, { color: colors.ink, fontWeight: '600', textAlign: 'center' }]}>{templateName(item, lang)}</Text>
       </Pressable>} />
@@ -199,7 +203,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     holding.current = false;
     setMenu(undefined);
   }
-  const [picker, showPicker] = useState(false);
+  const [picker, showPicker] = useState<'new' | 'ai' | null>(null);
   const [request, ask] = useState<Request | null>(null);
   const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
     submit: title => create(newMap(title, def, lang)) });
@@ -265,7 +269,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         </View>
         <View style={[s.row, { gap: 8 }]}>
           <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
-          <Action testID="home-new" label={t.newMap} icon="plus" primary action={() => { Keyboard.dismiss(); showPicker(true); }} grow={stack} narrow={narrow} />
+          <Action testID="home-new" label={t.newMap} icon="plus" primary action={() => { Keyboard.dismiss(); showPicker('new'); }} grow={stack} narrow={narrow} />
           <Button testID="home-view" label={grid ? t.toList : t.toGrid} icon={grid ? 'list' : 'grid'} action={switchView} />
         </View>
       </View>
@@ -283,7 +287,8 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}
         {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
       </View>} />
-    {picker && <NewMapPicker close={() => showPicker(false)} select={start} />}
+    {picker === 'new' && <NewMapPicker close={() => showPicker(null)} select={start} generate={() => showPicker('ai')} />}
+    {picker === 'ai' && <AIGeneratePanel close={() => showPicker(null)} create={create} />}
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}
       rename={entry => ask({ label: t.rename, initial: entry.title, submit: title => rename(entry, title) })} />}
     {request && <Prompt request={request} close={() => ask(null)} />}
