@@ -13,6 +13,7 @@ export interface Storage {
 }
 export type Entry = { key: string; title: string; updated: number; nodes: number; rev: number; sheets: number };
 const conflict = 'conflict';
+const previewNodes = 256, previewBytes = 384 * 1024;
 
 export function columns(doc: WmindDocument) {
   const count = checkDocument(doc);
@@ -41,6 +42,17 @@ export function openLibrary(db: Storage) {
     const result = decodeMap(row.body);
     if (result.warnings.length) throw Error('unsupported');
     return result.document;
+  }
+  function preview(entry: Entry): WmindDocument | null {
+    // The library is still metadata-only; do not transfer large bodies through SQLite's JS bridge.
+    if (entry.nodes > previewNodes) return null;
+    try {
+      const row = db.getFirstSync<{ body: string }>(
+        'SELECT body FROM maps WHERE key=? AND rev=? AND nodes<=? AND length(CAST(body AS BLOB))<=?',
+        entry.key, entry.rev, previewNodes, previewBytes);
+      if (row) return decodeMap(row.body).document;
+    } catch { /* A decorative preview never blocks opening the original file. */ }
+    return null;
   }
   function rename(entry: Entry, input: string) {
     const title = input.trim();
@@ -78,7 +90,7 @@ export function openLibrary(db: Storage) {
     });
     return { key, store, save, close };
   }
-  return { list, insert, remove, edit, db, snapshot, rename };
+  return { list, insert, remove, edit, db, snapshot, preview, rename };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;

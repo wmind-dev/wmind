@@ -210,3 +210,37 @@ test('library actions use the selected local revision, never a duplicate title o
     assert.equal(next.sheets[0].rootTopic.title, flow.sheets[0].rootTopic.title);
   } finally { close(); }
 });
+
+test('recent map previews read the requested revision and skip oversized or broken bodies', () => {
+  const { library, close } = database(':memory:');
+  try {
+    const doc = newMap('Actual canvas', templates.find(item => item.uid === 'flowchart'));
+    const key = library.insert(doc);
+    const initial = library.list()[0];
+    const sample = library.preview(initial);
+    assert.equal(sample?.title, 'Actual canvas');
+    assert.equal(sceneFor(sample!.sheets[0], sample!.theme).annotations.relationships.length, 5);
+
+    library.rename(initial, 'Edited title');
+    const revised = library.list()[0];
+    assert.equal(library.preview(initial), null);
+    assert.equal(library.preview(revised)?.title, 'Edited title');
+    library.db.runSync('UPDATE maps SET body=? WHERE key=?', 'broken', key);
+    assert.equal(library.preview(revised), null);
+
+    // A valid file with heavy attached content remains openable but not a home thumbnail.
+    doc.extensions.push({ type: 'notes', data: '中'.repeat(400 * 1024) });
+    const heavyKey = library.insert(doc);
+    const heavy = library.list().find(item => item.key === heavyKey)!;
+    assert.equal(library.preview(heavy), null);
+    assert.equal(library.snapshot(heavy).title, 'Actual canvas');
+
+    const wide = newMap('Many nodes');
+    wide.sheets[0].rootTopic.children.attached.push(
+      ...Array.from({ length: 300 }, (_, i) => createTopic({ title: String(i) })),
+    );
+    const wideKey = library.insert(wide);
+    assert.equal(library.preview(library.list().find(item => item.key === wideKey)!), null);
+    assert.equal(library.edit(wideKey).store.getState().doc.title, 'Many nodes');
+  } finally { close(); }
+});

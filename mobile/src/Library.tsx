@@ -1,5 +1,5 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,28 +13,110 @@ import { fit, sceneFor } from './geometry';
 import { record } from './render';
 import { MapMenu } from './MapMenu';
 import { Boundary } from './Boundary';
-import { BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
+import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
 import { languageOptions } from './appearance';
 import { strings } from './strings';
 
-function Preview({ template }: { template: BuiltinTemplate }) {
+function thumbnail(doc: WmindDocument, skipImages = false) {
+  const scene = sceneFor(doc.sheets[0], doc.theme);
+  return { bounds: scene.bounds, picture: record(scene, skipImages ? { pixels: 0, missing: 0 } : undefined),
+    background: scene.background };
+}
+type Thumbnail = ReturnType<typeof thumbnail>;
+type ThumbnailCache = Map<string, Thumbnail | null>;
+
+function PreviewImage({ image, width, height, padding }: { image: Thumbnail; width: number; height: number; padding: number }) {
+  const margin = 18 - padding;
+  const view = fit(image.bounds, { width: width + margin * 2, height: height + margin * 2 });
+  return <Canvas style={{ width, height, backgroundColor: image.background }} pointerEvents="none">
+    <Group transform={[{ translateX: view.x - margin }, { translateY: view.y - margin }, { scale: view.zoom }]}>
+      <Picture picture={image.picture} />
+    </Group>
+  </Canvas>;
+}
+function TemplatePreview({ template }: { template: BuiltinTemplate }) {
   const { lang } = useUI();
-  const { picture, view, background } = useMemo(() => {
-    const doc = newMap('', template, lang);
-    const scene = sceneFor(doc.sheets[0], doc.theme);
-    return { picture: record(scene), background: scene.background, view: fit(scene.bounds, { width: 162, height: 112 }) };
-  }, [template, lang]);
-  return <View style={{ borderRadius: 11, overflow: 'hidden' }}>
-    <Canvas style={{ width: 126, height: 76, backgroundColor: background }} pointerEvents="none">
-      <Group transform={[{ translateX: view.x - 18 }, { translateY: view.y - 18 }, { scale: view.zoom }]}>
-        <Picture picture={picture} />
-      </Group>
-    </Canvas>
+  const image = useMemo(() => thumbnail(newMap('', template, lang)), [template, lang]);
+  return <View style={styles.preview}><PreviewImage image={image} width={126} height={76} padding={0} /></View>;
+}
+
+function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
+  entry: Entry; visible: boolean; width: number; height: number; cache: ThumbnailCache;
+  preview: Props['preview']; icon: ReactNode;
+}) {
+  const { colors } = useUI();
+  const key = entry.key + ':' + entry.rev;
+  const [loaded, setLoaded] = useState<{ key: string; image: Thumbnail | null }>();
+  useEffect(() => {
+    if (!visible || loaded?.key === key) return;
+    if (cache.has(key)) {
+      const image = cache.get(key)!;
+      cache.delete(key);
+      cache.set(key, image);
+      setLoaded({ key, image });
+      return;
+    }
+    const idle = requestIdleCallback(() => {
+      let image: Thumbnail | null = null;
+      try {
+        const doc = preview(entry);
+        if (doc) image = thumbnail(doc, true);
+      } catch { /* Invalid coordinates or unsupported drawing: show the file icon. */ }
+      cache.set(key, image);
+      if (cache.size > 24) cache.delete(cache.keys().next().value!);
+      setLoaded({ key, image });
+    });
+    return () => cancelIdleCallback(idle);
+  }, [visible, key, loaded, cache, preview, entry]);
+  const image = loaded?.key === key && loaded.image;
+  return <View style={[styles.preview, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
+    {image ? <PreviewImage image={image} width={width} height={height} padding={8} /> : icon}
   </View>;
+}
+
+function NewMapPicker({ close, select }: { close: () => void; select: (template?: BuiltinTemplate) => void }) {
+  const { lang, s, colors } = useUI();
+  const t = strings[lang];
+  const [category, choose] = useState<(typeof TEMPLATE_CATEGORIES)[number]>('basic');
+  const [visible, show] = useState(true);
+  const queued = useRef<(() => void) | null>(null);
+  function finish() {
+    const action = queued.current;
+    if (!action) return;
+    queued.current = null;
+    close();
+    action();
+  }
+  function next(template?: BuiltinTemplate) {
+    if (queued.current) return;
+    queued.current = () => select(template);
+    show(false);
+    if (Platform.OS !== 'ios') requestAnimationFrame(finish);
+  }
+  return <Panel title={t.newMap} close={() => { if (!queued.current) close(); }} visible={visible} onDismiss={finish}>
+    <BrandButton testID="new-blank" label={t.blankMap} icon="plus" action={() => next()} />
+    <Text accessibilityRole="header" style={s.h2}>{t.templates}</Text>
+    <ScrollView showsHorizontalScrollIndicator={false} horizontal contentContainerStyle={{ gap: 8 }}>
+      {TEMPLATE_CATEGORIES.map(item => <Pressable key={item} testID={'new-category-' + item}
+        accessibilityRole="button" accessibilityState={{ selected: item === category }} onPress={() => choose(item)}
+        style={{ backgroundColor: item === category ? colors.brand : colors.field, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 24 }}>
+        <Text style={[s.small, { fontWeight: '600', color: item === category ? colors.onAccent : colors.dim }]}>{categoryName(item, lang)}</Text>
+      </Pressable>)}
+    </ScrollView>
+    <FlatList key={category} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}
+      initialNumToRender={5} data={templates.filter(item => item.category === category)} keyExtractor={item => item.uid}
+      renderItem={({ item }) => <Pressable testID={'new-template-' + item.uid} accessibilityRole="button"
+        accessibilityLabel={templateName(item, lang)}
+        style={({ pressed }) => [styles.template, { backgroundColor: pressed ? colors.pressed : colors.card }]} onPress={() => next(item)}>
+        <Boundary area="preview"><TemplatePreview template={item} /></Boundary>
+        <Text numberOfLines={2} style={[s.small, { color: colors.ink, fontWeight: '600', textAlign: 'center' }]}>{templateName(item, lang)}</Text>
+      </Pressable>} />
+  </Panel>;
 }
 
 const styles = StyleSheet.create({
   action: { gap: 6, paddingHorizontal: 14, borderRadius: 22, minHeight: 44, overflow: 'hidden', justifyContent: 'center' },
+  preview: { borderRadius: 11, overflow: 'hidden' },
   template: { padding: 10, borderRadius: 19, alignItems: 'center', gap: 8, width: 146 },
   file: { flex: 1, borderRadius: 18, paddingVertical: 8, paddingLeft: 14, paddingRight: 4 },
   card: { flex: 1, borderRadius: 18, padding: 10, paddingBottom: 3, justifyContent: 'space-between' },
@@ -46,6 +128,7 @@ type Props = {
   account?: ReactNode;
   sync?: (entry: Entry) => ReactNode;
   list: Entry[];
+  preview: (entry: Entry) => WmindDocument | null;
   create: (doc: WmindDocument) => void;
   open: (key: string) => void;
   load: () => void;
@@ -87,13 +170,21 @@ function LanguagePicker() {
   </>;
 }
 
-export function LibraryScreen({ list, update, create, open, load, remove, rename, shareCopy, account, sync }: Props) {
+export function LibraryScreen({ list, update, create, open, load, remove, rename, shareCopy, account, sync, preview }: Props) {
   const { lang, s, colors } = useUI();
   const { width, fontScale, compact, widthLimit } = useResponsive();
   const safe = useSafeAreaInsets();
   const [view, setView] = useState(() => savedView(Storage));
   const grid = view === 'grid';
-  const { inset, columns, stack, narrow } = homeLayout(view, Math.min(widthLimit, width - safe.left - safe.right), fontScale);
+  const contentWidth = Math.min(widthLimit, width - safe.left - safe.right);
+  const { inset, columns, stack, narrow } = homeLayout(view, contentWidth, fontScale);
+  const previewWidth = Math.max(1, (contentWidth - 2 * inset - (columns - 1) * 10) / columns - 20);
+  const previewHeight = Math.round(Math.max(84, Math.min(154, previewWidth * 0.61)));
+  const cache = useMemo(() => new Map<string, Thumbnail | null>(), []);
+  const [inView, setInView] = useState(() => new Set<string>());
+  const viewability = useRef({ itemVisiblePercentThreshold: 10, minimumViewTime: 100 }).current;
+  const onViewable = useRef(({ viewableItems }: { viewableItems: { item: Entry[] }[] }) =>
+    setInView(new Set(viewableItems.map(({ item }) => item[0].key)))).current;
   const t = strings[lang];
   const [query, search] = useState('');
   const [menu, setMenu] = useState<Entry>();
@@ -108,7 +199,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     holding.current = false;
     setMenu(undefined);
   }
-  const [category, choose] = useState<string>('basic');
+  const [picker, showPicker] = useState(false);
   const [request, ask] = useState<Request | null>(null);
   const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
     submit: title => create(newMap(title, def, lang)) });
@@ -119,14 +210,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     setView(next);
     if (!saveView(Storage, next)) GlassAlert.toast(t.temporaryView);
   }
-  const templatesForCategory = templates.filter(item => item.category === category);
-  const card = (item: BuiltinTemplate) =>
-    <Pressable key={item.uid} accessibilityRole="button" accessibilityLabel={templateName(item, lang)}
-      style={({ pressed }) => [styles.template, { backgroundColor: pressed ? colors.pressed : colors.card }]} onPress={() => start(item)}>
-      <Boundary area="preview"><Preview template={item} /></Boundary>
-      <Text numberOfLines={2} style={[s.small, { color: colors.ink, fontWeight: '600', textAlign: 'center' }]}>{templateName(item, lang)}</Text>
-    </Pressable>;
-  function renderMap(item: Entry, index: number) {
+  function renderMap(item: Entry, index: number, inVisibleRow: boolean) {
     const detail = lang === 'zh' ? item.nodes + ' 主题 · ' + item.sheets + ' 画布'
       : item.nodes + (item.nodes === 1 ? ' topic' : ' topics') + ' · ' + item.sheets + (item.sheets === 1 ? ' canvas' : ' canvases');
     const date = new Date(item.updated).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US');
@@ -142,7 +226,8 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         }}
         accessibilityLabel={item.title + ' · ' + detail + ' · ' + date}
         style={({ pressed }) => [grid ? { flexGrow: 1 } : [s.row, { flex: 1 }], { gap: 10, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
-        {(grid || !compact) && tile}
+        {grid ? <MapPreview entry={item} visible={inVisibleRow} width={previewWidth} height={previewHeight}
+          cache={cache} preview={preview} icon={tile} /> : !compact && tile}
         <View style={[!grid && { flex: 1 }, { gap: 3 }]}>
           <Text numberOfLines={grid ? 2 : 1} style={s.body}>{item.title}</Text>
           <Text style={s.small}>{detail}{!grid && ' · ' + date}</Text>
@@ -180,35 +265,25 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         </View>
         <View style={[s.row, { gap: 8 }]}>
           <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
-          <Action testID="home-new" label={t.newMap} icon="plus" primary action={() => start()} grow={stack} narrow={narrow} />
+          <Action testID="home-new" label={t.newMap} icon="plus" primary action={() => { Keyboard.dismiss(); showPicker(true); }} grow={stack} narrow={narrow} />
           <Button testID="home-view" label={grid ? t.toList : t.toGrid} icon={grid ? 'list' : 'grid'} action={switchView} />
         </View>
       </View>
     </View>
     <FlatList style={{ alignSelf: 'center', maxWidth: widthLimit, width: '100%' }} data={rows} keyExtractor={row => row[0].key}
       contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 30, gap: 10 }} keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={<View style={{ gap: 10, paddingTop: 6 }}>
-        {!query.trim() && <>
-          <Text accessibilityRole="header" style={s.h2}>{t.templates}</Text>
-          <ScrollView showsHorizontalScrollIndicator={false} horizontal contentContainerStyle={{ gap: 8 }}>
-            {TEMPLATE_CATEGORIES.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: item === category }} onPress={() => choose(item)}
-              style={{ backgroundColor: item === category ? colors.brand : colors.field, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 24 }}>
-              <Text style={[s.small, { fontWeight: '600', color: item === category ? colors.onAccent : colors.dim }]}>{categoryName(item, lang)}</Text>
-            </Pressable>)}
-          </ScrollView>
-          <FlatList key={category} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}
-            initialNumToRender={8} data={templatesForCategory} keyExtractor={item => item.uid} renderItem={({ item }) => card(item)} />
-        </>}
-        <Text testID="home-count" accessibilityRole="header" style={[s.h2, { marginTop: 4 }]}>{mapHeading(lang, query, visible.length)}</Text>
-      </View>}
+      onViewableItemsChanged={onViewable} viewabilityConfig={viewability}
+      ListHeaderComponent={<Text testID="home-count" accessibilityRole="header"
+        style={[s.h2, { paddingTop: 6 }]}>{mapHeading(lang, query, visible.length)}</Text>}
       ListEmptyComponent={<View style={[s.card, { gap: 6 }]}>
         <Text style={s.body}>{query.trim() ? t.noMatch : t.empty}</Text>
         <Text style={s.small}>{query.trim() ? t.otherSearch : t.emptyDetail}</Text>
       </View>}
       renderItem={({ item: row, index }) => <View style={{ flexDirection: 'row', gap: 10 }}>
-        {row.map((item, offset) => renderMap(item, index * columns + offset))}
+        {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}
         {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
       </View>} />
+    {picker && <NewMapPicker close={() => showPicker(false)} select={start} />}
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}
       rename={entry => ask({ label: t.rename, initial: entry.title, submit: title => rename(entry, title) })} />}
     {request && <Prompt request={request} close={() => ask(null)} />}

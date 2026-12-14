@@ -100,7 +100,7 @@ function Workspace() {
     <SafeAreaView style={s.page}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
         : <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
-            update={update} list={list} load={() => void load()}
+            update={update} list={list} load={() => void load()} preview={library.preview}
             create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
             open={open}
             rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}

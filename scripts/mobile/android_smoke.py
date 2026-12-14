@@ -15,11 +15,14 @@ ERRORS = (
     "操作未完成", "未保存", "点此重试", "保存失败", "语言偏好无法保存",
     "Cannot open the library", "Cannot display this map", "Preview unavailable",
     "Action failed", "Could not save", "Not saved", "Tap to retry",
+    "导出失败", "未能写入或分享文件", "未能生成文件", "无法打开系统分享面板",
+    "Export failed", "Could not save or share", "Could not create the file", "Sharing is not available",
 )
 HOME = {
-    "en": ("New", "Import", "From a template"),
-    "zh": ("新建", "导入", "从模板开始"),
+    "en": ("New", "Import", "Recent maps ("),
+    "zh": ("新建", "导入", "最近导图 ("),
 }
+HOME_TEMPLATE = {"en": "From a template", "zh": "从模板开始"}
 CHILD = "WmindSmoke"
 ADB = ["adb", "-s", "emulator-5554"]
 
@@ -101,7 +104,12 @@ def screenshot(name, *, dark=None, wide=False, optional=False):
         check_frame(stats, dark=dark, wide=wide)
 
 
-def wait_for(pid, *expected):
+def xml_dump():
+    return shell(": >/sdcard/wmind-smoke.xml && uiautomator dump /sdcard/wmind-smoke.xml "
+                 ">/dev/null && cat /sdcard/wmind-smoke.xml")
+
+
+def wait_for(pid, *expected, absent=()):
     deadline = time.monotonic() + 40
     missing = list(expected)
     visible = []
@@ -111,9 +119,7 @@ def wait_for(pid, *expected):
             raise RuntimeError("App process disappeared or restarted")
         # Ignore transient dumps during launch/modal transitions, not error labels.
         try:
-            xml = shell(": >/sdcard/wmind-smoke.xml && uiautomator dump /sdcard/wmind-smoke.xml "
-                        ">/dev/null && cat /sdcard/wmind-smoke.xml")
-            nodes = labels(xml)
+            nodes = labels(xml_dump())
         except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             time.sleep(0.5)
             continue
@@ -122,6 +128,10 @@ def wait_for(pid, *expected):
                    if (word == text if word.startswith("#") else word in text)}
         missing = [word for word in expected if word not in matches]
         if not missing:
+            unexpected = [word for word in absent if any(
+                word == text if word.startswith("#") else word in text for text, _ in nodes)]
+            if unexpected:
+                raise RuntimeError(f"Unexpected controls: {unexpected}")
             return matches[expected[0]]
         time.sleep(0.5)
     raise RuntimeError(f"Timed out waiting for {missing}; visible test IDs: {visible}")
@@ -132,13 +142,39 @@ def tap(pid, *expected):
     shell("input", "tap", str(x), str(y))
 
 
+def cancel_system_share(pid):
+    # A system chooser (not Wmind, a permission dialog, or a recipient app) must own
+    # the foreground first. Verify the Android 35 component, not translated labels.
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        if shell(f"pidof {APP} || true") != pid:
+            raise RuntimeError("App process disappeared or restarted while sharing")
+        focus = shell("dumpsys window | grep 'mCurrentFocus=' || true")
+        if re.search(r"(?:^|\s)(?:com\.android\.intentresolver/(?:com\.android\.intentresolver)?"
+                     r"\.ChooserActivity(?:Launcher)?|android/com\.android\.internal\.app\.ChooserActivity)(?=[}\s]|$)",
+                     focus):
+            # Never interact with an external recipient.
+            shell("input", "keyevent", "KEYCODE_BACK")
+            return
+        if APP + "/" in focus:
+            try:
+                labels(xml_dump())  # Fail on the underlying export error, not a generic timeout.
+            except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                pass
+        time.sleep(0.5)
+    raise RuntimeError("Android system sharesheet did not open")
+
+
 def open_after_menu(pid):
     # The first run chose grid. After restart verify both the persisted mode and the actual map count.
     x, y = wait_for(pid, "#home-open-0", "#home-more-0", "#home-count", "最近导图 (1)", "#home-view", "切换到列表视图")
     shell("input", "swipe", str(x), str(y), str(x), str(y), "750")
     wait_for(pid, "#home-menu-open", "#home-menu-rename", "#home-menu-sync", "#home-menu-share", "#home-menu-delete")
     screenshot("08-zh-grid-menu")
-    shell("input", "keyevent", "KEYCODE_BACK")
+    tap(pid, "#home-menu-share", "分享 .wmind 文件")
+    cancel_system_share(pid)
+    wait_for(pid, "#home-open-0", "未命名导图", "最近导图 (1)", absent=("#home-menu-share",))
+    screenshot("09-zh-grid-after-share")
     # No leaked press or destructive action; both views still open the original map.
     tap(pid, "#home-view", "#home-open-0", "切换到列表视图")
     tap(pid, "#home-open-0", "切换到宫格视图", "未命名导图")
@@ -159,7 +195,8 @@ def diagnostics(pid):
 
 def home(pid, name, lang, *, dark, wide=False):
     for attempt in range(3):
-        import_x, _ = wait_for(pid, "#home-import", "#home-new", "#language-settings", *HOME[lang])
+        import_x, _ = wait_for(pid, "#home-import", "#home-new", "#language-settings", *HOME[lang],
+                               absent=(HOME_TEMPLATE[lang], "#new-template-mindmap"))
         try:
             # A wide display with a centered portrait-only app is not a wide layout.
             if wide and import_x < 1920 * 2 // 3:
@@ -217,6 +254,13 @@ def exercise(reopen):
             appearance(pid)
             tap(pid, "#home-view", "切换到宫格视图")
             tap(pid, "#home-new", "切换到列表视图")
+            wait_for(pid, "#new-blank", "#new-template-mindmap", "从模板开始")
+            screenshot("06b-new-template-picker")
+            tap(pid, "#new-template-mindmap", "思维导图")
+            tap(pid, "关闭", "#prompt-input", "导图名称", "思维导图")
+            wait_for(pid, "#home-new", "最近导图 (0)", absent=("#new-template-mindmap",))
+            tap(pid, "#home-new")
+            tap(pid, "#new-blank", "空白导图")
             tap(pid, "#prompt-done", "#prompt-input", "导图名称", "未命名导图", "完成")
             tap(pid, "#editor-add-child", "#editor-back", "#editor-fit")
             tap(pid, "#prompt-input", "添加子主题")
@@ -224,6 +268,11 @@ def exercise(reopen):
             tap(pid, "#prompt-done", CHILD)
         wait_for(pid, "#editor-outline", "#editor-back", "已保存到本机")
         screenshot(f"{stage}-editor")
+        if reopen:
+            tap(pid, "#export-open")
+            tap(pid, "#export-share", "#export-wmind")
+            cancel_system_share(pid)
+            wait_for(pid, "#editor-back", "#editor-outline", "已保存到本机", absent=("#export-share",))
         tap(pid, "#editor-outline")
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")

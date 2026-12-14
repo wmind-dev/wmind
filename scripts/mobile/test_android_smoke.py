@@ -76,17 +76,25 @@ class AndroidSmokeTests(unittest.TestCase):
         grid = library.replace("</root>", screen("切换到列表视图", resource="home-view")
                                + screen("最近导图 (1)", resource="home-count")
                                + screen("更多操作", resource="home-more-0") + "</root>")
-        menu = "<root>" + "".join(screen(name, resource="home-menu-" + name)
+        menu = "<root>" + "".join(screen("分享 .wmind 文件" if name == "share" else name, resource="home-menu-" + name)
                                     for name in ("open", "rename", "sync", "share", "delete")) + "</root>"
         rows = grid.replace("切换到列表视图", "切换到宫格视图")
-        frames = iter([grid, menu, grid, rows, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
+        editor = editor.replace("</root>", screen("导出", resource="export-open") + "</root>")
+        export = "<root>" + screen("分享", resource="export-share") + screen("Wmind", resource="export-wmind") + "</root>"
+        frames = iter([grid, menu, menu, grid, grid, rows, editor, editor,
+                       export, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
         taps = []
+        back = []
 
         def respond(*args):
             if args[:2] == ("am", "start"):
                 return "Status: ok"
             if args[:2] == ("input", "tap"):
                 taps.append(args[2:])
+            if args == ("input", "keyevent", "KEYCODE_BACK"):
+                back.append(args)
+            if "dumpsys window" in args[0]:
+                return "mCurrentFocus=Window{ab12 u0 com.android.intentresolver/.ChooserActivity}"
             if "uiautomator" in args[0]:
                 return next(frames)
             return "44"
@@ -95,8 +103,37 @@ class AndroidSmokeTests(unittest.TestCase):
         smoke.exercise(reopen=True)
         shell.assert_any_call("input", "swipe", "72", "40", "72", "40", "750")
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
-        self.assertEqual(taps[1], ("72", "40"))
-        self.assertEqual(len(taps), 3)
+        self.assertEqual(taps[2], ("72", "40"))
+        self.assertEqual(len(taps), 6)
+        self.assertEqual(len(back), 2)
+        self.assertIsNone(next(frames, None))
+
+    @patch("android_smoke.shell")
+    def test_sharesheet_never_counts_a_permission_dialog_or_recipient(self, shell):
+        shell.side_effect = [
+            "44", "mCurrentFocus=Window{a u0 com.android.permissioncontroller/.PermissionDialog}",
+            "44", "mCurrentFocus=Window{b u0 com.recipient/.ChooserActivity}",
+            "44", "mCurrentFocus=Window{c u0 com.android.intentresolver/.ChooserActivityLauncher}",
+            "",
+        ]
+        with patch("android_smoke.time.sleep"):
+            smoke.cancel_system_share("44")
+        self.assertEqual(shell.call_count, 7)
+        self.assertEqual(shell.call_args.args, ("input", "keyevent", "KEYCODE_BACK"))
+
+    @patch("android_smoke.shell")
+    def test_sharesheet_wait_reports_app_export_error(self, shell):
+        shell.side_effect = ["44", "mCurrentFocus=Window{a u0 app.wmind.mobile/.MainActivity}",
+                             screen("导出失败")]
+        with self.assertRaisesRegex(RuntimeError, "Error screen: 导出失败"):
+            smoke.cancel_system_share("44")
+
+    @patch("android_smoke.shell")
+    def test_home_rejects_template_controls_even_if_recent_maps_visible(self, shell):
+        shell.side_effect = ["44", "<root>" + screen("Recent maps (2)") +
+                             screen("From a template", resource="new-template-mindmap") + "</root>"]
+        with self.assertRaisesRegex(RuntimeError, "Unexpected controls"):
+            smoke.wait_for("44", "Recent maps (2)", absent=("From a template", "#new-template-mindmap"))
 
     @patch("android_smoke.tap")
     @patch("android_smoke.home")
