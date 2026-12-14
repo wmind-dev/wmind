@@ -1,13 +1,15 @@
 import { createContext, type ReactNode, useContext, useEffect, useReducer, useState } from 'react';
-import { Button, GlassAlert, useUI, type Icon } from './ui';
+import { Text } from 'react-native';
+import { Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import type { Entry, Library } from './library';
 import { CloudError } from './cloud/client';
 import { nativeClient } from './cloud/native';
 import { openSync, type Status, type Sync } from './cloud/sync';
 import { cloudStrings } from './cloudStrings';
-import { CloudSheet } from './cloud/CloudSheet';
+import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
 
-type Context = { open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
+type Sheet = Pick<Props, 'library' | 'refresh'> & { client: ReturnType<typeof nativeClient>; sync: Sync };
+type Context = { sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
 type Props = { library: Library; refresh: () => void; children: ReactNode };
 
@@ -40,11 +42,22 @@ export function CloudProvider({ library, refresh, children }: Props) {
     void initialize().then(() => setRequest({ entry })).catch(e =>
       GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
   }
-  return <Context.Provider value={{ open, sync, signedIn: !!client.identity(), ready: !pending }}>
+  const sheet = sync && { library, client, sync, refresh: () => { refresh(); redraw(); } };
+  return <Context.Provider value={{ open, sync, sheet, signedIn: !!client.identity(), ready: !pending }}>
     {children}
-    {request && sync && <CloudSheet library={library} client={client} sync={sync} initial={request.entry}
-      refresh={() => { refresh(); redraw(); }} close={() => setRequest(undefined)} />}
+    {request && sheet && <CloudSheet {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}
   </Context.Provider>;
+}
+
+// Render a single modal, including the normal HTTPS login / 2FA flow when signed out.
+export function CloudAI(props: AIEntry & { close: () => void }) {
+  const { sheet, ready } = useContext(Context);
+  const { lang, s } = useUI();
+  const t = cloudStrings[lang];
+  if (!sheet) return <Panel title={t[props.aiEntry]} close={props.close}>
+    <Text style={s.body}>{ready ? t.secure : t.working}</Text>
+  </Panel>;
+  return <CloudSheet key={sheet.client.generation} {...sheet} {...props} />;
 }
 
 export function AccountButton() {

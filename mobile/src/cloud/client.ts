@@ -266,8 +266,11 @@ export class CloudClient {
   cancelRequests() {
     for (const request of this.requests) { this.cancelled.add(request); request.abort(); }
   }
-  async request(path: string, method: Verb = 'GET', body?: unknown, binary = false) {
+  async request(path: string, method: Verb = 'GET', body?: unknown, binary = false, signal?: AbortSignal) {
+    ensure(!signal?.aborted, 'cancelled');
     const controller = new AbortController();
+    const stop = () => { this.cancelled.add(controller); controller.abort(); };
+    signal?.addEventListener('abort', stop);
     this.requests.add(controller);
     try {
       const result = await this.authorized(controller, path, method, body, binary);
@@ -276,7 +279,10 @@ export class CloudClient {
     } catch (e) {
       if (this.cancelled.has(controller)) throw new CloudError('cancelled');
       throw e;
-    } finally { this.requests.delete(controller); }
+    } finally {
+      this.requests.delete(controller);
+      signal?.removeEventListener('abort', stop);
+    }
   }
   private async authorized(controller: AbortController, path: string, method: Verb, body: unknown, binary: boolean): Promise<unknown> {
     ensure(!this.changing && this.active, 'reauth');

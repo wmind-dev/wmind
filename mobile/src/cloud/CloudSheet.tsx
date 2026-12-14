@@ -2,6 +2,8 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Keyboard, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
+import { ServerSettings } from '../ai/ServerSettings';
+import { saveSiteAI } from '../ai/server';
 import { BrandingLoader } from '../BrandingLoader';
 import { cloudStrings } from '../cloudStrings';
 import type { Entry, Library } from '../library';
@@ -13,8 +15,9 @@ import {
   type ShareLink, type ShareSettings,
 } from './actions';
 
-type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai';
-type Props = {
+type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai' | 'aiSettings';
+export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocument) => void };
+type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
 };
 type TextKey = keyof typeof cloudStrings.en;
@@ -35,14 +38,14 @@ function Line({ icon, label, detail, action, danger, disabled }: {
   </Pressable>;
 }
 
-export function CloudSheet({ library, client, sync, initial, refresh, close }: Props) {
+export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create }: Props) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
   const [server, setServer] = useState(client.identity()?.server ?? '');
   const [name, setName] = useState('');
   const [pass, setPass] = useState('');
   const [code, setCode] = useState('');
-  const [page, setPage] = useState<Page>(initial ? 'sync' : 'account');
+  const [page, setPage] = useState<Page>(aiEntry ?? (initial ? 'sync' : 'account'));
   const [entry, setEntry] = useState(initial);
   const [conflict, setConflict] = useState<Conflict>();
   const [items, setItems] = useState<CloudMap[]>([]);
@@ -66,6 +69,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
     clearMessages();
     setConflict(undefined);
     setSettings({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
+    if (to !== 'ai') { setPrompt(''); setPreview(undefined); }
     setPage(to);
   }
   function leave() {
@@ -84,7 +88,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
       if (e instanceof CloudError && e.code === 'changed') setConflict(undefined);
       if (!client.identity()) {
         // Do not render cached data from a previous account after remote revocation.
-        setPage('account'); setEntry(undefined); setSessions([]); setShares([]);
+        setPage(aiEntry ?? 'account'); setEntry(undefined); setSessions([]); setShares([]);
         setItems([]); setDeleted([]); setFactor(undefined); setPrompt(''); setPreview(undefined);
         setSettings(value => ({ ...value, password: '' }));
       }
@@ -352,8 +356,9 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
             <Text key={child.id} style={s.body}>• {child.title}</Text>)}
         </>)}
         <Line icon="save" label={t.aiSave} action={() => run(async () => {
-          if (preview) library.insert(preview);
-          setPreview(undefined); setPrompt(''); navigate('account'); setSuccess('aiSaved');
+          if (create) { close(); create(preview); return; }
+          library.insert(preview);
+          navigate(aiEntry ?? 'account'); setSuccess('aiSaved');
         })} />
       </>}
     </>;
@@ -374,14 +379,19 @@ export function CloudSheet({ library, client, sync, initial, refresh, close }: P
       case 'sync': return entry ? mapPanel(entry) : account();
       case 'links': return entry ? shareList(entry) : account();
       case 'newLink': return entry ? shareEditor(entry) : account();
+      case 'aiSettings': return <ServerSettings client={client} generate={() => navigate('ai')}
+        save={(initial, draft) => run(async () => {
+          await saveSiteAI(client, initial, draft);
+          setSuccess('aiConfigured');
+        })} />;
       case 'ai': return ai();
       default: return account();
     }
   }
-  const back = page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
+  const back = page === 'ai' && aiEntry === 'aiSettings' ? 'aiSettings' : page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
   return <Panel compact={!!user && (page === 'account' || page === 'recent')} title={!user ? t.connect : t[page]} close={leave}>
     {user && <View style={[s.row, { gap: 8 }]}>
-      {page !== 'account' && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
+      {page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>
         <Text style={s.body}>{user.username}</Text>
         <Text style={s.small}>{user.server}</Text>
