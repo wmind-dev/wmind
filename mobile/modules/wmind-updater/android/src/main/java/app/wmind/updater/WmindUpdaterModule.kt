@@ -24,6 +24,19 @@ class WmindUpdaterModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("WmindUpdater")
 
+    // Check the merged, installed manifest without asking for permission. A custom
+    // build may deliberately remove the sideload permission or the URI provider.
+    Function("configured") {
+      val context = appContext.reactContext ?: return@Function false
+      val info = context.packageManager.getPackageInfo(
+        context.packageName, PackageManager.GET_PERMISSIONS or PackageManager.GET_PROVIDERS
+      )
+      info.requestedPermissions.orEmpty().contains("android.permission.REQUEST_INSTALL_PACKAGES") &&
+        info.providers.orEmpty().any {
+          it.authority == context.packageName + ".FileSystemFileProvider" && !it.exported && it.grantUriPermissions
+        }
+    }
+
     AsyncFunction("openPermission") {
       val activity = appContext.throwingActivity
       if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {

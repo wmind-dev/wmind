@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
@@ -9,7 +9,7 @@ import { BrandButton, Button, Panel, useUI, type Icon } from './ui';
 import { strings } from './strings';
 import { updateChecker, type Update } from './updates';
 import { InvalidUpdate } from './updateDownload';
-import { downloadUpdate, installer } from './updateNative';
+import { downloadUpdate, installer, updaterReady } from './updateNative';
 
 const version = nativeApplicationVersion;
 const check = Platform.OS === 'android' && version ? updateChecker(version, fetch, Date.now, 8500, supportedCpuArchitectures) : null;
@@ -54,8 +54,9 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
   const t = strings[lang];
   const [page, navigate] = useState<'closed' | 'settings' | 'dismissing' | 'ai'>('closed');
   const [expanded, expand] = useState(false);
+  const ready = useMemo(() => expanded && updaterReady(), [expanded]);
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
-  const close = () => navigate('closed');
+  const close = () => { expand(false); navigate('closed'); };
   const changed = update ? t.available + ' ' + update.version : '';
   async function manual() {
     if (!check || status === 'checking') return;
@@ -80,7 +81,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
         expanded={expanded} action={() => expand(!expanded)} />
       {expanded && <View style={[s.card, { gap: 12 }]}>
         <View style={[s.row, { gap: 8 }]}>
-          <Text style={[s.small, { flex: 1 }]}>{t.installed} · Wmind {version ?? '—'}</Text>
+          <Text testID="update-version" style={[s.small, { flex: 1 }]}>{t.installed} · Wmind {version ?? '—'}</Text>
           {!!check && <Pressable testID="update-check" accessibilityRole="button" disabled={status === 'checking'}
             accessibilityState={{ busy: status === 'checking' }} onPress={manual}
             style={[s.row, { minHeight: 44, gap: 6, flexShrink: 1 }]}>
@@ -88,10 +89,10 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
             <Text style={[s.body, { color: colors.accent, flexShrink: 1 }]}>{status === 'checking' ? t.checking : t.checkUpdates}</Text>
           </Pressable>}
         </View>
-        {!check && <Text style={s.small}>{Platform.OS === 'ios' ? t.iosUpdate : t.noUpdater}</Text>}
+        {(!check || !ready) && <Text testID="update-unavailable" style={s.small}>{Platform.OS === 'ios' ? t.iosUpdate : t.noUpdater}</Text>}
         {status === 'failed' && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{t.checkFailed}</Text>}
         {!update && status === 'current' && <Text accessibilityLiveRegion="polite" style={s.body}>{t.current}</Text>}
-        {update && <Release key={[update.url, update.digest, update.size].join(':')} update={update} />}
+        {update && <Release key={[update.url, update.digest, update.size].join(':')} update={update} ready={ready} />}
       </View>}
     </Panel>}
     {page === 'ai' && <AISettings close={close} />}
@@ -100,7 +101,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
 
 type Notice = 'failedDownload' | 'failedCheck' | 'invalidPackage' | 'cannotInstall' | 'installPermission' | 'resumeInstall';
 
-function Release({ update }: { update: Update }) {
+function Release({ update, ready }: { update: Update; ready: boolean }) {
   const { lang, s, colors } = useUI();
   const t = strings[lang];
   const [notice, explain] = useState<Notice>();
@@ -111,7 +112,7 @@ function Release({ update }: { update: Update }) {
   useEffect(() => () => { active.current?.abort(); }, []);
 
   async function run() {
-    if (!installer || active.current) return;
+    if (!ready || !installer || active.current) return;
     const operation = active.current = new AbortController();
     const { signal } = operation;
     wait(true);
@@ -157,8 +158,8 @@ function Release({ update }: { update: Update }) {
     <Text style={s.body}>{t.whatsNew} · {update.version}</Text>
     <Text style={s.small}>{update.notes.replace(/^#{1,6} +/gm, '').replace(/^[-*] +/gm, '• ') || t.noNotes}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={[s.small, error && { color: colors.red }]}>{t[notice]}</Text>}
-    {!update.manifest || !installer
-      ? <Text style={[s.small, { color: colors.red }]}>{!update.manifest ? t.noChecksum : t.noUpdater}</Text>
+    {!ready ? null : !update.manifest
+      ? <Text style={[s.small, { color: colors.red }]}>{t.noChecksum}</Text>
       : progress !== undefined ? <View style={[s.row, { gap: 8 }]}>
         <View style={{ flex: 1, gap: 6 }} accessibilityRole="progressbar"
           accessibilityLabel={t.downloading} accessibilityValue={{ min: 0, max: 100, now: progress }}>

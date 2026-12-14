@@ -19,9 +19,40 @@ class AndroidSmokeTests(unittest.TestCase):
     def test_error_boundary_and_template_fallback_are_failures(self):
         for message in ("无法显示内容", "文件库暂时无法打开", "导图暂时无法显示", "模板预览不可用",
                         "Cannot open the library", "Cannot display this map", "Preview unavailable",
-                        "Action failed", "Could not save"):
+                        "Action failed", "Could not save", "文件未能完整保存", "文件已生成，但无法打开系统分享面板",
+                        "Could not save the complete file", "system share sheet could not open"):
             with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message):
                 smoke.labels(screen(message))
+
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.shell")
+    def test_offline_settings_requires_native_updater_and_only_opens_the_login_form(self, shell, screenshot):
+        version = (Path(smoke.__file__).resolve().parents[2] / "VERSION").read_text().strip()
+        home = "<root>" + screen("设置", resource="settings") + screen("新建", resource="home-new") + "</root>"
+        rows = screen("AI 设置", resource="settings-ai") + screen("软件更新", resource="settings-update")
+        menu = "<root>" + rows + "</root>"
+        details = ("<root>" + rows + screen("当前版本 · Wmind " + version, resource="update-version")
+                   + screen("检查更新", resource="update-check") + "</root>")
+        login = "<root>" + screen("连接自托管服务") + screen("只连接你信任的 Wmind 服务器。") + "</root>"
+        commands = []
+
+        def respond(*args):
+            if "uiautomator" in args[0]:
+                return next(frames)
+            if args[0] == "input":
+                commands.append(args[1])
+            return "44"
+
+        shell.side_effect = respond
+        frames = iter([home, menu, details, details, login, home])
+        smoke.settings("44")
+        self.assertEqual(commands, ["tap", "tap", "tap", "keyevent"])
+        shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
+        screenshot.assert_called_once()
+        unavailable = details.replace("</root>", screen("此构建不支持应用内安装。", resource="update-unavailable") + "</root>")
+        frames = iter([home, menu, unavailable])
+        with self.assertRaisesRegex(RuntimeError, "update-unavailable"):
+            smoke.settings("44")
 
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])

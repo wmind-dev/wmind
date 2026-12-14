@@ -11,6 +11,8 @@ from xml.etree import ElementTree
 APP = "app.wmind.mobile"
 OUT = Path("dist/android-smoke")
 ERRORS = (
+    "文件未能完整保存", "文件已生成，但无法打开系统分享面板",
+    "Could not save the complete file", "system share sheet could not open",
     "无法显示内容", "文件库暂时无法打开", "导图暂时无法显示", "模板预览不可用",
     "操作未完成", "未保存", "点此重试", "保存失败", "语言偏好无法保存",
     "Cannot open the library", "Cannot display this map", "Preview unavailable",
@@ -233,6 +235,27 @@ def appearance(pid):
     home(pid, "06-zh-light-phone", "zh", dark=False)
 
 
+def signed_out_ai(pid):
+    # This clean offline AVD has no account. Do not enter a URL, request a model,
+    # expose credentials or take screenshots of the authentication form.
+    wait_for(pid, "连接自托管服务", "只连接你信任的 Wmind 服务器。")
+    shell("input", "keyevent", "KEYCODE_BACK")
+    wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
+
+
+def settings(pid):
+    version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
+    tap(pid, "#settings", "设置")
+    tap(pid, "#settings-update", "#settings-ai", "软件更新", "AI 设置")
+    # The production UI displays update-unavailable if the installed app lacks the
+    # native module, its provider or its permission declaration. Never request access.
+    wait_for(pid, "#update-version", "当前版本", "Wmind " + version, "#update-check", "检查更新",
+             absent=("#update-unavailable", "此构建不支持应用内安装", "#update-install"))
+    screenshot("06a-zh-settings")
+    tap(pid, "#settings-ai")
+    signed_out_ai(pid)
+
+
 def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
@@ -252,9 +275,13 @@ def exercise(reopen):
             open_after_menu(pid)
         else:
             appearance(pid)
+            settings(pid)
             tap(pid, "#home-view", "切换到宫格视图")
             tap(pid, "#home-new", "切换到列表视图")
-            wait_for(pid, "#new-blank", "#new-template-mindmap", "从模板开始")
+            tap(pid, "#new-ai", "AI 生成导图", "#new-blank", "#new-template-mindmap", "从模板开始")
+            signed_out_ai(pid)
+            tap(pid, "#home-new")
+            wait_for(pid, "#new-blank", "#new-ai", "#new-template-mindmap", "从模板开始")
             screenshot("06b-new-template-picker")
             tap(pid, "#new-template-mindmap", "思维导图")
             tap(pid, "关闭", "#prompt-input", "导图名称", "思维导图")

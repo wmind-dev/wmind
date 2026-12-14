@@ -5,10 +5,16 @@ import { apkName, type Update } from './updates';
 import { InvalidUpdate, prepareApk, type UpdateCache } from './updateDownload';
 
 type Installer = {
+  configured(): boolean;
   install(name: string, sha256: string): Promise<'invalid' | 'permission' | 'unavailable' | 'opened'>;
   openPermission(): Promise<void>;
 };
 export const installer = Platform.OS === 'android' ? requireOptionalNativeModule<Installer>('WmindUpdater') : null;
+
+export function updaterReady() {
+  try { return installer?.configured() === true; }
+  catch { return false; }
+}
 
 // Confine cleanup to our own cache. Never touch a user-chosen folder or document.
 let active = false;
