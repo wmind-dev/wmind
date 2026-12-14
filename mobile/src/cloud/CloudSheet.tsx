@@ -54,6 +54,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const [factor, setFactor] = useState<Awaited<ReturnType<typeof security>>>();
   const [shares, setShares] = useState<ShareLink[]>([]);
   const [settings, setSettings] = useState<ShareSettings>({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
+  const [aiRevision, setAIRevision] = useState(0);
   const [prompt, setPrompt] = useState('');
   const [preview, setPreview] = useState<WmindDocument>();
   const [number, setNumber] = useState(1);
@@ -379,8 +380,10 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       case 'sync': return entry ? mapPanel(entry) : account();
       case 'links': return entry ? shareList(entry) : account();
       case 'newLink': return entry ? shareEditor(entry) : account();
-      case 'aiSettings': return <ServerSettings client={client} generate={() => navigate('ai')}
+      case 'aiSettings': return <ServerSettings key={aiRevision} client={client} generate={() => navigate('ai')}
         save={(initial, draft) => run(async () => {
+          // A fast save can skip the busy frame. Always discard the submitted key and reload.
+          setAIRevision(v => v + 1);
           await saveSiteAI(client, initial, draft);
           setSuccess('aiConfigured');
         })} />;
