@@ -3,6 +3,8 @@ import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
 import { BrandButton, Button, Panel, useResponsive, useUI } from './ui';
+import type { PreviewSession } from './ExportPreview';
+import type { GraphicPreviewSource } from './export/preview';
 import { BrandingLoader } from './BrandingLoader';
 import { documentFile, ExportError, formats, type ExportFile, type Format, type Scope } from './export/file';
 import { graphicPlan, type GraphicOptions } from './export/graphics';
@@ -11,7 +13,7 @@ import { svgFile } from './export/svg';
 import { saveCopy, shareFile } from './export/native';
 import { exportStrings } from './export/strings';
 
-type Props = { doc: WmindDocument; sheetId: string };
+type Props = { doc: WmindDocument; sheetId: string; onPreview: (next: PreviewSession | null) => void };
 type Destination = 'save' | 'share';
 
 export function ExportButton(props: Props) {
@@ -23,7 +25,7 @@ export function ExportButton(props: Props) {
   </>;
 }
 
-function ExportPanel({ doc, sheetId, close }: Props & { close: () => void }) {
+function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => void }) {
   const { s, colors, lang } = useUI();
   const t = exportStrings[lang];
   const { compact, wide } = useResponsive();
@@ -35,12 +37,30 @@ function ExportPanel({ doc, sheetId, close }: Props & { close: () => void }) {
   const [busy, working] = useState(false);
   const [notice, notify] = useState('');
   const [pending, review] = useState<{ file: ExportFile; destination: Destination }>();
+  const [optionsVisible, displayOptions] = useState(true);
+  const preview = useRef<GraphicPreviewSource | null>(null);
   const locked = useRef(false);
   const active = useRef(true);
   const graphic = format === 'png' || format === 'jpeg' || format === 'pdf' || format === 'svg';
   const ios = Platform.OS === 'ios';
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => { review(undefined); notify(''); }, [doc, sheetId, format, scope, scale, transparent, padding, lang]);
+
+  function startPreview() {
+    if (locked.current || preview.current || !graphic) return;
+    preview.current = { doc, sheetId, options: { format, scope, scale, padding, transparent } };
+    displayOptions(false);
+  }
+  function panelDismissed() {
+    const source = preview.current;
+    if (!source || !active.current) return;
+    onPreview({ source, close: () => {
+      if (preview.current !== source) return;
+      preview.current = null;
+      onPreview(null);
+      displayOptions(true);
+    } });
+  }
 
   function makeFile() {
     if (format === 'wmind' || format === 'md' || format === 'opml' || format === 'xmind')
@@ -93,7 +113,7 @@ function ExportPanel({ doc, sheetId, close }: Props & { close: () => void }) {
   }
 
   const row = [s.row, { flexWrap: 'wrap' as const, gap: 7 }];
-  return <Panel title={t.title} close={close} canClose={() => !locked.current}>
+  return <Panel title={t.title} visible={optionsVisible} onDismiss={panelDismissed} close={close} canClose={() => !locked.current}>
     {busy && <View style={[s.row, { gap: 10, justifyContent: 'center', padding: 10 }]}>
       <BrandingLoader size="small" label={t.busy} />
       <Text style={s.body}>{t.busy}</Text>
@@ -124,6 +144,12 @@ function ExportPanel({ doc, sheetId, close }: Props & { close: () => void }) {
           <Switch accessibilityLabel={t.transparent} value={transparent} disabled={busy} onValueChange={alpha}
             trackColor={{ false: colors.muted, true: colors.brand }} />
         </View>}
+        <Pressable testID="export-preview" accessibilityRole="button" accessibilityState={{ disabled: busy }}
+          disabled={busy} onPress={startPreview} style={[s.row, { minHeight: 46, justifyContent: 'center',
+            borderRadius: 20, gap: 8, backgroundColor: colors.tint, opacity: busy ? 0.5 : 1 }]}>
+          <Feather name="eye" size={19} color={colors.accent} />
+          <Text style={[s.body, { color: colors.accent }]}>{t.preview}</Text>
+        </Pressable>
       </>}
       {!!notice && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
         style={[s.small, { color: notice === t.ready ? colors.accent : colors.red }]}>{notice}</Text>}

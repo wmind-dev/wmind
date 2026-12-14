@@ -19,6 +19,12 @@ Use export content bounds and native measurements, not screen pixels. SVG serial
 
 The locked Skia CanvasKit full build enables a CPU host test with actual PNG and JPEG codecs plus the native JSI source contract. It is not a substitute for a device test of the mobile OS, fonts or share picker. A screenshot would need less memory but clip to the viewport and include editor controls.
 
+## Native export preview
+
+The graphics-only Preview action dismisses the options controller before opening a full-screen, read-only overlay over the editor. Back returns to the same options state rather than opening a second modal on top of a closing controller. Panning, pinch zoom and fit only change the preview camera. The preview uses the selected canvas scope, resolution, padding and output background from the export plan. The checkerboard belongs only to the display.
+
+PNG and JPEG preview decodes the actual export encoder’s bytes. PDF previews the same JPEG that goes into the single-page PDF. SVG validates the serialized size, then replays the whole vector layout through the bounded Skia drawing path, not the SVG XML. This avoids a WebView, external content, arbitrary SVG parsing and unbounded inline-image pixels; glyphs and small rendering details may differ in other SVG viewers. The preview holds one temporary in-memory result, uses the export limits and shows omissions rather than hiding them. Only the explicit share/save controls can write a file or present the OS chooser.
+
 ## Native handoff
 The responsive themed export panel keeps review and failures in place in either language. Unavailable images require explicit confirmation before handoff. Android saves through the selected SAF directory using createFile, a randomized suffix and a byte-count check. Only new non-overwriting cache files are submitted to the system share dialog. iOS uses its share panel including Save to Files; avoid UTType hints that rename custom extensions. Returning from the chooser is not evidence of delivery. Keep granted cache files available to asynchronously reading receivers, subject to OS cache eviction.
 

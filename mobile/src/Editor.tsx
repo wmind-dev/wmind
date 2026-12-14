@@ -29,6 +29,7 @@ import { maxDepth, maxSheets, maxTopics } from './documents';
 import { sceneFor } from './geometry';
 import { message } from './files';
 import { ExportButton } from './ExportButton';
+import { ExportPreview, type PreviewSession } from './ExportPreview';
 import { editorStrings, shared } from './editorStrings';
 import { CanvasShape, Choices, FormatPanel, Chip, Wrap } from './EditorStyle';
 import { Button, confirmRemoval, Panel, Prompt, useUI, Tool, type Request } from './ui';
@@ -58,6 +59,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const bubble = isBubbleSheet(sheet);
   const scene = useMemo(() => sceneFor(sheet, doc.theme), [sheet, doc.theme]);
   const [request, prompt] = useState<Request | null>(null);
+  const [exportPreview, showExportPreview] = useState<PreviewSession | null>(null);
   const [panel, show] = useState<'sheets' | 'flow' | 'theme' | 'links' | 'outline' | 'format' | null>(null);
   const [fitKey, fit] = useState(0);
   const [focusKey, focus] = useState(0);
@@ -161,6 +163,8 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const sheetName = flow ? t.flow : bubble ? t.bubble : t[sheet.structure];
 
   return <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} accessibilityElementsHidden={!!exportPreview}
+      importantForAccessibility={exportPreview ? 'no-hide-descendants' : 'auto'} pointerEvents={exportPreview ? 'none' : 'auto'}>
     {!reading && <View style={[s.row, styles.top, bar]}>
       <Button testID="editor-back" label={t.back} icon="chevron-left" action={back} />
       <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() =>
@@ -172,7 +176,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       </Pressable>
       <Button label={t.undo} icon="rotate-ccw" disabled={!canUndo(state)} action={() => {stopModes(); state.undo();}} />
       <Button label={t.redo} icon="rotate-cw" disabled={!canRedo(state)} action={() => {stopModes(); state.redo();}} />
-      <ExportButton doc={doc} sheetId={sheetId} />
+      <ExportButton doc={doc} sheetId={sheetId} onPreview={showExportPreview} />
     </View>}
     {save.status === 'error' && <Pressable style={{ backgroundColor: colors.tint, padding: 12 }} onPress={session.save}>
       <Text style={{ color: red }}>{message(save.error, lang)} · {t.retry}</Text>
@@ -309,5 +313,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       </Pressable>)}
       {outline.length > shown && <Pressable onPress={() => setShown(v => v + 100)} style={styles.chip}><Text style={s.body}>{t.more}</Text></Pressable>}
     </Panel>}
+    </View>
+    {exportPreview && <ExportPreview {...exportPreview} />}
   </View>;
 }
