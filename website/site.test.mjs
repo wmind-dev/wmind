@@ -381,8 +381,12 @@ test('双语指南中的自编译标签和部署镜像与相应的固定下载�
     const setup = readFileSync(new URL(prefix + 'deploy.html', page), 'utf8')
     const manual = readFileSync(new URL(prefix + 'guide.html', page), 'utf8')
     assert.ok(setup.includes('WMIND_VERSION=' + server + '</code>'))
+    assert.ok(setup.includes('<code>WMIND_IMAGE_OWNER=getwmind</code>'))
+    assert.ok(setup.includes(repo + '/releases/tag/v1.3.3'))
+    assert.ok(setup.includes('<code>ghcr.io/woliubang256/</code>'))
+    assert.ok(setup.includes('<code>docker compose config --images</code>'))
     for (const image of ['api', 'web']) {
-      assert.ok(setup.split('\n').some(line => line.trim() === image + '=ghcr.io/woliubang256/wmind-' + image + ':' + server))
+      assert.ok(setup.split('\n').some(line => line.trim() === image + '=ghcr.io/getwmind/wmind-' + image + ':' + server))
     }
     assert.ok(setup.includes('0007_login_sessions'))
     assert.ok(manual.includes('git clone --branch mobile-v' + androidPinned + ' ' + repo + '.git'))
