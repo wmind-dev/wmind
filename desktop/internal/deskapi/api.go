@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -271,7 +272,13 @@ func (a *api) login(ctx context.Context, serverURL, identifier, password string)
 
 // ── 状态 ────────────────────────────────────────────────────────────────────
 
+func aiScope(session cloud.Session) string {
+	sum := sha256.Sum256([]byte(session.ServerURL + "\x00" + session.UserUID))
+	return hex.EncodeToString(sum[:])
+}
+
 type cloudStatus struct {
+	AIScope   string `json:"aiScope,omitempty"`
 	Connected bool   `json:"connected"`
 	ServerURL string `json:"serverUrl,omitempty"`
 	Email     string `json:"email,omitempty"`
@@ -303,6 +310,12 @@ func (a *api) status(w http.ResponseWriter, r *http.Request) {
 	resp := statusResponse{Mode: "local", Version: a.deps.Version, Conflict: []string{}}
 	resp.Cloud.Connected = a.deps.Engine.Connected()
 	resp.Cloud.ServerURL = a.deps.Engine.ServerURL()
+	if client := a.deps.Engine.Client(); client != nil {
+		session := client.Session()
+		resp.Cloud.Connected = !session.NeedsLogin
+		resp.Cloud.ServerURL = session.ServerURL
+		resp.Cloud.AIScope = aiScope(session)
+	}
 
 	last := a.loadLastConnection()
 	resp.Cloud.LastServerURL = last.ServerURL
@@ -475,8 +488,14 @@ func (a *api) remoteHandler() http.Handler {
 			fail(w, http.StatusConflict, "尚未连接云端")
 			return
 		}
-		handler, err := remoteproxy.Handler(client, a.deps.Engine.ServerURL(),
-			remoteproxy.Prefix, "/api/v1", a.deps.Logger)
+		session := client.Session()
+		targetPath := "/api/v1/" + strings.TrimPrefix(r.URL.Path, remoteproxy.Prefix)
+		expected := r.Header.Get(remoteproxy.AIScopeHeader)
+		if (remoteproxy.IsAIPath(targetPath) || expected != "") && (session.NeedsLogin || expected != aiScope(session)) {
+			fail(w, http.StatusConflict, "云端连接已变化，请重新打开 AI")
+			return
+		}
+		handler, err := remoteproxy.Handler(client, session.ServerURL, remoteproxy.Prefix, "/api/v1", a.deps.Logger)
 		if err != nil {
 			fail(w, http.StatusBadGateway, "服务器地址无效")
 			return

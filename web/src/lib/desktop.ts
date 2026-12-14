@@ -91,6 +91,7 @@ export const REMOTE_API_BASE = '/desktop/remote-api';
 // ── 桌面接口 ────────────────────────────────────────────────────────────────
 
 export interface CloudStatus {
+  aiScope?: string;
   connected: boolean;
   serverUrl?: string;
   email?: string;

@@ -40,3 +40,51 @@ func TestProxyUsesNativeHeaderAndAdoptsSessionReplacement(t *testing.T) {
 		t.Fatalf("native session credentials leaked to WebView: %s", rec.Body.String())
 	}
 }
+
+func TestAIProxyPreservesLargeBodyAndBlocksOversizeOrRedirect(t *testing.T) {
+	const size = 5 << 20
+	calls := 0
+	redirect := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/api/v1/ai/generate" || r.Header.Get("Cookie") != "" ||
+			r.Header.Get("Authorization") != "Bearer remote-token" || r.Header.Get(AIScopeHeader) != "" {
+			t.Error("wrong AI endpoint or unexpected local credentials")
+		}
+		n, err := io.Copy(io.Discard, r.Body)
+		if err != nil || n != size {
+			t.Fatalf("whole AI request required: %d %v", n, err)
+		}
+		if redirect {
+			http.Redirect(w, r, "https://unexpected.invalid", http.StatusTemporaryRedirect)
+		}
+	}))
+	defer upstream.Close()
+	client, err := cloud.New(upstream.URL, cloud.Session{AccessToken: "remote-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy, err := Handler(client, upstream.URL, Prefix, "/api/v1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(n int) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, Prefix+"ai/generate", strings.NewReader(strings.Repeat("x", n)))
+		req.Header.Set("Cookie", "wmind_desktop=local-cookie")
+		req.Header.Set("Authorization", "Bearer local-token")
+		req.Header.Set(AIScopeHeader, "private-local-context")
+		rec := httptest.NewRecorder()
+		proxy.ServeHTTP(rec, req)
+		return rec
+	}
+	if got := send(size); got.Code != http.StatusOK || calls != 1 {
+		t.Fatalf("large request: status=%d upstream calls=%d", got.Code, calls)
+	}
+	if got := send((12 << 20) + 1); got.Code != http.StatusRequestEntityTooLarge || calls != 1 {
+		t.Fatalf("oversize request leaked upstream: status=%d upstream calls=%d", got.Code, calls)
+	}
+	redirect = true
+	if got := send(size); got.Code != http.StatusBadGateway || got.Header().Get("Location") != "" || calls != 2 {
+		t.Fatalf("redirect not blocked: status=%d upstream calls=%d", got.Code, calls)
+	}
+}

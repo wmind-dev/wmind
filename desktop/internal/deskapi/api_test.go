@@ -23,8 +23,10 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/woliubang256/wmind/backend/desktop/internal/cloud"
 	"github.com/woliubang256/wmind/backend/desktop/internal/cloudcreds"
 	"github.com/woliubang256/wmind/backend/desktop/internal/credstore"
+	"github.com/woliubang256/wmind/backend/desktop/internal/remoteproxy"
 	"github.com/woliubang256/wmind/backend/desktop/internal/syncengine"
 	"github.com/woliubang256/wmind/backend/desktop/internal/syncstate"
 	"github.com/woliubang256/wmind/backend/internal/config"
@@ -818,5 +820,59 @@ func TestRemoteApiMapsUnauthorizedToForbidden(t *testing.T) {
 	resp := f.do(t, http.MethodGet, "/desktop/remote-api/admin/settings", nil)
 	if resp.status != http.StatusForbidden {
 		t.Fatalf("远端 401 应改写成 403，实际 %d %s", resp.status, string(resp.Data))
+	}
+}
+
+func TestAIProxyRequiresCurrentCloudIdentity(t *testing.T) {
+	f := newFixture(t)
+	var calls int
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Header.Get("Authorization") != "Bearer second-token" || r.URL.Path != "/api/v1/ai/generate" {
+			t.Error("incorrect account or route")
+		}
+		writeCloudJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"title": "AI", "children": []any{}}})
+	}))
+	defer upstream.Close()
+	connect := func(uid, token string) {
+		c, err := cloud.New(upstream.URL, cloud.Session{UserUID: uid, AccessToken: token})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.engine.Connect(upstream.URL, c)
+	}
+	status := func() string {
+		rec := httptest.NewRecorder()
+		f.api.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/desktop/status", nil))
+		var wrapper struct {
+			Data statusResponse `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &wrapper); err != nil {
+			t.Fatal(err)
+		}
+		return wrapper.Data.Cloud.AIScope
+	}
+	send := func(scope string) int {
+		req := httptest.NewRequest(http.MethodPost, remoteproxy.Prefix+"ai/generate", strings.NewReader(`{"prompt":"test"}`))
+		req.Header.Set(remoteproxy.AIScopeHeader, scope)
+		rec := httptest.NewRecorder()
+		f.api.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	connect("first", "first-token")
+	before := status()
+	connect("second", "second-token")
+	now := status()
+	if now == "" || now == before {
+		t.Fatal("connection identifier did not change")
+	}
+	if got := send(before); got != http.StatusConflict || calls != 0 {
+		t.Fatalf("stale account leaked AI input: %d %d", got, calls)
+	}
+	if got := send(""); got != http.StatusConflict || calls != 0 {
+		t.Fatalf("unbound AI request: %d %d", got, calls)
+	}
+	if got := send(now); got != http.StatusOK || calls != 1 {
+		t.Fatalf("current account: %d %d", got, calls)
 	}
 }

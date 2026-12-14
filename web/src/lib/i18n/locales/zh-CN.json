@@ -18,6 +18,7 @@
     "preparing": "正在解析…",
     "extracting": "正在解析 {{name}}…",
     "retrySave": "重试保存",
+    "serverDestination": "将发送到 {{server}}，由该站点配置的 AI 服务处理。导图保存在本机。",
     "providerNotice": "文字和附件内容将发送给站点配置的 AI Provider。",
     "failed": "生成失败，请重试。",
     "loadFailed": "无法加载 AI 配置",

@@ -8,29 +8,35 @@ import { EmptyState, Panel } from '@/components/ui/panel';
 import { LoadingState } from '@/components/ui/loading-state';
 import { Switch } from '@/components/ui/switch';
 import { siteKeys } from '@/features/site/use-site-config';
-import { AI_REASONING_EFFORTS, aiApi, aiKeys, type AIConfiguration, type AIConfigurationInput } from '@/features/ai/api';
+import { AI_REASONING_EFFORTS, aiApi, aiKeys, type AIConfiguration, type AIConfigurationInput, type DesktopAIAddress } from '@/features/ai/api';
+
+import { useDesktopAIConnection } from '@/features/ai/use-ai-source';
 
 export function AISettingsPanel({ active, base }: { active: boolean; base?: string }) {
   const { t } = useTranslation();
+  const connection = useDesktopAIConnection(active && !!base);
+  const target = base ? connection.target : undefined;
+  const key = aiKeys.configuration(target?.scope);
   const query = useQuery({
-    queryKey: [...aiKeys.configuration, base ?? 'local'],
-    queryFn: () => aiApi.configuration(base),
-    enabled: active,
+    queryKey: key,
+    queryFn: () => aiApi.configuration(target),
+    enabled: active && (!base || !!target),
   });
+  if (base && !target && !connection.pending) return <EmptyState icon="alert" title={t('ai.loadFailed')} />;
   if (query.isError) return <EmptyState icon="alert" title={t('ai.loadFailed')}
     description={query.error.message} action={<Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t('common.retry')}</Button>} />;
   if (!query.data) return <LoadingState className="min-h-64" />;
-  return <AISettingsForm initial={query.data} />;
+  return <AISettingsForm key={target?.scope ?? 'local'} initial={query.data} target={target} />;
 }
 
-function AISettingsForm({ initial, base }: { initial: AIConfiguration; base?: string }) {
+function AISettingsForm({ initial, target }: { initial: AIConfiguration; target?: DesktopAIAddress }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<AIConfigurationInput>({ enabled: initial.enabled, baseUrl: initial.baseUrl, apiKey: '', model: initial.model, reasoningEffort: initial.reasoningEffort ?? '' });
   const dirty = draft.enabled !== initial.enabled || draft.baseUrl !== initial.baseUrl || draft.model !== initial.model || draft.reasoningEffort !== (initial.reasoningEffort ?? '') || Boolean(draft.apiKey) || Boolean(draft.clearApiKey);
   const set = <K extends keyof AIConfigurationInput>(key: K, value: AIConfigurationInput[K]) => setDraft((previous) => ({ ...previous, [key]: value }));
-  const save = useMutation({ mutationFn: () => aiApi.save(draft, base), onSuccess: (updated) => {
-    queryClient.setQueryData(aiKeys.configuration, updated);
+  const save = useMutation({ mutationFn: () => aiApi.save(draft, target), onSuccess: (updated) => {
+    queryClient.setQueryData(aiKeys.configuration(target?.scope), updated);
     void queryClient.invalidateQueries({ queryKey: siteKeys.config });
     setDraft({ enabled: updated.enabled, baseUrl: updated.baseUrl, apiKey: '', model: updated.model, reasoningEffort: updated.reasoningEffort ?? '' });
     toast.success(t('ai.saved'));

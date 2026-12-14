@@ -18,6 +18,7 @@
     "preparing": "Reading files…",
     "extracting": "Reading {{name}}…",
     "retrySave": "Retry save",
+    "serverDestination": "Sends to {{server}} and its configured AI service. Maps are saved on this device.",
     "providerNotice": "Text and attachment content will be sent to the site's configured AI provider.",
     "failed": "Generation failed. Please try again.",
     "loadFailed": "Could not load AI settings",

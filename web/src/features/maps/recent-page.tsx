@@ -28,6 +28,7 @@ import { mapApi, type MapSort, type MapSummary } from '@/lib/api/maps';
 import { formatBytes, formatNumber } from '@/lib/format';
 import { IMPORT_LIMITS } from '@/editor/import/limits';
 import { createStarterDocument } from '@/features/editor/demo-document';
+import { useAISource } from '@/features/ai/use-ai-source';
 import { useSiteConfig } from '@/features/site/use-site-config';
 import { useSharesEnabled } from '@/features/site/use-remote-base';
 import {
@@ -70,6 +71,7 @@ export function RecentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { config } = useSiteConfig();
+  const ai = useAISource(config.aiEnabled);
 
   const [view, setView] = useState<View>(() => {
     try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; }
@@ -86,7 +88,8 @@ export function RecentPage() {
   const [creating, setCreating] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [aiOpen, setAIOpen] = useState(false);
+  const [aiOpen, setAIOpen] = useState<string>();
+  useEffect(() => { setAIOpen(undefined); }, [ai.key]);
   const [pendingFiles, setPendingFiles] = useState<File[] | null>(null);
   const [dropping, setDropping] = useState(false);
   const [renaming, setRenaming] = useState<MapSummary | null>(null);
@@ -224,7 +227,7 @@ export function RecentPage() {
   const libraryActions: MapCardAction[] = [
     { label: t('maps.new'), icon: 'file-plus', onClick: () => setPickerOpen(true) },
     ...(config.importEnabled ? [{ label: t('maps.import'), icon: 'upload' as const, onClick: () => setImportOpen(true) }] : []),
-    ...(config.aiEnabled ? [{ label: t('ai.title'), icon: 'sparkles' as const, onClick: () => setAIOpen(true) }] : []),
+    ...(ai.enabled ? [{ label: t('ai.title'), icon: 'sparkles' as const, onClick: () => setAIOpen(ai.key) }] : []),
     { label: t(view === 'grid' ? 'maps.list' : 'maps.grid'), icon: view === 'grid' ? 'list' : 'grid',
       onClick: () => changeView(view === 'grid' ? 'list' : 'grid') },
   ];
@@ -338,8 +341,8 @@ export function RecentPage() {
           {config.importEnabled && <Button variant="outline" className="px-2.5 sm:px-3" onClick={() => setImportOpen(true)}>
             <Icon name="upload" className="hidden size-4 sm:block" />{t('maps.import')}
           </Button>}
-          {config.aiEnabled && <Button variant="outline" aria-label={t('ai.title')} title={t('ai.title')}
-            className="px-2.5 sm:px-3" onClick={() => setAIOpen(true)}>
+          {ai.enabled && <Button variant="outline" aria-label={t('ai.title')} title={t('ai.title')}
+            className="px-2.5 sm:px-3" onClick={() => setAIOpen(ai.key)}>
             <Icon name="sparkles" className="size-4" /><span className="hidden sm:inline">{t('ai.title')}</span>
           </Button>}
           <Button className="px-2.5 sm:px-3" onClick={() => setPickerOpen(true)} disabled={creating}>
@@ -488,7 +491,9 @@ export function RecentPage() {
         }}
       />
 
-      {aiOpen && <Suspense fallback={<LoadingState className="fixed inset-0 z-40 bg-background/90" />}><AIGenerateDialog onClose={() => setAIOpen(false)} /></Suspense>}
+      {ai.key && aiOpen === ai.key && <Suspense fallback={<LoadingState className="fixed inset-0 z-40 bg-background/90" />}>
+        <AIGenerateDialog key={ai.key} target={ai.target} onClose={() => setAIOpen(undefined)} />
+      </Suspense>}
       {importOpen ? (
         <Suspense fallback={<LoadingState className="fixed inset-0 z-40 bg-background/90" />}>
           <ImportDialog

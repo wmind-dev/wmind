@@ -12,12 +12,12 @@ import { mapApi } from '@/lib/api/maps';
 import { ApiError } from '@/lib/api/errors';
 import { formatBytes } from '@/lib/format';
 import type { WmindDocument } from '@/editor/model/types';
-import { aiApi } from './api';
+import { aiApi, type DesktopAIAddress } from './api';
 import { extractAttachments } from './attachments';
 import { documentFromAI } from './document';
 import { AI_ACCEPT, AIFileError, AI_LIMITS, textLength, validateFiles } from './limits';
 
-export function AIGenerateDialog({ onClose }: { onClose: () => void }) {
+export function AIGenerateDialog({ onClose, target }: { onClose: () => void; target?: DesktopAIAddress }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -76,7 +76,7 @@ export function AIGenerateDialog({ onClose }: { onClose: () => void }) {
         const sources = await extractAttachments(files, prompt.trim(), controller.signal, setCurrentFile);
         controller.signal.throwIfAborted();
         setPhase('generating');
-        const root = await aiApi.generate({ prompt: prompt.trim(), sources }, controller.signal);
+        const root = await aiApi.generate({ prompt: prompt.trim(), sources }, controller.signal, target);
         controller.signal.throwIfAborted();
         try { document = documentFromAI(root); }
         catch { throw new Error(t('errors.AI_OUTPUT_INVALID')); }
@@ -137,6 +137,7 @@ export function AIGenerateDialog({ onClose }: { onClose: () => void }) {
         dragDepth.current = 0; setDragging(false);
         if (!busy) addFiles(Array.from(event.dataTransfer.files));
       }}>
+      {target && <p className="break-all text-xs text-muted-foreground">{t('ai.serverDestination', { server: target.serverUrl })}</p>}
       <Textarea aria-label={t('ai.prompt')} placeholder={t('ai.placeholder')} rows={7} autoFocus value={prompt} disabled={busy}
         onChange={(event) => { setPrompt(event.target.value); resetResult(); }} className="min-h-44 text-sm leading-6" />
       {files.length > 0 && <ul className="space-y-2" aria-label={t('ai.attachments')}>

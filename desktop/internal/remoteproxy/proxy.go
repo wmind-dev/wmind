@@ -14,6 +14,7 @@ package remoteproxy
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -23,10 +24,21 @@ import (
 	"strings"
 
 	"github.com/woliubang256/wmind/backend/desktop/internal/cloud"
+	"github.com/woliubang256/wmind/backend/internal/ai"
 )
 
 // Prefix 是接口挂载路径；前端用 `/desktop/remote-api/<资源>` 访问远端同名接口。
 const Prefix = "/desktop/remote-api/"
+
+// AIScopeHeader pins the currently selected server/account to the request.
+// The deskapi validates it locally; it must not reach the upstream server.
+const AIScopeHeader = "X-Wmind-AI-Scope"
+
+func IsAIPath(path string) bool {
+	return path == "/api/v1/ai/generate" || path == "/api/v1/admin/ai"
+}
+
+var errRequestTooLarge = errors.New("remote request body too large")
 
 // remotePathPrefix 是远端接口的真实前缀。
 const remotePathPrefix = "/api/v1"
@@ -64,6 +76,7 @@ func Handler(client *cloud.Client, serverURL, prefix, targetPrefix string, log *
 		req.URL.Path = targetPrefix + "/" + rest
 		req.URL.RawPath = ""
 		req.Header.Del("Cookie")
+		req.Header.Del(AIScopeHeader)
 		req.Header.Del("Authorization")
 		req.Header.Set("X-Wmind-Client", "desktop")
 		if token := client.Session().AccessToken; token != "" {
@@ -71,6 +84,9 @@ func Handler(client *cloud.Client, serverURL, prefix, targetPrefix string, log *
 		}
 	}
 	proxy.ModifyResponse = func(resp *http.Response) error {
+		if IsAIPath(resp.Request.URL.Path) && resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return errors.New("remote AI redirect rejected")
+		}
 		resp.Header.Set("Cache-Control", "no-store")
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 &&
 			strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
@@ -114,6 +130,12 @@ func Handler(client *cloud.Client, serverURL, prefix, targetPrefix string, log *
 	}
 	proxy.Transport = &authTransport{base: http.DefaultTransport, client: client, log: log}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		if errors.Is(err, errRequestTooLarge) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_, _ = w.Write([]byte(`{"error":{"code":"BAD_REQUEST","message":"请求内容过大"}}`))
+			return
+		}
 		log.Warn("remote api: request failed", "path", r.URL.Path, "err", err)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusBadGateway)
@@ -156,12 +178,23 @@ type authTransport struct {
 func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	var body []byte
 	if req.Body != nil {
-		raw, err := io.ReadAll(io.LimitReader(req.Body, maxBodyBytes))
+		limit := int64(maxBodyBytes)
+		if req.URL.Path == "/api/v1/ai/generate" {
+			limit = ai.MaxRequestBytes
+		}
+		if req.ContentLength > limit {
+			_ = req.Body.Close()
+			return nil, errRequestTooLarge
+		}
+		raw, err := io.ReadAll(io.LimitReader(req.Body, limit+1))
 		if err != nil {
 			return nil, err
 		}
-		body = raw
 		_ = req.Body.Close()
+		if int64(len(raw)) > limit {
+			return nil, errRequestTooLarge
+		}
+		body = raw
 		req.Body = io.NopCloser(bytes.NewReader(body))
 	}
 	resp, err := t.base.RoundTrip(req)
