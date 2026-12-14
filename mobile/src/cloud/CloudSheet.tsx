@@ -11,6 +11,7 @@ import { cloudStrings } from '../cloudStrings';
 import type { Entry, Library } from '../library';
 import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from '../ui';
 import { CloudClient, CloudError, ensure, type ErrorCode } from './client';
+import type { AutoState } from './auto';
 import { type CloudMap, type Conflict, type Decision, type Outcome, pageSize, type Sync } from './sync';
 import {
   createLink, devices, generate, links, restoreMap, revokeDevice, revokeLink, security, trash,
@@ -21,6 +22,7 @@ type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newL
 export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocument) => boolean };
 type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
+  automatic: AutoState; syncNow: () => void;
 };
 type TextKey = keyof typeof cloudStrings.en;
 
@@ -40,7 +42,7 @@ function Line({ icon, label, detail, action, danger, disabled }: {
   </Pressable>;
 }
 
-export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create }: Props) {
+export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow }: Props) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
   const [server, setServer] = useState(client.identity()?.server ?? '');
@@ -227,6 +229,9 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     const recent = sync.recent();
     return <>
       <BrandButton label={t.maps} icon="cloud" action={() => loadMaps(1)} />
+      <Line icon="refresh-cw" label={automatic.running ? t.autoWorking : t.syncNow} action={syncNow}
+        disabled={automatic.running} detail={automatic.error || automatic.result?.failed ? t.autoRetry :
+          automatic.result?.deferred ? t.autoPending : automatic.last !== undefined ? t.lastSync + ' · ' + date(automatic.last) : undefined} />
       <Line label={t.devices} icon="shield" action={showDevices} />
       <Line label={t.trash} icon="trash-2" action={() => loadMaps(1, true)} />
       <Line label={t.ai} icon="zap" action={() => navigate('ai')} />
@@ -243,7 +248,9 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   function loadShares(key: string) {
     run(async () => { setShares(await links(client, sync, key)); navigate('links'); });
   }
-  function mapPanel(item: Entry) {
+  function mapPanel(snapshot: Entry) {
+    const item = library.list().find(row => row.key === snapshot.key);
+    if (!item) return <Text style={s.small}>{t.missing}</Text>;
     const state = sync.status(item);
     const localOnly = state === 'unbound' || state === 'pending';
     const binding = localOnly || state === 'other' ? undefined : sync.owned(item.key);
@@ -260,7 +267,10 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         <Text style={s.small}>{item.nodes} {t.nodes} · {date(item.updated)}</Text>
         {!!binding?.syncedAt && <Text style={s.small}>{t.lastSync} · v{binding.version} · {date(binding.syncedAt)}</Text>}
       </>)}
-      {state === 'other' ? <Text style={s.small}>{t.wrongAccount}</Text> : conflict ? <>
+      {state === 'other' ? <Text style={s.small}>{t.wrongAccount}</Text> : state === 'removedRemote' ? <>
+        <Text style={s.small}>{t.missing}</Text>
+        <Line label={t.sync} icon="refresh-cw" action={() => run(async () => showResult(await sync.sync(item.key)))} />
+      </> : conflict ? <>
         {card(<>
           <Text style={s.label}>{t.cloud} · v{conflict.remote.version}</Text>
           <Text style={s.body}>{conflict.remote.title}</Text>
@@ -277,7 +287,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
           else doSync();
         }} />
       </>}
-      {!!binding?.version && <Line icon="link" label={t.links} action={() => loadShares(item.key)} />}
+      {!!binding?.version && state !== 'removedRemote' && <Line icon="link" label={t.links} action={() => loadShares(item.key)} />}
     </>;
   }
 

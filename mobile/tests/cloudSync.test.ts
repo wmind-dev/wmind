@@ -203,3 +203,177 @@ test('AI is prompt-only, bounded and entirely separate from map uploads, cancell
   await assert.rejects(pending, /cancelled/);
   assert.ok(client.identity());
 });
+
+const runAuto = (phone: ReturnType<typeof device>) => phone.sync.auto(new AbortController().signal);
+
+test('automatic sync downloads only cloud maps, defers open editors and does not revive removed local copies', async t => {
+  const remote = cloudMap();
+  let detail = 0;
+  const a = device(t, await fake(async (url, init) => {
+    assert.equal(init.method, 'GET', 'an unbound or excluded file must not be written');
+    if (url.includes('updated_since=')) return Response.json({ data: [remote] });
+    detail++;
+    return Response.json({ data: remote });
+  }));
+  const privateKey = a.lib.insert(newMap('私人草稿'));
+  assert.equal((await runAuto(a)).pulled, 1);
+  const key = a.sync.find(remote.uid)!;
+  assert.equal(a.sync.status(a.lib.list().find(row => row.key === privateKey)!), 'unbound');
+  assert.equal((await runAuto(a)).pulled, 0);
+  assert.equal(detail, 1);
+
+  remote.title = '云端第二版'; remote.document.title = remote.title; remote.version++;
+  const edit = a.lib.edit(key);
+  const result = await runAuto(a);
+  assert.equal(result.deferred, 1);
+  assert.notEqual(edit.store.getState().doc.title, remote.title);
+  assert.equal(edit.save(), true, 'the cached revision must not change beneath the editor');
+  edit.close();
+  assert.equal((await runAuto(a)).pulled, 1);
+  assert.equal(a.read(key).title, remote.title);
+
+  a.lib.remove(a.lib.list().find(row => row.key === key)!);
+  assert.equal(a.sync.find(remote.uid), undefined);
+  assert.equal((await runAuto(a)).pulled, 0);
+  assert.equal(a.lib.list().length, 1);
+  const downloaded = await a.sync.download(remote.uid);
+  assert.notEqual(downloaded.key, key);
+  assert.equal(a.lib.db.getFirstSync('SELECT 1 FROM cloud_excluded'), null);
+  assert.equal(a.lib.list().length, 2);
+});
+
+test('incremental sync deduplicates inclusive rows and falls back to all active pages at a capped cursor', async t => {
+  const origin = cloudMap('Original');
+  const others = Array.from({ length: 26 }, (_, index) => cloudMap('Cloud map ' + index));
+  const pages: number[] = [];
+  let capped = false;
+  const requested: string[] = [];
+  const id = ulid();
+  const phone = device(t, await fake(async (url, init) => {
+    assert.equal(init.method, 'GET');
+    const path = new URL(url);
+    const cursor = path.searchParams.get('updated_since');
+    if (cursor) {
+      requested.push(cursor);
+      return Response.json({ data: Array(capped ? 2000 : 2).fill(origin) });
+    }
+    const page = Number(path.searchParams.get('page'));
+    if (page) {
+      pages.push(page);
+      return Response.json({ data: others.slice((page - 1) * 25, page * 25) });
+    }
+    return Response.json({ data: [origin, ...others].find(map => path.pathname.endsWith(map.uid)) });
+  }, id));
+  assert.equal((await runAuto(phone)).pulled, 1);
+  capped = true;
+  assert.equal((await runAuto(phone)).pulled, 26);
+  assert.deepEqual(pages, [1, 2]);
+  assert.equal(phone.lib.list().length, 27);
+  assert.notEqual(requested[1], requested[0]);
+  assert.equal((await runAuto(phone)).pulled, 0);
+  assert.equal(requested[2], requested[1]);
+});
+
+test('failure leaves the cursor unchanged; later successes remain safely cached and retries do not duplicate them', async t => {
+  const bad = cloudMap('Temporarily unreadable'), good = cloudMap('Cached despite the failure');
+  let badDetail = true;
+  const cursors: string[] = [];
+  const phone = device(t, await fake(async url => {
+    const cursor = new URL(url).searchParams.get('updated_since');
+    if (cursor) { cursors.push(cursor); return Response.json({ data: [bad, good] }); }
+    if (url.endsWith(bad.uid)) return Response.json({ data: badDetail ? { ...bad, document: {} } : bad });
+    return Response.json({ data: good });
+  }));
+  const one = await runAuto(phone);
+  assert.equal(one.failed, 1);
+  assert.equal(one.pulled, 1);
+  badDetail = false;
+  const two = await runAuto(phone);
+  assert.equal(two.pulled, 1);
+  assert.equal(phone.lib.list().length, 2);
+  assert.deepEqual(cursors, ['1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z']);
+});
+
+test('logout or session replacement prevents a late cloud body from creating a local binding', async t => {
+  const remote = cloudMap();
+  let released!: () => void;
+  let started!: () => void;
+  const wait = new Promise<void>(resolve => { released = resolve; });
+  const called = new Promise<void>(resolve => { started = resolve; });
+  const phone = device(t, await fake(async url => {
+    if (url.endsWith('/logout')) return new Response(null, { status: 204 });
+    if (url.includes('updated_since=')) return Response.json({ data: [remote] });
+    started();
+    await wait;
+    return Response.json({ data: remote });
+  }));
+  const running = runAuto(phone);
+  await called;
+  await phone.client.logout();
+  released();
+  await assert.rejects(running, /reauth/);
+  assert.deepEqual(phone.lib.list(), []);
+  assert.equal(phone.lib.db.getFirstSync('SELECT 1 FROM cloud_cursors'), null);
+
+  const next = await fake(async url => url.includes('updated_since=')
+    ? Response.json({ data: [{ ...remote }] }) : Response.json({ data: remote }));
+  const sync = openSync(phone.lib, next);
+  assert.equal((await sync.auto(new AbortController().signal)).pulled, 1);
+  assert.equal(phone.lib.list().length, 1);
+});
+
+test('Go + SQLite: after 2FA, cache cloud maps automatically, sync bound edits, preserve conflicts and local deletions', { skip: !serverBinary }, async t => {
+  const { phone, login, password } = await disposable(t);
+  const a = device(t, phone());
+  await a.client.login(origin, login, password);
+  const key = a.lib.insert(newMap('云端待同步'));
+  await a.sync.sync(key, true);
+  const uid = a.sync.owned(key).remote;
+  const setup = await a.client.request('/api/v1/auth/2fa/setup', 'POST', { password }) as { secret: string };
+  const { totp } = await import('./cloud/server');
+  const enabled = await a.client.request('/api/v1/auth/2fa/enable', 'POST',
+    { password, code: totp(setup.secret) }) as { recoveryCodes: string[] };
+  const b = device(t, phone());
+  await b.client.login(origin, login, password);
+  assert.equal(b.client.verifying, true);
+  await assert.rejects(runAuto(b), /reauth/);
+  await b.client.verify(enabled.recoveryCodes[0]);
+  // Enabling 2FA revokes older device sessions. Reconnect the first
+  // device without touching its offline map or its sync bindings.
+  await assert.rejects(runAuto(a), /reauth/);
+  await a.client.login(origin, login, password);
+  await a.client.verify(enabled.recoveryCodes[1]);
+  assert.equal((await runAuto(b)).pulled, 1);
+  const local = b.sync.find(uid)!;
+  assert.equal(b.read(local).title, '云端待同步');
+
+  b.lib.insert(newMap('不上传的手机本机图'));
+  b.rename(local, '手机单边修改');
+  assert.equal((await runAuto(b)).pushed, 1);
+  await runAuto(a);
+  assert.equal(a.read(key).title, '手机单边修改');
+  assert.equal((await a.sync.list()).length, 1);
+
+  a.rename(key, '桌面冲突');
+  b.rename(local, '手机冲突');
+  await runAuto(a);
+  assert.equal((await runAuto(b)).conflicts, 1);
+  assert.equal(b.read(local).title, '手机冲突');
+  assert.equal(a.read(key).title, '桌面冲突');
+  assert.equal((await runAuto(b)).pushed, 0);
+  const conflict = await b.sync.sync(local);
+  assert.ok(conflict.kind === 'conflict');
+  await b.sync.resolve(conflict, 'copy', '冲突保留副本');
+  assert.equal(b.read(local).title, '桌面冲突');
+
+  await a.client.request('/api/v1/maps/' + uid, 'DELETE');
+  await runAuto(b);
+  assert.equal(b.sync.status(b.lib.list().find(row => row.key === local)!), 'removedRemote');
+  assert.equal(b.read(local).title, '桌面冲突');
+  b.lib.remove(b.lib.list().find(row => row.key === local)!);
+  await restoreMap(a.client, uid);
+  await runAuto(b);
+  assert.equal(b.sync.find(uid), undefined);
+  assert.equal((await b.sync.download(uid)).kind, 'downloaded');
+  assert.ok(b.lib.list().some(row => row.title === '冲突保留副本'));
+});

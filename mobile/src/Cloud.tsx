@@ -1,15 +1,18 @@
-import { createContext, type ReactNode, useContext, useEffect, useReducer, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import type { WmindDocument } from '@/editor/model/types';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import type { Entry, Library } from './library';
 import { CloudError } from './cloud/client';
 import { nativeClient } from './cloud/native';
 import { openSync, type Status, type Sync } from './cloud/sync';
+import { automaticSync, type AutoState } from './cloud/auto';
 import { cloudStrings } from './cloudStrings';
 import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
 
-type Sheet = Pick<Props, 'library' | 'refresh'> & { client: ReturnType<typeof nativeClient>; sync: Sync };
+type Sheet = Pick<Props, 'library' | 'refresh'> & {
+  client: ReturnType<typeof nativeClient>; sync: Sync; automatic: AutoState; syncNow: () => void;
+};
 type Context = { saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
 type Props = { library: Library; refresh: () => void; children: ReactNode };
@@ -20,6 +23,13 @@ export function CloudProvider({ library, refresh, children }: Props) {
   const [sync, setSync] = useState<Sync>();
   const [request, setRequest] = useState<{ entry?: Entry }>();
   const [pending, setPending] = useState(true);
+  const [automatic, setAutomatic] = useState<AutoState>({ running: false });
+  const runner = useRef<ReturnType<typeof automaticSync>>(null);
+  const generation = client.identity() ? client.generation : undefined;
+  const refreshLibrary = useEffectEvent(() => {
+    try { refresh(); } catch { /* Local library stays available on the next successful read. */ }
+  });
+  const initialGeneration = useEffectEvent(() => client.identity() ? client.generation : undefined);
   const { lang } = useUI();
   const t = cloudStrings[lang];
 
@@ -37,20 +47,33 @@ export function CloudProvider({ library, refresh, children }: Props) {
     void initialize().catch(() => { /* Report errors only if the user asks to connect. */ });
   }, [client, library]);
 
+  useEffect(() => {
+    if (!sync) return;
+    const active = automaticSync({ sync: sync.auto, notify: setAutomatic, progress: refreshLibrary });
+    runner.current = active;
+    active.account(initialGeneration());
+    active.foreground(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+    const state = AppState.addEventListener('change', value => active.foreground(value === 'active'));
+    const unsubscribe = library.observe(active.dirty);
+    return () => { state.remove(); unsubscribe(); active.dispose(); runner.current = null; };
+  }, [sync, library]);
+  useEffect(() => { runner.current?.account(generation); }, [generation]);
+
   function open(entry?: Entry) {
     if (pending) return;
     if (sync) { setRequest({ entry }); return; }
     void initialize().then(() => setRequest({ entry })).catch(e =>
       GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
   }
-  const sheet = sync && { library, client, sync, refresh: () => { refresh(); redraw(); } };
+  const sheet = sync && { library, client, sync, automatic, syncNow: () => runner.current?.retry(),
+    refresh: () => { refresh(); redraw(); } };
   const saveAI = (doc: WmindDocument) => {
     library.insert(doc);
     try { refresh(); } catch { /* A successful insert must not be retried as a failed save. */ }
   };
   return <Context.Provider value={{ open, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
-    {request && sheet && <CloudSheet {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}
+    {request && sheet && <CloudSheet key={client.generation} {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}
   </Context.Provider>;
 }
 
@@ -74,7 +97,7 @@ export function AccountButton() {
     color={signedIn ? colors.accent : colors.ink} disabled={!ready} action={() => open()} />;
 }
 const icons: Record<Status, Icon> = {
-  unbound: 'cloud', other: 'lock', synced: 'check-circle', pending: 'upload-cloud', modified: 'refresh-cw', conflict: 'alert-triangle',
+  unbound: 'cloud', other: 'lock', synced: 'check-circle', pending: 'upload-cloud', modified: 'refresh-cw', conflict: 'alert-triangle', removedRemote: 'archive',
 };
 export function useMapSync(entry: Entry) {
   const { open, sync, ready, signedIn } = useContext(Context);
@@ -82,7 +105,7 @@ export function useMapSync(entry: Entry) {
   const t = cloudStrings[lang];
   let state: Status = 'unbound';
   try { if (signedIn && sync) state = sync.status(entry); } catch { /* Local files still work. */ }
-  const color = state === 'conflict' ? colors.red : state === 'unbound' || state === 'other' ? colors.dim : colors.accent;
+  const color = state === 'conflict' || state === 'removedRemote' ? colors.red : state === 'unbound' || state === 'other' ? colors.dim : colors.accent;
   return { label: t.sync, status: t[state], icon: icons[state], color, disabled: !ready, action: () => open(entry) };
 }
 export function SynchronizationButton({ entry }: { entry: Entry }) {

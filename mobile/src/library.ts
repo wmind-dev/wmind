@@ -26,6 +26,15 @@ export function openLibrary(db: Storage) {
   db.execSync('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS maps (' +
     'key TEXT PRIMARY KEY, rev INTEGER NOT NULL, title TEXT NOT NULL, updated INTEGER NOT NULL,' +
     'nodes INTEGER NOT NULL, sheets INTEGER NOT NULL, body TEXT NOT NULL);');
+  const opened = new Map<string, number>();
+  const listeners = new Set<() => void>();
+  const changed = () => listeners.forEach(listener => {
+    try { listener(); } catch { /* Observer failure cannot undo an already saved edit. */ }
+  });
+  function observe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }
   function list() {
     return db.getAllSync<Entry>('SELECT key,rev,title,updated,nodes,sheets FROM maps ORDER BY updated DESC,key DESC');
   }
@@ -62,6 +71,7 @@ export function openLibrary(db: Storage) {
     const next = store.getState().doc;
     if (!db.runSync('UPDATE maps SET rev=rev+1,title=?,updated=?,nodes=?,sheets=?,body=? WHERE key=? AND rev=?',
       ...columns(next), entry.key, entry.rev).changes) throw Error(conflict);
+    changed();
   }
   function remove(entry: Entry) {
     if (!db.runSync('DELETE FROM maps WHERE key=? AND rev=?', entry.key, entry.rev).changes) throw Error(conflict);
@@ -70,6 +80,7 @@ export function openLibrary(db: Storage) {
     const row = db.getFirstSync<{ rev: number; body: string }>('SELECT rev,body FROM maps WHERE key=?', key);
     if (!row) throw Error('missingMap');
     let rev = row.rev;
+    let closed = false;
     const store = createEditorStore({ doc: decodeMap(row.body).document, historyLimit: 64, coalesceWindowMs: 0 });
     function save() {
       const state = store.getState();
@@ -79,18 +90,29 @@ export function openLibrary(db: Storage) {
         if (!result.changes) throw Error(conflict);
         rev++;
         state.markSaved(state.version, state.revision);
+        changed();
         return true;
       } catch (e) {
         state.setSave({ status: 'error', error: e instanceof Error ? e.message : 'saveFailed' });
         return false;
       }
     }
-    const close = store.subscribe((state, prev) => {
+    const unsubscribe = store.subscribe((state, prev) => {
       if (state.doc !== prev.doc) save();
     });
+    opened.set(key, (opened.get(key) ?? 0) + 1);
+    function close() {
+      if (closed) return;
+      closed = true;
+      const remaining = (opened.get(key) ?? 1) - 1;
+      if (remaining) opened.set(key, remaining);
+      else opened.delete(key);
+      unsubscribe();
+      changed();
+    }
     return { key, store, save, close };
   }
-  return { list, insert, remove, edit, db, snapshot, preview, rename };
+  return { list, insert, remove, edit, db, snapshot, preview, rename, observe, isEditing: (key: string) => opened.has(key) };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;

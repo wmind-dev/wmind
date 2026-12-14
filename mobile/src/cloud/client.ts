@@ -148,6 +148,7 @@ export class CloudClient {
     return { server, username, uid };
   }
   get generation() { return this.epoch; }
+  isCurrent(generation: number) { return !!this.active && generation === this.epoch && !this.changing; }
   get verifying() { return !!this.pending; }
   cancelVerification() { this.pending = undefined; this.changed(); }
 
