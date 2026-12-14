@@ -18,7 +18,7 @@ import {
 } from './actions';
 
 type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newLink' | 'trash' | 'ai' | 'aiSettings';
-export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocument) => void };
+export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocument) => boolean };
 type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
 };
@@ -354,7 +354,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       {preview && <>
         <AIPreview doc={preview} />
         <Line icon="save" label={t.aiSave} action={() => run(async () => {
-          if (create) { close(); create(preview); return; }
+          if (create) { if (create(preview)) close(); return; }
           library.insert(preview);
           navigate(aiEntry ?? 'account'); setSuccess('aiSaved');
         })} />

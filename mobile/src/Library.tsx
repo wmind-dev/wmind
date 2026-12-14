@@ -133,7 +133,7 @@ type Props = {
   sync?: (entry: Entry) => ReactNode;
   list: Entry[];
   preview: (entry: Entry) => WmindDocument | null;
-  create: (doc: WmindDocument) => void;
+  create: (doc: WmindDocument) => boolean;
   open: (key: string) => void;
   load: () => void;
   remove: (entry: Entry) => void;

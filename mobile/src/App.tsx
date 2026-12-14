@@ -1,3 +1,4 @@
+import type { WmindDocument } from '@/editor/model/types';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, Linking, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -8,8 +9,9 @@ import { AccountButton, CloudProvider, SynchronizationButton } from './Cloud';
 import { LibraryScreen } from './Library';
 import { useUpdateChip } from './UpdateChip';
 import { Editor } from './Editor';
-import { openLibrary, type Session } from './library';
+import { insertAndOpenCopy, openLibrary, type Session } from './library';
 import { loadFile, message, share } from './files';
+import { cloudStrings } from './cloudStrings';
 import { strings } from './strings';
 import { BrandingLoader } from './BrandingLoader';
 import { UIProvider, useUI, GlassAlert as Alert } from './ui';
@@ -86,6 +88,20 @@ function Workspace() {
     return () => { live = false; links.remove(); hardware.remove(); current.current?.close(); };
   }, []);
 
+  function create(doc: WmindDocument) {
+    const result = insertAndOpenCopy(doc, library.insert, key => switchTo(library.edit(key)));
+    if (!result.saved) {
+      Alert.alert(t.operation, message(result.error, lang));
+      return false;
+    }
+    if (result.openFailure) {
+      // The committed copy is already there. Refresh instead of asking the user to save again.
+      try { refresh(library.list()); } catch { /* A later library refresh can still recover the saved map. */ }
+      Alert.alert(t.operation, cloudStrings[lang].savedButNotOpened + '\n' + message(result.openFailure.error, lang));
+    }
+    return true;
+  }
+
   function open(key: string) {
     if (loading.current) return;
     loading.current = true;
@@ -101,7 +117,7 @@ function Workspace() {
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
         : <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
             update={update} list={list} load={() => void load()} preview={library.preview}
-            create={doc => protect(() => switchTo(library.edit(library.insert(doc))))}
+            create={create}
             open={open}
             rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}
             shareCopy={entry => protect(() => {

@@ -9,7 +9,7 @@ import { localCopy } from './copy';
 import { LocalPanel } from './LocalPanel';
 
 type Mode = 'server' | 'local';
-export function AIModePanel({ close, create }: { close: () => void; create?: (doc: WmindDocument) => void }) {
+export function AIModePanel({ close, create }: { close: () => void; create?: (doc: WmindDocument) => boolean }) {
   const { s, lang, colors } = useUI();
   const t = cloudStrings[lang];
   const a = localCopy[lang];
@@ -22,9 +22,10 @@ export function AIModePanel({ close, create }: { close: () => void; create?: (do
   };
   if (page === 'server') return <CloudAI aiEntry={create ? 'ai' : 'aiSettings'} close={close} create={create} />;
   if (page === 'local') return <LocalPanel isNew={!!create} close={close} save={doc => {
-    if (create) { close(); create(doc); return; }
+    if (create) { const saved = create(doc); if (saved) close(); return saved; }
     if (!saveLocal) throw Error('saveFailed');
     saveLocal(doc);
+    return true;
   }} />;
   function option(mode: Mode, name: string, detail: string, icon: Icon) {
     return <Pressable testID={'ai-mode-' + mode} accessibilityRole="button" accessibilityLabel={[name, detail].join(', ')}

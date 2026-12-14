@@ -44,7 +44,10 @@ export function CloudProvider({ library, refresh, children }: Props) {
       GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
   }
   const sheet = sync && { library, client, sync, refresh: () => { refresh(); redraw(); } };
-  const saveAI = (doc: WmindDocument) => { library.insert(doc); refresh(); };
+  const saveAI = (doc: WmindDocument) => {
+    library.insert(doc);
+    try { refresh(); } catch { /* A successful insert must not be retried as a failed save. */ }
+  };
   return <Context.Provider value={{ open, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
     {request && sheet && <CloudSheet {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}

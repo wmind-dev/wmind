@@ -94,3 +94,14 @@ export function openLibrary(db: Storage) {
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;
+
+// Persistence, not editor initialization, determines whether an AI preview can be discarded.
+export function insertAndOpenCopy(doc: WmindDocument, insert: (doc: WmindDocument) => string, open: (key: string) => void):
+  { saved: false; error: unknown } | { saved: true; openFailure?: { error: unknown } } {
+  let key: string;
+  try { key = insert(doc); }
+  catch (error) { return { saved: false, error }; }
+  try { open(key); }
+  catch (error) { return { saved: true, openFailure: { error } }; }
+  return { saved: true };
+}

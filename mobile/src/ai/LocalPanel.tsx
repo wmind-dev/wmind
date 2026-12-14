@@ -24,7 +24,7 @@ function localError(lang: 'zh' | 'en', code: Problem) {
 }
 
 export function LocalPanel({ close, save, isNew }: {
-  close: () => void; isNew: boolean; save: (doc: WmindDocument) => void;
+  close: () => void; isNew: boolean; save: (doc: WmindDocument) => boolean;
 }) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
@@ -61,7 +61,7 @@ export function LocalPanel({ close, save, isNew }: {
       ? <BrandButton label={t.retry} icon="refresh-cw" action={() => { setError(undefined); setReload(n => n + 1); }} />
       : <BrandingLoader label={t.working} size="small" />
       : generating
-        ? <LocalGenerate profile={profile} save={doc => { save(doc); if (!isNew) setNote(t.aiSaved); }} edit={edit} />
+        ? <LocalGenerate profile={profile} save={doc => { const saved = save(doc); if (saved && !isNew) setNote(t.aiSaved); return saved; }} edit={edit} />
         : <LocalForm key={profile?.revision ?? 'empty'} profile={profile} busy={busy}
             save={draft => change(() => localAI.save(profile, draft))}
             remove={() => { if (profile) change(async () => { await localAI.remove(profile); return null; }); }}
@@ -125,7 +125,7 @@ function LocalForm({ profile, busy, save, remove, generate }: {
 }
 
 function LocalGenerate({ profile, save, edit }: {
-  profile: AIProfile; save: (doc: WmindDocument) => void; edit: () => void;
+  profile: AIProfile; save: (doc: WmindDocument) => boolean; edit: () => void;
 }) {
   const { s, colors, lang } = useUI();
   const a = localCopy[lang];
@@ -170,7 +170,10 @@ function LocalGenerate({ profile, save, edit }: {
       <BrandButton label={t.aiSave} icon="save" testID="ai-local-save-map" action={() => {
         if (saved.current) return;
         saved.current = true;
-        try { save(doc); setDocument(undefined); setPrompt(''); setError(undefined); }
+        try {
+          if (!save(doc)) { saved.current = false; return; }
+          setDocument(undefined); setPrompt(''); setError(undefined);
+        }
         catch { saved.current = false; setError('saveFailed'); }
       }} />
     </>}
