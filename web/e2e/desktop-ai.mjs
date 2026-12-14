@@ -15,10 +15,14 @@ run(async () => {
     let remoteUnavailable = false;
     let redirect = false;
     let redirectedCalls = 0;
-    let localGenerations = 0;
+    let localGenerations = 0, desktopStatusReads = 0;
     const remotePosts = [], remoteScopes = [], remoteSaves = [], creations = [];
     let created;
-    await page.addInitScript(() => { window.__WMIND__ = { mode: 'local', authToken: 'local-fixture' }; });
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('wmind-ai-fixture-mode') !== 'web') {
+        window.__WMIND__ = { mode: 'local', authToken: 'local-fixture' };
+      }
+    });
     await page.route('**/unexpected-ai-redirect**', route => {
       redirectedCalls++;
       return route.fulfill({ status: 418, body: 'must not redirect' });
@@ -28,7 +32,7 @@ run(async () => {
       const path = new URL(request.url()).pathname;
       const method = request.method();
       const reply = data => route.fulfill({ json: { data } });
-      if (path === '/desktop/status') return reply({ mode: 'local', cloud, conflictMaps: [] });
+      if (path === '/desktop/status') { desktopStatusReads++; return reply({ mode: 'local', cloud, conflictMaps: [] }); }
       if (path === '/desktop/remote-api/site/config') {
         remoteScopes.push(request.headers()['x-wmind-ai-scope']);
         if (remoteUnavailable) return route.fulfill({ status: 502, json: { error: { code: 'REMOTE_UNAVAILABLE' } } });
@@ -59,6 +63,7 @@ run(async () => {
       const r = route.request(), method = r.method(), path = new URL(r.url()).pathname;
       let data;
       if (path === '/api/v1/auth/me') data = localUser;
+      if (path === '/api/v1/auth/refresh') data = { user: localUser, accessToken: 'web-fixture', expiresIn: 900 };
       if (path === '/api/v1/site/config') data = { siteName: 'Wmind', importEnabled: true, aiEnabled: localEnabled };
       if (path === '/api/v1/ai/generate') { localGenerations++; data = { title: '本机 AI 结果', children: [] }; }
       if (path === '/api/v1/maps' && method === 'POST') {
@@ -125,6 +130,14 @@ run(async () => {
     await generation.click();
     await page.getByRole('dialog').getByRole('alert').waitFor();
     check('代理重定向不发送下一站也不保存空图', remotePosts.at(-1).prompt === "禁止转发" && redirectedCalls === 0 && creations.length === 2);
+    const reads = desktopStatusReads;
+    await page.evaluate(() => sessionStorage.setItem('wmind-ai-fixture-mode', 'web'));
+    localEnabled = true;
+    await page.goto(BASE);
+    await ready();
+    await complete('浏览器输入');
+    check('浏览器继续使用同站点 AI 与保存接口，不查询桌面连接', localGenerations === 2 && remotePosts.length === 2
+      && desktopStatusReads === reads && creations.length === 3);
     check('没有未捕获的页面异常', errors.length === 0, errors.join('; '));
   } finally { await browser.close(); }
 });
