@@ -2,8 +2,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const root = new URL('./public/', import.meta.url)
-const base = 'https://woliubang256.github.io/wmind/'
-const repo = 'https://github.com/woliubang256/wmind'
+const base = 'https://getwmind.github.io/'
+const repo = 'https://github.com/getwmind/wmind'
 const pages = {
   'index.html': {
     zh: ['Wmind · 免费开源思维导图，离线编辑与自托管同步', '在 Windows、macOS、Linux 和 Android 上用 Wmind 离线绘制思维导图与流程图。导入 XMind 文件，选择 22 套模板，或连接自己的服务器同步与分享。'],
@@ -88,12 +88,13 @@ function render(file, en, source) {
   ${home ? `<script type="application/ld+json">
 ${product(description, url)}
   </script>
-  <script defer src="${path}downloads.js"></script>` : `<link rel="stylesheet" href="${path}manual.css">`}
+  <script defer src="${path}downloads.js"></script>
+  <script defer src="${path}share-carousel.js"></script>` : `<link rel="stylesheet" href="${path}manual.css">`}
 </head>
 <body id="top">
   <a class="skip" href="#main">${en ? 'Skip to content' : '跳到正文'}</a>
   <header class="wrap">
-    <a class="brand" href="./index.html"><img src="${path}assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <a class="brand" href="./"><img src="${path}assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="${en ? 'Main navigation' : '主导航'}">
       <a href="./"${active('index.html')}>${en ? 'Features' : '功能介绍'}</a>
       <a href="./guide.html"${active('guide.html')}>${guide}</a>
@@ -105,14 +106,14 @@ ${product(description, url)}
       </svg>
       <span>GitHub</span>
     </a>
-    <a class="language" lang="${other}" hreflang="${other}" href="${en ? '../' : './en/'}${file}">${en ? '中文' : 'English'}</a>
-    <a class="get" href="./index.html#download">${en ? 'Download' : '下载'}</a>
+    <a class="language" lang="${other}" hreflang="${other}" href="${en ? '../' : './en/'}${home ? '' : file}">${en ? '中文' : 'English'}</a>
+    <a class="get" href="./#download">${en ? 'Download' : '下载'}</a>
   </header>
 
   ${main[0]}
 
   <footer class="wrap">
-    <a class="brand" href="./index.html"><img src="${path}assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a class="brand" href="./"><img src="${path}assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
     <a href="${repo}/blob/main/LICENSE">${en ? 'MIT license' : 'MIT 许可证'}</a>
     <a href="./guide.html">${guide}</a>
     <a href="./deploy.html">${deploy}</a>
@@ -145,3 +146,4 @@ update('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 ${urls.join('\n')}
 </urlset>
 `)
+update('robots.txt', `User-agent: *\nSitemap: ${base}sitemap.xml\n`)

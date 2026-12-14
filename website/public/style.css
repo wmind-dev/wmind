@@ -191,9 +191,11 @@ label:hover { color: var(--ink); }
 .tools h3 { font-size: 1.25rem; line-height: 1.45; }
 .tools h3 { margin-top: .875rem; }
 .tools p { margin-top: .625rem; line-height: 1.8; }
-.sharing { grid-template-columns: minmax(0, 1fr) 36%; padding-block: clamp(4rem, 8vw, 8rem); }
+.sharing { grid-template-columns: minmax(0, 1fr) 36%; }
 .share-frame {
   grid-area: 1 / 1;
+  margin: 0;
+  min-width: 0;
   border-radius: 1.5rem;
   padding: clamp(1.25rem, 3.35vw, 3.25rem);
   background: linear-gradient(120deg, #d8f5f5, #d3e6ff 55%, #eee5ff);
@@ -379,11 +381,12 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
   label:has(:checked), .get, .primary, .secondary, .platforms a { outline: 1px solid; }
 }
 
-/* A native radio carousel: no script, auto-rotation, or focusable hidden links. */
-.share-carousel { display: block; min-width: 0; }
-.share-slide { margin: 0; }
-.share-slide + .share-slide { margin-top: 1.25rem; }
-.share-slide figcaption { margin-top: .75rem; min-height: 2.7em; color: #414f67; font-size: .875rem; line-height: 1.45; text-align: center; }
+/* The checked radio controls the complete panel, including the copy and link. */
+.share-section { padding-block: clamp(3.75rem, 8vw, 8rem); }
+.share-carousel { display: flex; flex-direction: column; min-width: 0; }
+.share-slide.story { padding-block: 0; }
+.share-slide + .share-slide { margin-top: 2.5rem; }
+.share-slide figcaption { margin-top: .75rem; color: #414f67; font-size: .875rem; line-height: 1.45; text-align: center; }
 .share-permissions {
   display: flex;
   flex-direction: column;
@@ -417,12 +420,14 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 .share-choices { display: none; }
 
 @supports selector(fieldset:has(input:checked)) {
-  .share-slide { display: none; animation: share-reveal .2s ease-out both; }
+  /* Reserve the tallest complete slide to avoid page jumps during auto-play. */
+  .share-panels { display: grid; }
+  .share-slide { grid-area: 1 / 1; visibility: hidden; }
   .share-slide + .share-slide { margin-top: 0; }
   .share-carousel:has(#share-visitor:checked) #share-visitor-example,
   .share-carousel:has(#share-permissions:checked) #share-permissions-example,
-  .share-carousel:has(#share-editing:checked) #share-editing-example { display: block; }
-  .share-choices { display: flex; justify-content: center; }
+  .share-carousel:has(#share-editing:checked) #share-editing-example { visibility: visible; animation: share-reveal .2s ease-out both; }
+  .share-choices { order: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem; margin-top: .875rem; }
   .share-choices label { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 50%; }
   .share-choices label::before {
     content: '';
@@ -438,9 +443,24 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
     outline-offset: 2px;
   }
   .share-choices label:has(:focus-visible) { outline-offset: 0; }
+  .share-rotation {
+    min-height: 2.75rem;
+    padding-inline: .875rem;
+    border: 1px solid var(--line);
+    border-radius: 2rem;
+    background: #f8f8fb;
+    color: #414f67;
+    font: inherit;
+    font-size: .875rem;
+    cursor: pointer;
+  }
+  .share-rotation:hover { background: #eff0f6; }
+  .share-rotation:focus-visible { outline: 3px solid #1673e9; outline-offset: 2px; }
 }
 @keyframes share-reveal { from { opacity: .65; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .share-slide { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .share-carousel .share-slide { animation: none !important; }
+}
 @media (forced-colors: active) {
   .share-choices label::before { background: CanvasText; }
   .share-choices label:has(:checked)::before { background: Highlight; outline-color: Highlight; }

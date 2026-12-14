@@ -11,7 +11,7 @@ const page = new URL('./public/index.html', import.meta.url)
 const html = readFileSync(page, 'utf8')
 const css = readFileSync(new URL('./style.css', page), 'utf8')
 const script = readFileSync(new URL('./downloads.js', page), 'utf8')
-const repo = 'https://github.com/woliubang256/wmind'
+const repo = 'https://github.com/getwmind/wmind'
 const links = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])
 const packages = links.filter(href => href.includes('/releases/download/desktop-v'))
 const guide = readFileSync(new URL('./guide.html', page), 'utf8')
@@ -44,7 +44,7 @@ test('各平台独立固定到已核对的发布记录，部署说明和下载�
   }
 })
 
-const base = 'https://woliubang256.github.io/wmind/'
+const base = 'https://getwmind.github.io/'
 const pages = ['', 'en/'].flatMap(prefix => ['index.html', 'guide.html', 'deploy.html'].map(name => ({
   name, prefix,
   source: readFileSync(new URL(prefix + name, page), 'utf8'),
@@ -52,7 +52,7 @@ const pages = ['', 'en/'].flatMap(prefix => ['index.html', 'guide.html', 'deploy
   url: base + prefix + (name === 'index.html' ? '' : name)
 })))
 
-test('所有锚点、资源和文档存在，项目子路径不会退到站点根目录', () => {
+test('所有锚点、资源和文档在根域与离线路径均可正常解析', () => {
   const images = [...css.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1])
   for (const { path, source } of pages) {
     const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
@@ -70,7 +70,10 @@ test('所有锚点、资源和文档存在，项目子路径不会退到站点�
         assert.match(href, /^(?:\.\.?\/|#)/)
         const file = new URL(href, new URL(path, page))
         assert.ok(file.href.startsWith(new URL('.', page).href) && existsSync(file), path + ' → ' + href)
-        if (file.hash) assert.ok(readFileSync(file, 'utf8').includes('id="' + file.hash.slice(1) + '"'), href)
+        if (file.hash) {
+          const target = file.pathname.endsWith('/') ? new URL('index.html', file) : file
+          assert.ok(readFileSync(target, 'utf8').includes('id="' + file.hash.slice(1) + '"'), href)
+        }
       }
     }
   }
@@ -79,6 +82,12 @@ test('所有锚点、资源和文档存在，项目子路径不会退到站点�
 test('双语页面互联且 canonical、语言变体、分享信息和 sitemap 都采用正式项目地址', () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../refresh-pages.mjs', page)), '--check'])
   const map = readFileSync(new URL('sitemap.xml', page), 'utf8')
+  const robots = readFileSync(new URL('robots.txt', page), 'utf8')
+  assert.equal(robots, 'User-agent: *\nSitemap: ' + base + 'sitemap.xml\n')
+  assert.equal(base, 'https://getwmind.github.io/')
+  for (const value of [map, robots, script, ...pages.map(item => item.source)]) {
+    assert.doesNotMatch(value, /https:\/\/(?:woliubang256\.github\.io|(?:api\.)?github\.com\/(?:repos\/)?woliubang256\/wmind|getwmind\.github\.io\/wmind\/)/)
+  }
   assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(), pages.map(p => p.url).sort())
   const titles = new Set()
   for (const { name, source, prefix, url } of pages) {
@@ -94,7 +103,7 @@ test('双语页面互联且 canonical、语言变体、分享信息和 sitemap �
       const target = base + (lang === 'en' ? 'en/' : '') + suffix
       assert.ok(source.includes('rel="alternate" hreflang="' + lang + '" href="' + target + '"'), url)
     }
-    assert.ok(source.includes('hreflang="' + (en ? 'zh-CN' : 'en') + '" href="' + (en ? '../' : './en/') + name + '"'))
+    assert.ok(source.includes('hreflang="' + (en ? 'zh-CN' : 'en') + '" href="' + (en ? '../' : './en/') + suffix + '"'))
     for (const network of ['og', 'twitter']) {
       for (const [key, value] of Object.entries({ title, description, image: base + 'assets/editor.webp' })) {
         assert.ok(source.includes('"' + network + ':' + key + '" content="' + value + '"'))
@@ -119,7 +128,7 @@ test('双语页面互联且 canonical、语言变体、分享信息和 sitemap �
 test('两种语言保持相同下载、锚点和可复制命令；自签不等同于官方 iOS 下载', () => {
   for (const { name, source } of pages.filter(p => !p.prefix)) {
     const english = pages.find(p => p.path === 'en/' + name).source
-    for (const pattern of [/\bid="([^"]+)"/g, /href="(https:\/\/github\.com\/woliubang256\/wmind\/releases[^"]*)"/g, /<pre><code>([\s\S]+?)<\/code><\/pre>/g]) {
+    for (const pattern of [/\bid="([^"]+)"/g, /href="(https:\/\/github\.com\/getwmind\/wmind\/releases[^"]*)"/g, /<pre><code>([\s\S]+?)<\/code><\/pre>/g]) {
       const fields = html => [...html.matchAll(pattern)].map(m => m[1])
       assert.deepEqual(fields(english), fields(source), name)
     }
@@ -258,7 +267,7 @@ test('一次 HTTPS 请求独立挑选正式 APK 与桌面全套安装包，跳�
   let calls = 0
   const result = await simulate((url, options) => {
     calls++
-    assert.equal(url, 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=20')
+    assert.equal(url, 'https://api.github.com/repos/getwmind/wmind/releases?per_page=20')
     assert.equal(options.credentials, 'omit')
     assert.equal(options.referrerPolicy, 'no-referrer')
     return { ok: true, json: () => [
@@ -351,7 +360,7 @@ test('阅读指南和部署页时保留全部导航，下载和功能始终指�
     const headers = pages.map(source => source.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)[1])
     for (const header of headers) {
       assert.equal(header.match(/aria-current="page"/g)?.length, 1)
-      assert.ok(header.includes('href="./index.html#download"'))
+      assert.ok(header.includes('href="./#download"'))
       assert.ok(header.includes('href="./guide.html"'))
       assert.ok(header.includes('href="./deploy.html"'))
       assert.ok(header.includes('href="' + repo + '"'))
@@ -381,7 +390,7 @@ test('双语指南中的自编译标签和部署镜像与相应的固定下载�
   }
 })
 
-test('同步与分享轮播使用三枚有名称的原生单选按钮，并保留真实截图和减弱动画', () => {
+test('三个原生单选示例各自配对完整的图、标题、说明和有效链接', () => {
   for (const { prefix, source } of pages.filter(p => p.name === 'index.html')) {
     const section = source.match(/<section\b[^>]*id="sync"[^>]*>([\s\S]*?)<\/section>/)?.[1]
     assert.ok(section)
@@ -389,22 +398,104 @@ test('同步与分享轮播使用三枚有名称的原生单选按钮，并保�
     const choices = [...section.matchAll(/<input type="radio" id="([^"]+)" name="share-example" aria-controls="([^"]+)"( checked)?><span class="sr">([^<]+)<\/span>/g)]
     assert.equal(choices.length, 3)
     assert.equal(choices.filter(m => m[3]).length, 1)
-    assert.ok(choices[0][3], '首帧优先访客分享页')
+    assert.equal(choices[0][1], 'share-editing')
+    assert.ok(choices[0][3], '首帧解释本机编辑与同步')
     assert.equal(new Set(choices.map(m => m[4])).size, 3)
+    const expected = { 'share-editing': ['editor.webp', '#sync'], 'share-visitor': ['share.webp', '#read-only'],
+      'share-permissions': ['share-permissions', '#share-permissions'] }
     for (const [, radio, target] of choices) {
-      assert.ok(section.includes(`<figure class="share-slide" id="${target}">`))
+      const panel = section.split('id="' + target + '" aria-labelledby="' + radio + '-title">')[1]?.split('</article>')[0]
+      assert.ok(panel, target)
+      assert.ok(panel.includes('<h2 id="' + radio + '-title">'))
+      assert.match(panel, /<p>[^<]+<\/p>/)
+      assert.ok(panel.split('<div class="copy">')[0].includes(expected[radio][0]))
+      assert.ok(panel.includes('href="./guide.html' + expected[radio][1] + '"'))
       assert.ok(css.includes(`:has(#${radio}:checked) #${target}`))
     }
     for (const target of ['share.webp', 'editor.webp']) {
       assert.match(section, new RegExp(`<img src="\\.\\.?/assets/${target.replace('.', '\\.')}[^>]+alt="[^"]+"`))
     }
     for (const token of prefix
-      ? ['automatically downloads','Unlinked maps stay local','read-only view','password and expiry','topic notes','revoke','Example settings']
+      ? ['automatically downloads','Unlinked maps stay local','read-only','password and expiry','topic notes','revoke','Example settings']
       : ['前台下载云端导图','纯本机图仍须你确认','只读','访问密码和有效期','主题备注','撤销','权限设置示意']) {
       assert.ok(section.includes(token), token)
     }
-    assert.doesNotMatch(section, /<script|aria-hidden="false"|role="button"/)
+    assert.match(section, /<button type="button" class="share-rotation" data-pause="[^"]+" data-resume="[^"]+" hidden>/)
+    assert.doesNotMatch(section, /<script|\bonclick=|aria-hidden="false"/)
   }
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.share-slide \{ animation: none;/)
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s+\.share-carousel \.share-slide \{ animation: none/)
   assert.doesNotMatch(css, /share-reveal[^;{}]*infinite/)
+})
+
+function carouselHarness(reduce = false) {
+  const listeners = {}
+  const bind = key => (type, handler) => { listeners[key + ':' + type] = handler }
+  let current = 0
+  let focused = false
+  let pending
+  let inView
+  const choices = [0, 1, 2].map(i => ({
+    get checked() { return current === i }, set checked(value) { if (value) current = i }
+  }))
+  const rotation = { dataset: { pause: 'Pause', resume: 'Resume' }, textContent: 'Pause', addEventListener: bind('rotation') }
+  const motion = { matches: reduce, addEventListener: bind('motion') }
+  const carousel = {
+    matches: sel => sel === ':focus-within' && focused, querySelectorAll: () => choices,
+    querySelector: () => rotation, addEventListener: bind('carousel')
+  }
+  const document = { hidden: false, querySelector: () => carousel, addEventListener: bind('document') }
+  const ClassicObserver = class {
+    constructor(callback, options) { inView = callback; assert.equal(options.threshold, 0.2) }
+    observe(target) { assert.equal(target, carousel) }
+  }
+  runInNewContext(readFileSync(new URL('./share-carousel.js', page), 'utf8'), {
+    document, CSS: { supports: () => true }, matchMedia: () => motion, window: { IntersectionObserver: ClassicObserver },
+    IntersectionObserver: ClassicObserver, queueMicrotask: fn => fn(),
+    clearTimeout: () => { pending = undefined },
+    setTimeout: (fn, interval) => { pending = fn; assert.equal(interval, 6000) }
+  })
+  return {
+    current: () => current, rotation,
+    tick: () => { const callback = pending; pending = undefined; callback?.() },
+    onScreen: ratio => inView([{ intersectionRatio: ratio }]),
+    hover: value => listeners['carousel:pointer' + (value ? 'enter' : 'leave')]({ pointerType: 'mouse' }),
+    focus: value => { focused = value; listeners['carousel:focus' + (value ? 'in' : 'out')]() },
+    pause: () => listeners['rotation:click'](),
+    visible: value => { document.hidden = !value; listeners['document:visibilitychange']() },
+    reduce: value => { motion.matches = value; listeners['motion:change']() },
+    manual: index => { choices[index].checked = true; listeners['carousel:change']() }
+  }
+}
+
+test('轮播计时、手动选择、悬停、键盘焦点和页面不可见不会竞争', () => {
+  const view = carouselHarness()
+  assert.equal(view.rotation.hidden, false)
+  const at = index => assert.equal(view.current(), index)
+  view.tick(); at(0)
+  view.onScreen(0.1); view.tick(); at(0)
+  view.onScreen(0.7); view.tick(); at(1)
+  view.hover(true); view.tick(); at(1)
+  view.manual(2); view.tick(); at(2)
+  view.focus(true); view.hover(false); view.tick(); at(2)
+  view.focus(false); view.tick(); at(0)
+  view.visible(false); view.tick(); at(0)
+  view.visible(true); view.tick(); at(1)
+  view.pause(); assert.equal(view.rotation.textContent, 'Resume')
+  view.hover(true); view.hover(false); view.tick(); at(1)
+  view.pause(); assert.equal(view.rotation.textContent, 'Pause')
+  view.tick(); at(2)
+  view.onScreen(0); view.tick(); at(2)
+})
+
+test('系统减少动态效果时保持内容可操作，但不会启动轮播', () => {
+  const view = carouselHarness(true)
+  view.onScreen(1)
+  assert.equal(view.rotation.hidden, true)
+  view.manual(1); view.tick()
+  assert.equal(view.current(), 1)
+  view.reduce(false); view.tick()
+  assert.equal(view.rotation.hidden, false)
+  assert.equal(view.current(), 2)
+  view.reduce(true); view.tick()
+  assert.equal(view.current(), 2)
 })

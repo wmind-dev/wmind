@@ -6,25 +6,25 @@
   <title>Self-host Wmind on Linux · Docker, Compose and systemd</title>
   <meta name="description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
   <meta name="theme-color" content="#ffffff">
-  <link rel="canonical" href="https://woliubang256.github.io/wmind/en/deploy.html">
-  <link rel="alternate" hreflang="zh-CN" href="https://woliubang256.github.io/wmind/deploy.html">
-  <link rel="alternate" hreflang="en" href="https://woliubang256.github.io/wmind/en/deploy.html">
-  <link rel="alternate" hreflang="x-default" href="https://woliubang256.github.io/wmind/deploy.html">
+  <link rel="canonical" href="https://getwmind.github.io/en/deploy.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://getwmind.github.io/deploy.html">
+  <link rel="alternate" hreflang="en" href="https://getwmind.github.io/en/deploy.html">
+  <link rel="alternate" hreflang="x-default" href="https://getwmind.github.io/deploy.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Wmind">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
-  <meta property="og:url" content="https://woliubang256.github.io/wmind/en/deploy.html">
+  <meta property="og:url" content="https://getwmind.github.io/en/deploy.html">
   <meta property="og:title" content="Self-host Wmind on Linux · Docker, Compose and systemd">
   <meta property="og:description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
-  <meta property="og:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta property="og:image" content="https://getwmind.github.io/assets/editor.webp">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="Wmind editor showing a project plan with six branches">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Self-host Wmind on Linux · Docker, Compose and systemd">
   <meta name="twitter:description" content="Run Wmind with Docker Compose, standalone Docker containers or Linux binaries. Set up SQLite or PostgreSQL, configure HTTPS, back up your data and upgrade safely.">
-  <meta name="twitter:image" content="https://woliubang256.github.io/wmind/assets/editor.webp">
+  <meta name="twitter:image" content="https://getwmind.github.io/assets/editor.webp">
   <meta name="twitter:image:alt" content="Wmind editor showing a project plan with six branches">
   <link rel="icon" type="image/webp" href="../assets/wmind.webp">
   <link rel="stylesheet" href="../style.css">
@@ -33,20 +33,20 @@
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
   <header class="wrap">
-    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
+    <a class="brand" href="./"><img src="../assets/wmind.webp" alt="" width="40" height="40">Wmind</a>
     <nav aria-label="Main navigation">
       <a href="./">Features</a>
       <a href="./guide.html">Guide</a>
       <a href="./deploy.html" aria-current="page">Self-host</a>
     </nav>
-    <a class="github" href="https://github.com/woliubang256/wmind" aria-label="Source on GitHub">
+    <a class="github" href="https://github.com/getwmind/wmind" aria-label="Source on GitHub">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
         <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
       </svg>
       <span>GitHub</span>
     </a>
     <a class="language" lang="zh-CN" hreflang="zh-CN" href="../deploy.html">中文</a>
-    <a class="get" href="./index.html#download">Download</a>
+    <a class="get" href="./#download">Download</a>
   </header>
 
   <main class="wrap manual" id="main">
@@ -67,8 +67,8 @@
       <aside>Choose just one method for a fresh installation. Check that the example ports, paths, network and service names are free. The bundled Compose files use project <code>wmind</code> by default: run <code>docker compose ls -a</code> first to avoid reusing another instance. For an existing installation, go to <a href="#upgrade">upgrades</a>.</aside>
       <section id="package">
         <h2>Downloads and checksums</h2>
-        <p>These instructions apply to <a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.3">server v1.3.3</a>. The archive includes the Linux binary, Web assets and deployment configuration. GitHub Pages can host this website, not the server.</p>
-        <div class="packages"><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.3/wmind-v1.3.3-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.3/wmind-v1.3.3-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/woliubang256/wmind/releases/download/v1.3.3/SHA256SUMS">SHA256SUMS</a></div>
+        <p>These instructions apply to <a href="https://github.com/getwmind/wmind/releases/tag/v1.3.3">server v1.3.3</a>. The archive includes the Linux binary, Web assets and deployment configuration. GitHub Pages can host this website, not the server.</p>
+        <div class="packages"><a href="https://github.com/getwmind/wmind/releases/download/v1.3.3/wmind-v1.3.3-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.3/wmind-v1.3.3-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.3/SHA256SUMS">SHA256SUMS</a></div>
         <p>Put the selected archive and checksum file in the same empty directory. The script chooses an archive for the host architecture and does not unpack it if verification fails.</p>
         <pre><code>(
   set -eu
@@ -123,6 +123,7 @@ docker compose -f docker-compose.postgres.yml ps</code></pre></details>
   } &gt; api.env
 )
 ${EDITOR:-vi} api.env</code></pre>
+        <p>The v1.3.3 images and the Compose files shipped with that release still use <code>ghcr.io/woliubang256/</code>. Do not substitute the new GitHub owner in these pinned commands. For later versions, use the image names listed in that release’s deployment package.</p>
         <pre><code>(
   set -eu
   api=ghcr.io/woliubang256/wmind-api:v1.3.3
@@ -242,7 +243,7 @@ curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
         <p>Compose uses the <code>data</code> volume for SQLite, the Docker CLI uses <code>wmind-run-data</code>, and the binary uses <code>/var/lib/wmind</code>. PostgreSQL uses the <code>pgdata</code> and <code>uploads</code> volumes. Do not copy the main SQLite file from a running server or run <code>docker compose down -v</code> during upgrades.</p>
         <ol><li>Run and verify a manual backup in Site settings → Backup and restore before enabling scheduled backups. You can use independent S3 or WebDAV storage.</li><li>Keep encrypted copies of environment files and active keys, and record the server version and database type. The ZIP does not include the keys. Never store backups inside the public Web root.</li><li>Rehearse on an isolated instance with the same database type, migration version, and original encryption key. Restoring overwrites the target and revokes sessions, so run the preflight and inspect maps and images afterwards.</li></ol>
         <aside>Replacing an independently mounted <code>/data/uploads</code> directory may fail during restore. Keep independent database and upload-volume backups, especially with PostgreSQL. The administrative ZIP and command-line backup formats are not interchangeable.</aside>
-        <p>See the <a href="https://github.com/woliubang256/wmind/blob/main/docs/admin-backup.md">backup and restore reference</a> (Chinese).</p>
+        <p>See the <a href="https://github.com/getwmind/wmind/blob/main/docs/admin-backup.md">backup and restore reference</a> (Chinese).</p>
       </section>
       <section id="upgrade">
         <h2>Upgrades and troubleshooting</h2>
@@ -254,11 +255,11 @@ curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
   </main>
 
   <footer class="wrap">
-    <a class="brand" href="./index.html"><img src="../assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
-    <a href="https://github.com/woliubang256/wmind/blob/main/LICENSE">MIT license</a>
+    <a class="brand" href="./"><img src="../assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
+    <a href="https://github.com/getwmind/wmind/blob/main/LICENSE">MIT license</a>
     <a href="./guide.html">Guide</a>
     <a href="./deploy.html">Self-host</a>
-    <a href="https://github.com/woliubang256/wmind/issues">Report an issue</a>
+    <a href="https://github.com/getwmind/wmind/issues">Report an issue</a>
     <a href="#top">Back to top ↑</a>
   </footer>
 </body>
