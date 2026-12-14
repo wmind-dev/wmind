@@ -4,32 +4,33 @@
 
 ## 版本与发布
 
-正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署时在 `deploy/.env` 设置 `WMIND_VERSION=v1.3.3` 可固定版本；留为 `latest` 则拉取最新正式镜像。源码本地构建使用 `docker compose up -d --build`。
+正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署用发行包中的固定版本和镜像所有者。旧版 v1.3.3 保留已发布的 `ghcr.io/woliubang256` 镜像，迁移后的发行在 `ghcr.io/getwmind` 发布；不要假定两边同一标签都存在。源码本地构建可运行 `WMIND_IMAGE_OWNER=getwmind WMIND_VERSION=dev docker compose up -d --build`，避免覆盖正式本机镜像标签。
 
-[静态官网](../website/README.md)由独立的 Pages 工作流部署，只有 `main` 上官网静态文件或该工作流的变更以及手动选择 `main` 才触发。普通提交和 PR 不触发正式版本发布。Web 应用与服务端由 `vX.Y.Z` 标签执行完整校验，发布页包含按版本整理的更新日志、Linux amd64/arm64 部署压缩包、SHA256SUMS，以及对应的 GHCR API/Web 多架构镜像。压缩包只包含二进制、静态前端、示例配置与部署脚本，使用方式见包内 RELEASE.md；解压前可执行 `sha256sum -c SHA256SUMS` 校验。
+[静态官网](../website/README.md)部署自组织根站点仓库 `getwmind/getwmind.github.io`，该仓库只读检出本仓 `main` 的公开静态源。本仓 Pages 相关工作流只跑校验，不再部署项目路径。普通提交和 PR 不触发正式版本发布。Web 应用与服务端由 `vX.Y.Z` 标签执行完整校验，发布页包含按版本整理的更新日志、Linux amd64/arm64 部署压缩包、SHA256SUMS，以及对应的 GHCR API/Web 多架构镜像。压缩包只包含二进制、静态前端、示例配置与部署脚本，使用方式见包内 RELEASE.md；解压前可执行 `sha256sum -c SHA256SUMS` 校验。
 
 桌面端由独立的 `desktop-vX.Y.Z` 标签触发 Desktop release，生成三端安装包、更新归档与六个平台的签名更新清单。`v*` 工作流中的 Desktop client 作业只构建验证，上传到 Actions 的 artifact 不会更新桌面下载页或应用内更新。涉及桌面功能的发布需要两条工作流都成功；先同步 `desktop/mygo.json` 的版本和 `desktop/CHANGELOG.md`，再将两个标签指向同一版本代码提交。补发漏掉的桌面版时沿用已发布版本与代码提交，不重复升版。
 
 Android 由 `mobile-vX.Y.Z` 标签触发签名构建，**只上传 Actions 产物，不自动创建 Release**。标签不会触发 iOS；只有手动运行且明确选择 `build_ios` 才构建 iOS。详见[移动端构建指南](./mobile-build.md)。
 
-以下以 1.3.2 升至 1.3.3 为例。只在获准发布时操作；若版本已经调整，不再执行 `version:next`。
+下例用于下一次明确获准发布的版本，已发布的标签不重复执行。若版本已经调整，不再执行 `version:next`。
 
 ```bash
 npm run version:next          # 同步 VERSION 和两个 package.json，不自动提交或打标签
-npm run version:check -- v1.3.3
+tag=$(node scripts/release.mjs version)
+npm run version:check -- "$tag"
 # 整理桌面版本与两份日志后校验输出：
-node scripts/release.mjs changelog v1.3.3 release/CHANGELOG.md
+node scripts/release.mjs changelog "$tag" release/CHANGELOG.md
 npm run test:release
 # 版本提交已在远端 main 且已通过检查时，三个标签指向同一提交：
 sha=$(git log -1 --format=%H -- VERSION)
 git merge-base --is-ancestor "$sha" origin/main
-git tag -a v1.3.3 "$sha" -m "Wmind v1.3.3"
-git tag -a desktop-v1.3.3 "$sha" -m "Wmind 桌面版 1.3.3"
-git tag -a mobile-v1.3.3 "$sha" -m "Wmind Android 1.3.3"
-git push --atomic origin refs/tags/v1.3.3 refs/tags/desktop-v1.3.3 refs/tags/mobile-v1.3.3
+git tag -a "$tag" "$sha" -m "Wmind $tag"
+git tag -a "desktop-$tag" "$sha" -m "Wmind 桌面版 $tag"
+git tag -a "mobile-$tag" "$sha" -m "Wmind Android $tag"
+git push --atomic origin "refs/tags/$tag" "refs/tags/desktop-$tag" "refs/tags/mobile-$tag"
 ```
 
-下载已签名的 Android 产物，核对包名、版本、三份 APK 的签名证书、架构和 `SHA256SUMS`。在 `mobile-v1.3.3` 创建正式发布，上传 `Wmind-1.3.3-android-arm64-v8a.apk`、`Wmind-1.3.3-android-armeabi-v7a.apk`、`Wmind-1.3.3-android-release.apk` 和 `SHA256SUMS`，不要将其设为 Latest。核实三端公开附件后再单独提交官网中英文页面的版本和回退下载链接；请勿提前把尚未发布的地址部署到 Pages。
+下载已签名的 Android 产物，核对包名、版本、三份 APK 的签名证书、架构和 `SHA256SUMS`，迁移后尤其要核实 versionCode 大于已发布包。在对应 `mobile-vX.Y.Z` 创建正式发布，上传两个 ARM 分包、通用包和 `SHA256SUMS`，不要将其设为 Latest。核实三端公开附件后再单独提交官网中英文页面的版本和回退下载链接；请勿提前把尚未发布的地址部署到 Pages。
 
 版本按十进制进位：`1.0.8 → 1.0.9 → 1.1.0`，`1.9.9 → 2.0.0`。只有所有校验、压缩包和镜像都成功后才创建正式 Release；失败时修复问题并跟进流水线，不把仅创建标签当成已发布。
 
@@ -42,6 +43,16 @@ git push --atomic origin refs/tags/v1.3.3 refs/tags/desktop-v1.3.3 refs/tags/mob
 CI 在依赖安装和构建前校验整理稿；缺稿、版本错误、未知或空分类、完全重复的条目、占位和原样提交记录会阻止发布，不回退到 Git 历史，也不调用站点 AI。语义重复和描述准确性仍须发布前审阅，脚本校验不能替代整理。发布页、日志附件和包内 CHANGELOG.md 共用生成结果，打包前还会拒绝过期日志。
 
 仅调整现有 Release 页面正文时，不移动版本标签或替换附件；旧包内日志保持原样，待下次正式发布再统一更新，避免破坏已发布校验和。
+
+### 仓库迁移的兼容性
+
+源码和下载入口使用 [getwmind/wmind](https://github.com/getwmind/wmind)，官网使用 [getwmind.github.io](https://getwmind.github.io/)。现有本机克隆可主动更换地址：
+
+```bash
+git remote set-url origin https://github.com/getwmind/wmind.git
+```
+
+保留旧仓的 GitHub 重定向，不在旧命名空间重建同名仓库。Go 的包导入路径及链接时版本符号保留原前缀；它们不是联网下载地址。也不要为迁移更换 app ID、APK 签名、桌面更新公钥或修改已发布附件。Android 旧版如果不能自动识别新地址，用新仓的未来同签名正式包覆盖安装，不卸载；桌面旧版无法更新时亦从新仓下载对应安装包。
 
 ## 常用命令
 

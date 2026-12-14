@@ -6,7 +6,7 @@ import { findUpdate, period, updateChecker } from '../src/updates';
 function release(version: string) {
   const tag = 'mobile-v' + version;
   const name = 'Wmind-' + version + '-android-release.apk';
-  const url = 'https://github.com/woliubang256/wmind/releases/download/' + tag + '/' + name;
+  const url = 'https://github.com/getwmind/wmind/releases/download/' + tag + '/' + name;
   return { tag_name: tag, draft: false, prerelease: false,
     assets: [{ name, size: 94000000, state: 'uploaded', browser_download_url: url }] };
 }
@@ -52,7 +52,7 @@ test('accept only a higher stable release and an exact uploaded APK from this re
 test('startup/foreground checks are throttled and manual taps coalesce', async () => {
   let calls = 0, clock = 0;
   const check = updateChecker('1.3.0', async url => {
-    assert.equal(url, 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=100');
+    assert.equal(url, 'https://api.github.com/repos/getwmind/wmind/releases?per_page=100');
     calls++;
     return { ok: true, json: async () => [release('1.3.1')] };
   }, () => clock);
@@ -103,9 +103,18 @@ test('Android release chooses the exact uploaded split for the device, else a co
   assert.equal(chosen(['arm64-v8a']), universal.browser_download_url);
   row.assets = [universal, arm64];
   const check = updateChecker('1.3.0', async (url, opts) => {
-    assert.equal(url, 'https://api.github.com/repos/woliubang256/wmind/releases?per_page=100');
+    assert.equal(url, 'https://api.github.com/repos/getwmind/wmind/releases?per_page=100');
     assert.ok(!JSON.stringify(opts).includes('arm64'));
     return { ok: true, json: async () => [row, release('1.5.0')] };
   }, Date.now, 1000, ['arm64-v8a']);
   assert.equal((await check())?.url, arm64.browser_download_url);
+});
+
+test('organization updates reject the old repository URL even when GitHub redirects it', () => {
+  const canonical = release('1.3.3');
+  const alternate = { ...canonical, assets: canonical.assets.map(asset => ({
+    ...asset, browser_download_url: asset.browser_download_url.replace('getwmind/', 'woliubang256/'),
+  })) };
+  assert.equal(findUpdate([alternate], '1.3.2'), null);
+  assert.equal(findUpdate([canonical], '1.3.2')?.url, canonical.assets[0].browser_download_url);
 });

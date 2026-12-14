@@ -135,12 +135,13 @@ export function stagePackage(root, destination, tag, binary, notes) {
     writeFileSync(join(destination, 'deploy', file), compose);
   }
   writeFileSync(join(destination, 'deploy/.env.example'), readFileSync(join(root, 'deploy/.env.example'), 'utf8')
-    .replace(/^WMIND_VERSION=.*$/m, `WMIND_VERSION=${tag}`));
+    .replace(/^WMIND_VERSION=.*$/m, `WMIND_VERSION=${tag}`)
+    .replace(/^WMIND_IMAGE_OWNER=.*$/m, 'WMIND_IMAGE_OWNER=getwmind'));
   writeFileSync(join(destination, 'RELEASE.md'), `# wmind ${tag}\n\n` +
     `本包包含 Linux 服务二进制、静态前端和 Docker 部署配置。迁移已嵌入二进制，无需另行安装。\n\n` +
     `## Docker 部署\n\n在 deploy/ 中将 .env.example 复制为 .env，设置随机 JWT 密钥和管理员密码，然后执行：\n\n` +
     '```sh\ndocker compose pull\ndocker compose up -d\n```\n\n' +
-    `PostgreSQL 使用 docker compose -f docker-compose.postgres.yml。默认固定 ${tag}；私有 GHCR 镜像需先 docker login ghcr.io。\n\n` +
+    `PostgreSQL 使用 docker compose -f docker-compose.postgres.yml。默认固定 ${tag} 与 ghcr.io/getwmind 组织镜像；私有 GHCR 镜像需先 docker login ghcr.io。\n\n` +
     `## 二进制部署\n\n在 backend/ 中将 .env.example 复制为 .env，设置 WMIND_ENV=production、JWT 密钥和管理员密码，然后运行 ./wmind-server。\n\n` +
     `将 web/dist 交由静态文件服务器托管，SPA 回退到 index.html，/api/ 和 /uploads/ 代理到服务的 8080 端口。deploy/nginx.conf 是容器网络示例，独立部署需修改 root 和 api 上游地址。\n\n` +
     `访问 /api/v1/health/ready 检查就绪；/api/v1/site/config 的 version 应为 ${tag}。升级前备份数据库、上传文件和稳定的加密密钥。\n`);

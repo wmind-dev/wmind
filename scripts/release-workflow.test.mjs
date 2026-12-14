@@ -77,8 +77,8 @@ test('两个固定镜像构建成功后才晋升 latest，最后创建正式 Rel
   for (const name of ['api', 'web']) {
     const command = commands.find(line => line.includes(`wmind-${name}:latest`));
     assert.ok(command, `${name} 缺少 latest 晋升`);
-    assert.ok(command.includes(`--tag "ghcr.io/woliubang256/wmind-${name}:latest"`));
-    assert.ok(command.includes(`"ghcr.io/woliubang256/wmind-${name}:$GITHUB_REF_NAME"`), `${name} 必须从同标签固定镜像晋升`);
+    assert.ok(command.includes(`--tag "ghcr.io/getwmind/wmind-${name}:latest"`));
+    assert.ok(command.includes(`"ghcr.io/getwmind/wmind-${name}:$GITHUB_REF_NAME"`), `${name} 必须从同标签固定镜像晋升`);
   }
 });
 
@@ -142,4 +142,30 @@ test('媒体部署冒烟只公开合法头像，已落盘私有及未知PNG匿�
   assert.match(sqlite, /for name in "\$private_image" "\$unknown_image"/);
   assert.match(sqlite, /test "\$denied_status" = '404'/);
   assert.doesNotMatch(sqlite, /wmind-upload-probe|wmind-release-upload-smoke\.txt/);
+});
+
+test('组织迁移后主仓只校验官网；Android 发布没有扩大签名角色', () => {
+  const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  assert.match(pages, /node --test website\/site\.test\.mjs/);
+  assert.doesNotMatch(pages, /id-token: write|pages: write|upload-pages-artifact|deploy-pages/);
+  for (const file of ['mobile-build.yml', 'mobile-smoke.yml']) {
+    const workflow = readFileSync(new URL('../.github/workflows/' + file, import.meta.url), 'utf8');
+    assert.match(workflow, /github\.repository == 'getwmind\/wmind'/);
+    assert.match(workflow, /github\.actor == 'woliubang256'/);
+    assert.match(workflow, /github\.triggering_actor == 'woliubang256'/);
+    assert.doesNotMatch(workflow, /github\.repository_owner/);
+  }
+});
+
+test('组织镜像是新发行的默认位置；公开的 1.3.3 样例仍成对使用旧固定标签', () => {
+  const config = JSON.parse(readFileSync(new URL('../desktop/mygo.json', import.meta.url), 'utf8'));
+  assert.equal(config.updates.github, 'getwmind/wmind');
+  assert.equal(config.updates.tagPrefix, 'desktop-v');
+  for (const file of ['docker-compose.yml', 'docker-compose.postgres.yml']) {
+    const compose = readFileSync(new URL('../deploy/' + file, import.meta.url), 'utf8');
+    for (const part of ['api', 'web']) assert.ok(compose.includes('ghcr.io/${WMIND_IMAGE_OWNER:-getwmind}/wmind-' + part + ':${WMIND_VERSION:-latest}'));
+  }
+  const sample = readFileSync(new URL('../deploy/.env.example', import.meta.url), 'utf8');
+  assert.match(sample, /^WMIND_IMAGE_OWNER=woliubang256$/m);
+  assert.match(sample, /^WMIND_VERSION=v1\.3\.3$/m);
 });

@@ -246,8 +246,8 @@ class SigningTests(unittest.TestCase):
     def test_secrets_never_passed_to_build_or_checkout(self):
         self.assertNotIn("pull_request", self.workflow)
         self.assertNotIn("checkout@", self.signing_job)
-        self.assertIn("github.actor == github.repository_owner", self.workflow)
-        self.assertIn("github.triggering_actor == github.repository_owner", self.workflow)
+        self.assertIn("github.actor == 'woliubang256'", self.workflow)
+        self.assertIn("github.triggering_actor == 'woliubang256'", self.workflow)
         self.assertEqual(self.workflow.count("secrets."), 4)
         step = self.signing_job.split("- name: Sign with")[1].split("- name: Verify")[0]
         self.assertEqual(step.count("secrets.WMIND_ANDROID_"), 4)

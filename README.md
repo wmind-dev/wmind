@@ -2,7 +2,7 @@
 
 免费开源的思维导图工具。桌面版和 Android 版可离线编辑，也可以连接自己的服务器，在浏览器、电脑和手机间同步。
 
-[中文官网](https://woliubang256.github.io/wmind/) · [English website](https://woliubang256.github.io/wmind/en/) · [下载桌面版](#下载桌面版) · [下载 Android 版](#下载-android-版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
+[中文官网](https://getwmind.github.io/) · [English website](https://getwmind.github.io/en/) · [下载桌面版](#下载桌面版) · [下载 Android 版](#下载-android-版) · [快速部署](#部署) · [使用手册](./docs/10-用户使用手册.md) · [部署指南](./docs/07-部署与运维.md) · [开发文档](./docs/README.md)
 
 ## 选择版本
 
@@ -35,7 +35,7 @@ AI 功能默认关闭，在「网站设置 → AI」配置 OpenAI 兼容 Provide
 
 ## 下载桌面版
 
-在 [桌面版 1.3.3](https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.3) 下载对应安装包：
+在 [桌面版 1.3.3](https://github.com/getwmind/wmind/releases/tag/desktop-v1.3.3) 下载对应安装包：
 
 | 平台 | 安装包 |
 | --- | --- |
@@ -49,9 +49,9 @@ Linux 版依赖系统 WebView：`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 
 ## 下载 Android 版
 
-[Android 1.3.3](https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.3) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/SHA256SUMS)。
+[Android 1.3.3](https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.3) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.3/SHA256SUMS)。
 
-从 1.3.2 升级时请覆盖安装同签名的 APK，不要先卸载。1.3.3 起可在「设置 → 软件更新」查看更新内容、下载并交由系统确认安装。详见[移动端指南](./mobile/README.md)，本次不发布 iOS 安装包。
+从旧版升级时请覆盖安装同签名的 APK，不要先卸载。储存在旧仓地址的 Android 版本（包括原 1.3.3）可能无法发现迁移后的新版；有新版时请从[官网](https://getwmind.github.io/#mobile)或[新仓 Releases](https://github.com/getwmind/wmind/releases)下载并校验。迁移后的构建会在「设置 → 软件更新」查询新仓。详见[移动端指南](./mobile/README.md)，本次不发布 iOS 安装包。
 
 ## 界面预览
 
@@ -134,14 +134,16 @@ node scripts/build-desktop.mjs --skip-frontend       # 只重新编译 Go 侧
 
 ### 部署
 
-从 [服务端 v1.3.3](https://github.com/woliubang256/wmind/releases/tag/v1.3.3) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级请保留原有配置和数据卷，不要重建 `.env`。
+从 [服务端 v1.3.3](https://github.com/getwmind/wmind/releases/tag/v1.3.3) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级请保留原有配置和数据卷，不要重建 `.env`。
 
 ```bash
 cd deploy
-cp .env.example .env          # 仅首次部署；编辑后确认 WMIND_VERSION=v1.3.3
+cp .env.example .env          # 仅首次部署；确认沿用部署包中的镜像所有者和固定版本
 docker compose pull           # 拉取发布镜像（私有包需先 docker login ghcr.io）
 docker compose up -d --no-build # 默认 SQLite，两个容器
 ```
+
+**镜像迁移说明：** 服务端 v1.3.3 已发布的 API/Web 镜像仍在 `ghcr.io/woliubang256`，请使用该版部署包或已验证的同版旧镜像。新版本才使用 `ghcr.io/getwmind`；升级前同时核对 API/Web 标签，不要将旧配置直接改成新命名空间的 `latest`。
 
 需要 PostgreSQL 时换一套编排：
 

@@ -7,7 +7,7 @@ services:
       dockerfile: deploy/Dockerfile.backend
       args:
         VERSION: ${WMIND_VERSION:-dev}
-    image: ghcr.io/woliubang256/wmind-api:${WMIND_VERSION:-latest}
+    image: ghcr.io/${WMIND_IMAGE_OWNER:-getwmind}/wmind-api:${WMIND_VERSION:-latest}
     restart: unless-stopped
     environment:
       WMIND_ENV: production
@@ -37,7 +37,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
-    image: ghcr.io/woliubang256/wmind-web:${WMIND_VERSION:-latest}
+    image: ghcr.io/${WMIND_IMAGE_OWNER:-getwmind}/wmind-web:${WMIND_VERSION:-latest}
     restart: unless-stopped
     depends_on: [api]
     ports:

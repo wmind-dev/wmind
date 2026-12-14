@@ -2,6 +2,7 @@ name: Mobile packages
 
 # All platforms read VERSION. Only mobile-vX.Y.Z triggers mobile tag builds.
 # Keep this one integration branch while testing before merging to main.
+# An organization is not an actor; preserve the existing maintainer-only signing gate.
 on:
   push:
     branches: ['feat/mobile-native']
@@ -30,9 +31,9 @@ jobs:
   check:
     name: Check root VERSION, native config and tests
     if: >-
-      github.repository == 'woliubang256/wmind' &&
-      github.actor == github.repository_owner &&
-      github.triggering_actor == github.repository_owner &&
+      github.repository == 'getwmind/wmind' &&
+      github.actor == 'woliubang256' &&
+      github.triggering_actor == 'woliubang256' &&
       github.event.deleted != true &&
       (github.ref == 'refs/heads/feat/mobile-native' ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -112,7 +113,7 @@ jobs:
   sign:
     name: Sign and verify Android release
     needs: [check, android]
-    if: github.triggering_actor == github.repository_owner
+    if: github.triggering_actor == 'woliubang256'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -240,7 +241,7 @@ jobs:
   ios:
     name: Build unsigned iPhone IPA (manual opt-in only)
     needs: check
-    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true && github.triggering_actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true && github.triggering_actor == 'woliubang256'
     runs-on: macos-26
     timeout-minutes: 75
     steps:

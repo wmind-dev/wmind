@@ -17,9 +17,9 @@
 
 ## 触发与版本
 
-- 工作流只接受原仓库所有者发起或重新运行的构建，不响应 PR。集成期推送 `feat/mobile-native` 自动打包；稳定后可删除此分支触发及相应白名单，仅保留标签和手动触发。
+- 组织仓库 [getwmind/wmind](https://github.com/getwmind/wmind) 的移动工作流只接受原维护者 `woliubang256` 发起或重跑的构建，不响应 PR。组织名称不是运行操作者；若需委托其他发布者，先明确授权，再更新工作流的操作者门禁。集成期推送 `feat/mobile-native` 自动打包；稳定后可删除此分支触发及相应白名单，仅保留标签和手动触发。
 - **版本跟随仓库根 `VERSION`。** `node scripts/release.mjs version` 核对主版本、根目录与 Web 的包元数据。标签须为 `mobile-v<根版本>`，Expo 动态配置、Android `versionName`、iOS `CFBundleShortVersionString` 和文件名中的版本均与主版本相同。移动打包不另存或回写版本。
-- 两个平台使用相同的应用标识 `app.wmind.mobile`。Android `versionCode` 和 iOS `CFBundleVersion` 使用本工作流的递增运行序号 `github.run_number`（`WMIND_BUILD_NUMBER`）。同一运行的重试沿用原号；需要更高构建号时请发起新运行。迁移或重建工作流前，先核对已发布的最大构建号，避免新安装包无法覆盖旧版本。
+- 两个平台使用相同的应用标识 `app.wmind.mobile`。Android `versionCode` 和 iOS `CFBundleVersion` 使用本工作流的递增运行序号 `github.run_number`（`WMIND_BUILD_NUMBER`）。同一运行的重试沿用原号；需要更高构建号时请发起新运行。迁移或重建工作流前，先核对已发布的最大构建号，避免新安装包无法覆盖旧版本。迁移后的首个正式版尤其应核对其 versionCode 大于已安装的旧 APK，再上传 Release。1.3.3 及更旧的更新器可能仍只认旧仓的附件地址；可从新仓下载同签名的新包覆盖安装。
 - [手动运行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)要求工作流已存在于仓库默认分支，可选择 `main`、上述集成分支或匹配的移动标签。移动端不改根 `VERSION`、`v*` 或 `desktop-v*` 的发布逻辑。
 
 ## Android 正式签名
