@@ -83,11 +83,13 @@ export async function refreshSession(): Promise<AuthSession | null> {
   const generation = sessionGeneration;
   const pending = (async () => {
     try {
-      const session = await apiRequest<AuthSession>('/auth/refresh', {
-        method: 'POST',
-        auth: false,
-        retryAuth: false,
-      });
+      const refresh = () => generation === sessionGeneration
+        ? apiRequest<AuthSession>('/auth/refresh', { method: 'POST', auth: false, retryAuth: false })
+        : null;
+      // Cookie rotation is shared by all web tabs on this origin. Wait for the
+      // previous response so fetch uses its new Cookie, not an already spent one.
+      const locks = !desktopRuntime && typeof navigator !== 'undefined' ? navigator.locks : undefined;
+      const session = await (locks?.request ? locks.request('wmind:cookie-refresh', refresh) : refresh());
       if (generation !== sessionGeneration) return null;
       if (typeof session?.accessToken !== 'string' || session.accessToken.length === 0
         || typeof session.user?.uid !== 'string' || session.user.uid.length === 0) {

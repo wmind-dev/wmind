@@ -271,3 +271,42 @@ describe('apiRequest', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
+
+describe('cross-tab refresh', () => {
+  it('waits for the origin lock without sending an extra same-tab request', async () => {
+    let release!: () => void;
+    const blocker = new Promise<void>(resolve => { release = resolve; });
+    const request = vi.fn(async (_name: string, task: () => Promise<unknown>) => {
+      await blocker;
+      return task();
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+    const fetchMock = vi.fn().mockResolvedValue(json(200, { data: session('rotated') }));
+    vi.stubGlobal('fetch', fetchMock);
+    const a = refreshSession();
+    const b = refreshSession();
+    try {
+      expect(request).toHaveBeenCalledExactlyOnceWith('wmind:cookie-refresh', expect.any(Function));
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { release(); }
+    await expect(Promise.all([a, b])).resolves.toEqual([session('rotated'), session('rotated')]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('does not use a stale queued refresh after local session state changes', async () => {
+    let release!: () => void;
+    const blocker = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal('navigator', { locks: { request: async (_: string, task: () => Promise<unknown>) => {
+      await blocker;
+      return task();
+    } } });
+    const fetchMock = vi.fn().mockResolvedValue(json(200, { data: session('stale') }));
+    vi.stubGlobal('fetch', fetchMock);
+    const refresh = refreshSession();
+    setAccessToken('new-login');
+    release();
+    await expect(refresh).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('new-login');
+  });
+});
