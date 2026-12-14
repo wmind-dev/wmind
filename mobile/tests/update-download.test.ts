@@ -104,6 +104,8 @@ test('abort before transfer or during an uncooperative download cannot leave ins
 test('missing or untrusted manifest never starts an APK transfer', async () => {
   const f = fixture();
   await assert.rejects(run({ ...item, manifest: null }, f.cache));
+  await assert.rejects(run({ ...item, manifest: { ...item.manifest!, url: 'https://example.org/SHA256SUMS' } }, f.cache));
+  await assert.rejects(run({ ...item, url: item.url.replace('https:', 'http:') }, f.cache));
   assert.equal(f.events.length, 0);
   await assert.rejects(run(item, { ...f.cache, readManifest: async () => '<html>not a manifest</html>' }));
   assert.ok(!f.events.includes('apk'));

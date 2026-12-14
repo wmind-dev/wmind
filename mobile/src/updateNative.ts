@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import type { Update } from './updates';
+import { apkName, type Update } from './updates';
 import { InvalidUpdate, prepareApk, type UpdateCache } from './updateDownload';
 
 type Installer = {
@@ -11,7 +11,6 @@ type Installer = {
 export const installer = Platform.OS === 'android' ? requireOptionalNativeModule<Installer>('WmindUpdater') : null;
 
 // Confine cleanup to our own cache. Never touch a user-chosen folder or document.
-const apkName = /^Wmind-\d+\.\d+\.\d+-android-(arm64-v8a|armeabi-v7a|release)\.apk$/;
 let active = false;
 export async function downloadUpdate(update: Update, cancel: AbortSignal, progress: (bytes: number) => void) {
   if (active || cancel.aborted || !installer || !apkName.test(update.name)) throw Error('Unavailable');

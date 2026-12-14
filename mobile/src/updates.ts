@@ -9,6 +9,15 @@ export type Update = Asset & {
 type JsonObject = Record<string, unknown>;
 const record = (v: unknown): v is JsonObject => typeof v === 'object' && v !== null;
 
+const releaseRoot = (version: string) => 'https://github.com/' + owner + '/releases/download/mobile-v' + version + '/';
+export const apkName = /^Wmind-(\d+\.\d+\.\d+)-android-(arm64-v8a|armeabi-v7a|release)\.apk$/;
+
+export function trustedDownload(update: Update) {
+  const prefix = releaseRoot(update.version);
+  return valid.test(update.version) && apkName.exec(update.name)?.[1] === update.version &&
+    update.url === prefix + update.name && update.manifest?.url === prefix + 'SHA256SUMS';
+}
+
 function uploaded(assets: unknown[], name: string, prefix: string, maximum: number) {
   const matching = assets.filter(record).filter(a => a.name === name);
   if (matching.length !== 1) return null;
@@ -41,7 +50,7 @@ export function findUpdate(releases: unknown, version: string, architectures: Ar
         || !row.tag_name.startsWith('mobile-v') || !Array.isArray(row.assets)) continue;
     const next = row.tag_name.slice(8);
     if (!newer(next, best?.version ?? version)) continue;
-    const prefix = 'https://github.com/' + owner + '/releases/download/' + row.tag_name + '/';
+    const prefix = releaseRoot(next);
     for (const suffix of suffixes) {
       const name = 'Wmind-' + next + '-android-' + suffix + '.apk';
       const apk = uploaded(row.assets, name, prefix, 256 * 1024 * 1024);

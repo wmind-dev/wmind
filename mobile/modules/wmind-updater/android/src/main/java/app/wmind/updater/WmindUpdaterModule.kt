@@ -29,6 +29,7 @@ class WmindUpdaterModule : Module() {
       if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
         activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.packageName)))
       }
+      null
     }
 
     AsyncFunction("install") { name: String, digest: String ->

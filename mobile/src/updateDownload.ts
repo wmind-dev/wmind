@@ -1,4 +1,4 @@
-import type { Update } from './updates';
+import { trustedDownload, type Update } from './updates';
 
 export class InvalidUpdate extends Error {}
 
@@ -27,7 +27,7 @@ export type UpdateCache = {
 export async function prepareApk(update: Update, cache: UpdateCache, signal: AbortSignal, progress: (bytes: number) => void) {
   const check = () => { if (signal.aborted) throw Error('Cancelled'); };
   check();
-  if (!update.manifest) throw new InvalidUpdate();
+  if (!update.manifest || !trustedDownload(update)) throw new InvalidUpdate();
   const digest = checksum(update, await cache.readManifest(update.manifest.url, signal));
   check();
   const ready = await cache.valid(update.size, digest);

@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
-import { updateChecker, type Update } from './updates';
 import Feather from '@expo/vector-icons/Feather';
-import { GlassAlert as Alert, useResponsive, useUI } from './ui';
+import { AISettings } from './ai/AISettings';
+import { BrandingLoader } from './BrandingLoader';
+import { BrandButton, Button, Panel, useUI, type Icon } from './ui';
 import { strings } from './strings';
+import { updateChecker, type Update } from './updates';
+import { InvalidUpdate } from './updateDownload';
+import { downloadUpdate, installer } from './updateNative';
 
 const version = nativeApplicationVersion;
 const check = Platform.OS === 'android' && version ? updateChecker(version, fetch, Date.now, 8500, supportedCpuArchitectures) : null;
 
+// Keep checks alive while editing. The settings sheet, unlike the check, is scoped to the library.
 export function useUpdateChip() {
-  const { lang, colors, s } = useUI();
-  const { width, fontScale } = useResponsive();
-  const t = strings[lang];
   const [update, show] = useState<Update | null>(null);
-  const [busy, flag] = useState(false);
   useEffect(() => {
     if (!check) return;
     let mounted = true;
@@ -29,31 +30,145 @@ export function useUpdateChip() {
     const state = AppState.addEventListener('change', status => { if (status === 'active') refresh(); });
     return () => { mounted = false; clearInterval(timer); state.remove(); };
   }, []);
-  if (!check) return null;
+  return <Settings update={update} show={show} />;
+}
+
+function Row({ icon, title, detail, action, testID, expanded }: {
+  icon: Icon; title: string; detail?: string; action: () => void; testID: string; expanded?: boolean;
+}) {
+  const { s, colors } = useUI();
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded }}
+    accessibilityLabel={[title, detail].filter(Boolean).join(', ')} onPress={action}
+    style={({ pressed }) => [s.row, { backgroundColor: pressed ? colors.pressed : colors.field,
+      borderRadius: 18, minHeight: 50, gap: 12, paddingHorizontal: 14, paddingVertical: 10 }]}>
+    <Feather name={icon} color={colors.accent} size={20} />
+    <Text style={[s.body, { flex: 1 }]}>{title}</Text>
+    {!!detail && <Text style={[s.label, { color: colors.accent, flexShrink: 1 }]}>{detail}</Text>}
+    <Feather name={expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'}
+      color={colors.dim} size={18} />
+  </Pressable>;
+}
+
+function Settings({ update, show }: { update: Update | null; show: (next: Update | null) => void }) {
+  const { lang, colors, s } = useUI();
+  const t = strings[lang];
+  const [page, navigate] = useState<'closed' | 'settings' | 'dismissing' | 'ai'>('closed');
+  const [expanded, expand] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
+  const close = () => navigate('closed');
+  const changed = update ? t.available + ' ' + update.version : '';
   async function manual() {
-    if (!check) return;
-    flag(true);
+    if (!check || status === 'checking') return;
+    setStatus('checking');
     try {
       const result = await check(true);
       show(result);
-      if (!result) return Alert.toast('Wmind ' + version + ' · ' + t.current);
-      Alert.alert(lang === 'zh' ? '升级到 Wmind ' + result.version + '？' : 'Update to Wmind ' + result.version + '?',
-        lang === 'zh' ? '当前版本 ' + version + '。将使用浏览器从 GitHub 下载安装包，安装前仍需你确认。'
-          : 'Current version: ' + version + '. Download from GitHub in your browser. Installation still requires your confirmation.', [
-          { text: t.later, style: 'cancel' },
-          { text: t.download, onPress: () => { void Linking.openURL(result.url).catch(() => Alert.alert(t.noDownload)); } },
-        ]);
-    } catch { Alert.alert(t.checkFailed, t.network); }
-    finally { flag(false); }
+      setStatus(result ? 'idle' : 'current');
+    } catch { setStatus('failed'); }
   }
-  const label = busy ? t.checking : update ? t.update + ' ' + update.version : t.checkUpdates;
-  const expanded = width / Math.max(fontScale, 1) >= 460;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ busy, disabled: busy }}
-    disabled={busy} onPress={manual} style={({ pressed }) => [s.row, { minWidth: 44, minHeight: 44, gap: 7,
-      justifyContent: 'center', paddingHorizontal: expanded ? 14 : 0, borderRadius: 24,
-      backgroundColor: pressed ? colors.pressed : update ? colors.tint : 'transparent' }]}>
-    <Feather name={update ? 'download-cloud' : 'refresh-cw'} color={update ? colors.accent : colors.ink} size={20} />
-    {expanded && <Text style={[s.label, { color: update ? colors.accent : colors.dim }]}>{label}</Text>}
-    {!expanded && update && <View style={{ position: 'absolute', right: 5, top: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />}
-  </Pressable>;
+
+  return <View>
+    <Button testID="settings" label={changed ? t.settings + ' · ' + changed : t.settings} icon="settings"
+      action={() => { expand(!!update); navigate('settings'); }} />
+    {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
+      top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
+    {(page === 'settings' || page === 'dismissing') && <Panel compact title={t.settings} close={close}
+      visible={page === 'settings'} onDismiss={() => { if (page === 'dismissing') navigate('ai'); }}>
+      <Row testID="settings-ai" title={t.aiSettings} icon="zap"
+        action={() => navigate(Platform.OS === 'ios' ? 'dismissing' : 'ai')} />
+      <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
+        expanded={expanded} action={() => expand(!expanded)} />
+      {expanded && <View style={[s.card, { gap: 12 }]}>
+        <View style={[s.row, { gap: 8 }]}>
+          <Text style={[s.small, { flex: 1 }]}>{t.installed} · Wmind {version ?? '—'}</Text>
+          {!!check && <Pressable testID="update-check" accessibilityRole="button" disabled={status === 'checking'}
+            accessibilityState={{ busy: status === 'checking' }} onPress={manual}
+            style={[s.row, { minHeight: 44, gap: 6, flexShrink: 1 }]}>
+            {status === 'checking' && <BrandingLoader size="inline" label={t.checking} />}
+            <Text style={[s.body, { color: colors.accent, flexShrink: 1 }]}>{status === 'checking' ? t.checking : t.checkUpdates}</Text>
+          </Pressable>}
+        </View>
+        {!check && <Text style={s.small}>{Platform.OS === 'ios' ? t.iosUpdate : t.noUpdater}</Text>}
+        {status === 'failed' && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{t.checkFailed}</Text>}
+        {!update && status === 'current' && <Text accessibilityLiveRegion="polite" style={s.body}>{t.current}</Text>}
+        {update && <Release key={[update.url, update.digest, update.size].join(':')} update={update} />}
+      </View>}
+    </Panel>}
+    {page === 'ai' && <AISettings close={close} />}
+  </View>;
+}
+
+type Notice = 'failedDownload' | 'failedCheck' | 'invalidPackage' | 'cannotInstall' | 'installPermission' | 'resumeInstall';
+
+function Release({ update }: { update: Update }) {
+  const { lang, s, colors } = useUI();
+  const t = strings[lang];
+  const [notice, explain] = useState<Notice>();
+  const [digest, remember] = useState<string>();
+  const [progress, report] = useState<number>();
+  const [busy, wait] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => { active.current?.abort(); }, []);
+
+  async function run() {
+    if (!installer || active.current) return;
+    const operation = active.current = new AbortController();
+    const { signal } = operation;
+    wait(true);
+    let hash = digest;
+    try {
+      if (notice === 'installPermission') {
+        await installer.openPermission();
+        explain('resumeInstall');
+        return;
+      }
+      explain(undefined);
+      if (!hash) {
+        report(0);
+        hash = await downloadUpdate(update, signal, bytes => {
+          if (!signal.aborted) report(Math.floor(bytes * 100 / update.size));
+        });
+        if (signal.aborted) return;
+        remember(hash);
+      }
+      report(undefined);
+      // A delayed transfer must never open the installer over another app.
+      if (signal.aborted || AppState.currentState !== 'active') return;
+      const result = await installer.install(update.name, hash);
+      if (result === 'permission') explain('installPermission');
+      else if (result === 'unavailable') explain('cannotInstall');
+      else if (result === 'invalid') {
+        remember(undefined);
+        explain('invalidPackage');
+      }
+    } catch (error) {
+      if (!signal.aborted) explain(hash ? 'cannotInstall' : error instanceof InvalidUpdate ? 'failedCheck' : 'failedDownload');
+    } finally {
+      active.current = null;
+      report(undefined);
+      wait(false);
+    }
+  }
+
+  const error = notice && notice !== 'installPermission' && notice !== 'resumeInstall';
+  const label = notice === 'installPermission' ? t.allowInstall : digest ? t.install :
+    t.downloadInstall + ' · ' + (update.size / 1048576).toFixed(1) + ' MB';
+  return <>
+    <Text style={s.body}>{t.whatsNew} · {update.version}</Text>
+    <Text style={s.small}>{update.notes.replace(/^#{1,6} +/gm, '').replace(/^[-*] +/gm, '• ') || t.noNotes}</Text>
+    {notice && <Text accessibilityLiveRegion="polite" style={[s.small, error && { color: colors.red }]}>{t[notice]}</Text>}
+    {!update.manifest || !installer
+      ? <Text style={[s.small, { color: colors.red }]}>{!update.manifest ? t.noChecksum : t.noUpdater}</Text>
+      : progress !== undefined ? <View style={[s.row, { gap: 8 }]}>
+        <View style={{ flex: 1, gap: 6 }} accessibilityRole="progressbar"
+          accessibilityLabel={t.downloading} accessibilityValue={{ min: 0, max: 100, now: progress }}>
+          <Text style={s.small}>{progress === 100 ? t.verifying : t.downloading + ' ' + progress + '%'}</Text>
+          <View style={{ height: 5, backgroundColor: colors.field, borderRadius: 3 }}>
+            <View style={{ height: 5, width: `${progress}%`, backgroundColor: colors.accent, borderRadius: 3 }} />
+          </View>
+        </View>
+        <Button testID="update-cancel" icon="x-circle" label={t.cancel} action={() => active.current?.abort()} />
+      </View> : busy ? <BrandingLoader size="small" label={t.verifying} /> :
+        <BrandButton testID="update-install" label={label} icon={digest ? 'package' : 'download'} action={run} />}
+  </>;
 }
