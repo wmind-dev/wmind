@@ -26,7 +26,7 @@ class AndroidSmokeTests(unittest.TestCase):
 
     @patch("android_smoke.screenshot")
     @patch("android_smoke.shell")
-    def test_offline_settings_requires_native_updater_and_only_opens_the_login_form(self, shell, screenshot):
+    def test_offline_settings_requires_native_updater_and_opens_both_ai_modes(self, shell, screenshot):
         version = (Path(smoke.__file__).resolve().parents[2] / "VERSION").read_text().strip()
         home = "<root>" + screen("设置", resource="settings") + screen("新建", resource="home-new") + "</root>"
         rows = screen("AI 设置", resource="settings-ai") + screen("软件更新", resource="settings-update")
@@ -34,6 +34,11 @@ class AndroidSmokeTests(unittest.TestCase):
         details = ("<root>" + rows + screen("当前版本 · Wmind " + version, resource="update-version")
                    + screen("检查更新", resource="update-check") + "</root>")
         login = "<root>" + screen("连接自托管服务") + screen("只连接你信任的 Wmind 服务器。") + "</root>"
+        modes = ("<root>" + screen("选择 AI 服务") + screen("自托管服务器", resource="ai-mode-server")
+                 + screen("手机独立", resource="ai-mode-local") + "</root>")
+        local_settings = ("<root>" + screen("API 地址（仅 HTTPS）", resource="ai-local-baseUrl")
+                          + screen("模型名称", resource="ai-local-model")
+                          + screen("API 密钥", resource="ai-local-apiKey") + "</root>")
         commands = []
 
         def respond(*args):
@@ -44,9 +49,9 @@ class AndroidSmokeTests(unittest.TestCase):
             return "44"
 
         shell.side_effect = respond
-        frames = iter([home, menu, details, details, login, home])
+        frames = iter([home, menu, details, details, modes, login, home, home, menu, modes, local_settings, home])
         smoke.settings("44")
-        self.assertEqual(commands, ["tap", "tap", "tap", "keyevent"])
+        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "keyevent", "tap", "tap", "tap", "keyevent"])
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
         screenshot.assert_called_once()
         unavailable = details.replace("</root>", screen("此构建不支持应用内安装。", resource="update-unavailable") + "</root>")

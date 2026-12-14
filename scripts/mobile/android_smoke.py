@@ -238,6 +238,7 @@ def appearance(pid):
 def signed_out_ai(pid):
     # This clean offline AVD has no account. Do not enter a URL, request a model,
     # expose credentials or take screenshots of the authentication form.
+    tap(pid, "#ai-mode-server", "#ai-mode-local", "选择 AI 服务")
     wait_for(pid, "连接自托管服务", "只连接你信任的 Wmind 服务器。")
     shell("input", "keyevent", "KEYCODE_BACK")
     wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
@@ -254,6 +255,13 @@ def settings(pid):
     screenshot("06a-zh-settings")
     tap(pid, "#settings-ai")
     signed_out_ai(pid)
+    tap(pid, "#settings", "设置")
+    tap(pid, "#settings-ai", "#settings-update", "AI 设置")
+    tap(pid, "#ai-mode-local", "#ai-mode-server", "选择 AI 服务")
+    wait_for(pid, "#ai-local-baseUrl", "#ai-local-model", "#ai-local-apiKey", "API 地址（仅 HTTPS）",
+             absent=("连接自托管服务",))
+    shell("input", "keyevent", "KEYCODE_BACK")
+    wait_for(pid, "#home-new", "#settings", absent=("#ai-local-apiKey",))
 
 
 def exercise(reopen):
