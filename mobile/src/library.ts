@@ -27,11 +27,11 @@ export function openLibrary(db: Storage) {
     'key TEXT PRIMARY KEY, rev INTEGER NOT NULL, title TEXT NOT NULL, updated INTEGER NOT NULL,' +
     'nodes INTEGER NOT NULL, sheets INTEGER NOT NULL, body TEXT NOT NULL);');
   const opened = new Map<string, number>();
-  const listeners = new Set<() => void>();
-  const changed = () => listeners.forEach(listener => {
-    try { listener(); } catch { /* Observer failure cannot undo an already saved edit. */ }
+  const listeners = new Set<(key: string) => void>();
+  const changed = (key: string) => listeners.forEach(listener => {
+    try { listener(key); } catch { /* Observer failure cannot undo an already saved edit. */ }
   });
-  function observe(listener: () => void) {
+  function observe(listener: (key: string) => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
   }
@@ -71,7 +71,7 @@ export function openLibrary(db: Storage) {
     const next = store.getState().doc;
     if (!db.runSync('UPDATE maps SET rev=rev+1,title=?,updated=?,nodes=?,sheets=?,body=? WHERE key=? AND rev=?',
       ...columns(next), entry.key, entry.rev).changes) throw Error(conflict);
-    changed();
+    changed(entry.key);
   }
   function remove(entry: Entry) {
     if (!db.runSync('DELETE FROM maps WHERE key=? AND rev=?', entry.key, entry.rev).changes) throw Error(conflict);
@@ -90,7 +90,7 @@ export function openLibrary(db: Storage) {
         if (!result.changes) throw Error(conflict);
         rev++;
         state.markSaved(state.version, state.revision);
-        changed();
+        changed(key);
         return true;
       } catch (e) {
         state.setSave({ status: 'error', error: e instanceof Error ? e.message : 'saveFailed' });
@@ -108,7 +108,7 @@ export function openLibrary(db: Storage) {
       if (remaining) opened.set(key, remaining);
       else opened.delete(key);
       unsubscribe();
-      changed();
+      changed(key);
     }
     return { key, store, save, close };
   }

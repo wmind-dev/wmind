@@ -219,6 +219,8 @@ test('automatic sync downloads only cloud maps, defers open editors and does not
   assert.equal((await runAuto(a)).pulled, 1);
   const key = a.sync.find(remote.uid)!;
   assert.equal(a.sync.status(a.lib.list().find(row => row.key === privateKey)!), 'unbound');
+  assert.equal(a.sync.autoEligible(privateKey), false);
+  assert.equal(a.sync.autoEligible(key), true);
   assert.equal((await runAuto(a)).pulled, 0);
   assert.equal(detail, 1);
 
@@ -369,6 +371,7 @@ test('Go + SQLite: after 2FA, cache cloud maps automatically, sync bound edits, 
   await a.client.request('/api/v1/maps/' + uid, 'DELETE');
   await runAuto(b);
   assert.equal(b.sync.status(b.lib.list().find(row => row.key === local)!), 'removedRemote');
+  assert.equal(b.sync.autoEligible(local), false);
   assert.equal(b.read(local).title, '桌面冲突');
   b.lib.remove(b.lib.list().find(row => row.key === local)!);
   await restoreMap(a.client, uid);

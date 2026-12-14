@@ -461,12 +461,16 @@ export function openSync(library: Library, client: CloudClient) {
     return result;
   }
 
+  function autoEligible(key: string) {
+    const b = binding(key);
+    return !!b?.version && !b.conflict && !!owns(b) && !tag('cloud_removed', { server: b.server, uid: b.owner }, b.remote);
+  }
   function recent() {
     const id = active();
     return db.getAllSync<{ local: string; title: string; syncedAt: number; version: number }>(
       'SELECT b.local,m.title,b.syncedAt,b.version FROM cloud_maps b JOIN maps m ON b.local=m.key ' +
       'WHERE server=? AND owner=? AND syncedAt>0 ORDER BY syncedAt DESC LIMIT 8', id.server, id.uid);
   }
-  return { status, owned, find, list, download, sync, resolve, checkSynced, recent, auto };
+  return { status, owned, find, list, download, sync, resolve, checkSynced, recent, auto, autoEligible };
 }
 export type Sync = ReturnType<typeof openSync>;

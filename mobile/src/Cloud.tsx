@@ -54,7 +54,7 @@ export function CloudProvider({ library, refresh, children }: Props) {
     active.account(initialGeneration());
     active.foreground(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
     const state = AppState.addEventListener('change', value => active.foreground(value === 'active'));
-    const unsubscribe = library.observe(active.dirty);
+    const unsubscribe = library.observe(key => { if (sync.autoEligible(key)) active.dirty(); });
     return () => { state.remove(); unsubscribe(); active.dispose(); runner.current = null; };
   }, [sync, library]);
   useEffect(() => { runner.current?.account(generation); }, [generation]);
