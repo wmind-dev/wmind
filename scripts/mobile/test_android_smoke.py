@@ -101,7 +101,7 @@ class AndroidSmokeTests(unittest.TestCase):
     @patch("android_smoke.shell")
     def test_english_home_does_not_satisfy_chinese_reopen(self, shell, screenshot):
         xml = "<root>" + "".join(screen(label, resource=resource) for label, resource in zip(
-            (*smoke.HOME["en"], "Language settings"), ("home-new", "home-import", "", "language-settings")
+            (*smoke.HOME["en"], "Settings"), ("home-new", "home-import", "", "settings")
         )) + "</root>"
         shell.side_effect = ["44", xml, "44", xml]
         smoke.home("44", "boot", "en", dark=False)

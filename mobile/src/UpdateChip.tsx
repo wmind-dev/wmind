@@ -7,6 +7,7 @@ import { AISettings } from './ai/AISettings';
 import { BrandingLoader } from './BrandingLoader';
 import { BrandButton, Button, Panel, useUI, type Icon } from './ui';
 import { strings } from './strings';
+import { languageOptions } from './appearance';
 import { updateChecker, type Update } from './updates';
 import { InvalidUpdate } from './updateDownload';
 import { downloadUpdate, installer, updaterReady } from './updateNative';
@@ -50,14 +51,15 @@ function Row({ icon, title, detail, action, testID, expanded }: {
 }
 
 function Settings({ update, show }: { update: Update | null; show: (next: Update | null) => void }) {
-  const { lang, colors, s } = useUI();
+  const { lang, mode, setMode, colors, s } = useUI();
+  const [language, showLanguage] = useState(false);
   const t = strings[lang];
   const [page, navigate] = useState<'closed' | 'settings' | 'dismissing' | 'ai'>('closed');
   const aiQueued = useRef(false);
   const [expanded, expand] = useState(false);
   const ready = useMemo(() => expanded && updaterReady(), [expanded]);
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
-  const close = () => { expand(false); navigate('closed'); };
+  const close = () => { showLanguage(false); expand(false); navigate('closed'); };
   const changed = update ? t.available + ' ' + update.version : '';
   async function manual() {
     if (!check || status === 'checking') return;
@@ -71,7 +73,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
 
   return <View>
     <Button testID="settings" label={changed ? t.settings + ' · ' + changed : t.settings} icon="settings"
-      action={() => { expand(!!update); navigate('settings'); }} />
+      action={() => { showLanguage(false); expand(!!update); navigate('settings'); }} />
     {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
       top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
     {(page === 'settings' || page === 'dismissing') && <Panel compact title={t.settings} close={close}
@@ -80,10 +82,22 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
         aiQueued.current = false;
         navigate('ai');
       }}>
+      <Row testID="language-settings" title={t.language} icon="globe" detail={t[mode]} expanded={language}
+        action={() => { showLanguage(!language); expand(false); }} />
+      {language && <View style={[s.card, { gap: 6 }]}>
+        {languageOptions.map(option => <Pressable key={option} testID={'language-' + option} accessibilityRole="radio"
+          accessibilityState={{ checked: mode === option }} accessibilityLabel={t[option]}
+          style={({ pressed }) => [s.row, { minHeight: 48, paddingHorizontal: 16, borderRadius: 18,
+            backgroundColor: pressed ? colors.pressed : mode === option ? colors.tint : colors.field }]}
+          onPress={() => { showLanguage(false); setMode(option); }}>
+          <Text style={[s.body, { flex: 1, color: mode === option ? colors.accent : colors.ink }]}>{t[option]}</Text>
+          {mode === option && <Feather name="check" color={colors.accent} size={20} />}
+        </Pressable>)}
+      </View>}
       <Row testID="settings-ai" title={t.aiSettings} icon="zap"
         action={() => { if (!aiQueued.current) { aiQueued.current = true; navigate('dismissing'); } }} />
       <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
-        expanded={expanded} action={() => expand(!expanded)} />
+        expanded={expanded} action={() => { showLanguage(false); expand(!expanded); }} />
       {expanded && <View style={[s.card, { gap: 12 }]}>
         <View style={[s.row, { gap: 8 }]}>
           <Text testID="update-version" style={[s.small, { flex: 1 }]}>{t.installed} · Wmind {version ?? '—'}</Text>

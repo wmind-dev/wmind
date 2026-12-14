@@ -17,7 +17,7 @@ import { MapMenu } from './MapMenu';
 import { BrandingLoader, BrandingMark } from './BrandingLoader';
 import { Boundary } from './Boundary';
 import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
-import { languageOptions } from './appearance';
+import { MySharesButton } from './Cloud';
 import { strings } from './strings';
 import { AIGeneratePanel } from './ai/AIGeneratePanel';
 
@@ -161,25 +161,6 @@ function Action({ label, icon, action, primary, testID, grow, narrow }: {
   </Pressable>;
 }
 
-function LanguagePicker() {
-  const { lang, mode, setMode, colors, s } = useUI();
-  const [open, show] = useState(false);
-  const t = strings[lang];
-  return <>
-    <Button testID="language-settings" label={t.language} icon="globe" action={() => show(true)} />
-    {open && <Panel title={t.language} close={() => show(false)}>
-      {languageOptions.map(option => <Pressable key={option} testID={'language-' + option} accessibilityRole="radio"
-        accessibilityState={{ checked: mode === option }} accessibilityLabel={t[option]}
-        style={({ pressed }) => [s.row, { minHeight: 52, paddingHorizontal: 16, borderRadius: 18,
-          backgroundColor: pressed ? colors.pressed : mode === option ? colors.tint : colors.field }]}
-        onPress={() => { show(false); setMode(option); }}>
-        <Text style={[s.body, { flex: 1, color: mode === option ? colors.accent : colors.ink }]}>{t[option]}</Text>
-        {mode === option && <Feather name="check" color={colors.accent} size={20} />}
-      </Pressable>)}
-    </Panel>}
-  </>;
-}
-
 export function LibraryScreen({ list, update, create, open, load, remove, rename, shareCopy, account, sync, preview }: Props) {
   const { lang, s, colors } = useUI();
   const { width, fontScale, compact, widthLimit } = useResponsive();
@@ -271,7 +252,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
         </View>
         <View style={[s.row, s.glass, { marginLeft: 'auto' }]}>
           {update}
-          <LanguagePicker />
+          <MySharesButton openMap={open} />
           {account}
         </View>
       </View>

@@ -204,8 +204,8 @@ def diagnostics(pid):
 
 def home(pid, name, lang, *, dark, wide=False):
     for attempt in range(3):
-        import_x, _ = wait_for(pid, "#home-import", "#home-new", "#language-settings", *HOME[lang],
-                               absent=(HOME_TEMPLATE[lang], "#new-template-mindmap"))
+        import_x, _ = wait_for(pid, "#home-import", "#home-new", "#settings", *HOME[lang],
+                               absent=(HOME_TEMPLATE[lang], "#new-template-mindmap", "#language-settings", "#my-shares"))
         try:
             # A wide display with a centered portrait-only app is not a wide layout.
             if wide and import_x < 1920 * 2 // 3:
@@ -231,8 +231,10 @@ def appearance(pid):
     home(pid, "01-en-light-narrow", "en", dark=False)
     shell("cmd", "uimode", "night", "yes")
     home(pid, "02-en-dark-narrow", "en", dark=True)
-    tap(pid, "#language-settings")
+    tap(pid, "#settings")
+    tap(pid, "#language-settings", "#settings-ai", "#settings-update")
     tap(pid, "#language-zh", "#language-system", "#language-en", "简体中文")
+    tap(pid, "#panel-close", "#language-settings", "简体中文", "AI 设置")
     home(pid, "03-zh-dark-narrow", "zh", dark=True)
     viewport(wide=True)
     home(pid, "04-zh-dark-wide", "zh", dark=True, wide=True)

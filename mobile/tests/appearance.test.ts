@@ -92,5 +92,8 @@ test('text contrast in light/dark and opaque modes; shared templates and control
   assert.ok(!Object.values(strings.en).some(v => !v.trim()));
   const home = readFileSync('src/Library.tsx', 'utf8');
   assert.ok(home.includes('../assets/icon.png') && !home.includes('git-branch'));
-  for (const id of ['home-new', 'home-import', 'language-settings']) assert.ok(home.includes(id));
+  for (const id of ['home-new', 'home-import', 'MySharesButton']) assert.ok(home.includes(id));
+  assert.ok(!home.includes('language-settings') && !home.includes('LanguagePicker'));
+  const settings = readFileSync('src/UpdateChip.tsx', 'utf8');
+  for (const id of ['language-settings', 'settings-ai', 'settings-update', 'settings-update-dot']) assert.ok(settings.includes(id));
 });

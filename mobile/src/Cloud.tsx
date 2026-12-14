@@ -8,6 +8,8 @@ import { nativeClient } from './cloud/native';
 import { openSync, type Status, type Sync } from './cloud/sync';
 import { automaticSync, type AutoState } from './cloud/auto';
 import { cloudStrings } from './cloudStrings';
+import { MyShares } from './cloud/MyShares';
+import { shareText } from './cloud/shareText';
 import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
 
 type Sheet = Pick<Props, 'library' | 'refresh'> & {
@@ -88,6 +90,18 @@ export function CloudAI(props: AIEntry & { close: () => void }) {
     <Text style={s.body}>{ready ? t.secure : t.working}</Text>
   </Panel>;
   return <CloudSheet key={sheet.client.generation} {...sheet} {...props} />;
+}
+
+export function MySharesButton({ openMap }: { openMap: (key: string) => void }) {
+  const { sheet, signedIn } = useContext(Context);
+  const { lang } = useUI();
+  const [ticket, show] = useState<number>();
+  if (!signedIn || !sheet) return null;
+  const { client, sync } = sheet;
+  return <>
+    <Button testID="my-shares" label={shareText[lang].title} icon="link" action={() => show(client.generation)} />
+    {ticket === client.generation && <MyShares client={client} sync={sync} close={() => show(undefined)} openMap={openMap} />}
+  </>;
 }
 
 export function AccountButton() {
