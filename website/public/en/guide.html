@@ -109,16 +109,16 @@
 
       <section id="android">
         <h2>Edit on Android</h2>
-        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.4 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
+        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.5 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
         <p>If Android 1.3.3 does not show an update after the repository move, download and verify the matching APK above, then install it over the existing app. Do not uninstall first.</p>
         <details>
-          <summary>Verify the Android 1.3.4 installer</summary>
-          <p>The <a href="https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.4">1.3.4 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/getwmind/wmind/releases/download/mobile-v1.3.4/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
+          <summary>Verify the Android 1.3.5 installer</summary>
+          <p>The <a href="https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.5">1.3.5 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/getwmind/wmind/releases/download/mobile-v1.3.5/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
           <p>For your first test, create a map, exit, reopen it, and try exporting. Input, touch, and upgrade behavior still need verification on individual devices.</p>
         </details>
         <ol>
           <li>On the home screen, tap New and choose a blank map or a template, or tap Import to open a file. Imports create a local copy and do not overwrite the original.</li>
-          <li>Search by title or switch between grid and list views. Press and hold a map or tap <strong>⋯</strong> to rename it, sync it, share a <code>.wmind</code> file, or delete just the local copy.</li>
+          <li>Search by title or switch between grid and list views with previews. Scroll up to hide the search and toolbar; the floating button offers Import and New. Scroll back down to restore them. Change language in Settings. Press and hold a map or tap <strong>⋯</strong> to rename it, sync it, share a <code>.wmind</code> file, or delete just the local copy.</li>
           <li>Select a topic and drag to rearrange; double-tap to rename. Pan with one finger and pinch to zoom. Use the bottom bar to add child or sibling topics, and use the controls at lower right to select multiple topics, fit the map, or go full screen.</li>
           <li>Use Format to change text and branch styles. Insert adds notes, tasks, images, and attachments. Use the relationship and grouping controls to add summaries, boundaries, or relationship lines.</li>
           <li>In a flowchart, select a step and add another box. Start a connection and tap its destination. You can drag any selected step other than the start; ordinary mind maps lay out topics automatically.</li>
@@ -127,11 +127,11 @@
         <aside><strong>Export your maps before uninstalling or clearing app data.</strong> Unsynced edits are stored only on your device.</aside>
         <h3>Sync to your own server (optional)</h3>
         <ol>
-          <li>Tap the account icon on the home screen and sign in to your trusted HTTPS site. If two-factor authentication is on, enter a verification code or recovery code.</li>
+          <li>Tap the account icon on the home screen and sign in to your trusted HTTPS site. If two-factor authentication is on, enter a verification code or recovery code. The app remembers the last server and account; optionally save the password in device secure storage. Avoid this on shared devices.</li>
           <li>After sign-in, Wmind downloads cloud maps and syncs changes to linked maps while the app is in the foreground. Tap a local map’s cloud icon and confirm its first upload, including attachments. For one file, choose Sync map; to retry the library, choose Cloud account → Sync now.</li>
           <li>If both copies changed, choose Save local copy to preserve both: the original takes the cloud version and your edits remain in a separate local copy.</li>
         </ol>
-        <p>You can create or revoke read-only links for synced maps, with optional passwords, expiration, downloads and topic notes. Deleting a copy on one side doesn’t delete the other; manually download a cloud map after removing its local copy. You can restore maps from the cloud trash. In Devices and security, you can remove other devices without deleting their local files.</p>
+        <p>Create read-only links for synced maps. When signed in, open My shares on the home screen to view, copy, edit or revoke your links, with optional passwords, expiration, downloads and topic notes. Deleting a copy on one side doesn’t delete the other; manually download a cloud map after removing its local copy. You can restore maps from the cloud trash. In Devices and security, you can remove other devices without deleting their local files.</p>
         <h3>Preview exports and generate a map with AI</h3>
         <p>Preview PNG, JPEG, SVG or PDF exports full screen and return to adjust the export settings. Under New → Generate with AI, turn text into a map using an AI-enabled Wmind server, or configure your own OpenAI-compatible HTTPS service in Settings → AI settings. Confirm where the prompt will go, then review the result before saving it as an editable map.</p>
         <h3>Check for updates</h3>
@@ -143,9 +143,9 @@
         <p>There is no official iOS installer. The iOS source uses Expo SDK 58 and React Native, and the app configuration enables iPad support. Expo SDK 58 requires iOS or iPadOS 16.4 or later. These steps install a development-signed build on your own device; they are not App Store publishing instructions or a claim of device certification.</p>
         <ol>
           <li>Use a Mac that can run Xcode 26.4 or newer. Install Xcode, its iOS platform support, and CocoaPods. Open Xcode once to accept the license and install required components. In Xcode → Settings → Locations, select its Command Line Tools. Install Node.js 24 (the repository requires 22.18 or newer) and Git.</li>
-          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.4 mobile source:</li>
+          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.5 mobile source:</li>
         </ol>
-        <pre><code>git clone --branch mobile-v1.3.4 https://github.com/getwmind/wmind.git
+        <pre><code>git clone --branch mobile-v1.3.5 https://github.com/getwmind/wmind.git
 cd wmind/mobile
 npm ci
 npx expo prebuild --platform ios --no-install
