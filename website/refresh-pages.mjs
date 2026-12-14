@@ -89,7 +89,8 @@ function render(file, en, source) {
 ${product(description, url)}
   </script>
   <script defer src="${path}downloads.js"></script>
-  <script defer src="${path}share-carousel.js"></script>` : `<link rel="stylesheet" href="${path}manual.css">`}
+  <script defer src="${path}share-carousel.js"></script>` : `<link rel="stylesheet" href="${path}manual.css">
+  <script defer src="${path}manual.js"></script>`}
 </head>
 <body id="top">
   <a class="skip" href="#main">${en ? 'Skip to content' : '跳到正文'}</a>

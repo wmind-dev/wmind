@@ -111,7 +111,8 @@ test('双语页面互联且 canonical、语言变体、分享信息和 sitemap �
     }
     if (en) assert.doesNotMatch(source.match(/<main\b[\s\S]*?<\/main>/)[0].replace(/<[^>]+>/g, ''), /[\u4e00-\u9fff]/)
     if (suffix) {
-      assert.doesNotMatch(source, /<script\b/)
+      const scripts = [...source.matchAll(/<script[^>]*>/g)].map(m => m[0])
+      assert.deepEqual(scripts, ['<script defer src="' + (en ? '../' : './') + 'manual.js">'])
     } else {
       const app = JSON.parse(source.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
       assert.equal(app['@type'], 'SoftwareApplication')
@@ -143,7 +144,7 @@ test('首屏三入口、两份离线文档与已发布服务端配套，iOS 无�
   for (const target of ['./deploy.html', '#download', '#mobile']) assert.ok(hero.includes('href="' + target + '"'))
   assert.ok(html.includes('iOS 暂未提供安装包'))
   assert.doesNotMatch(html + guide + deploy, /\.ipa\b/)
-  assert.doesNotMatch(guide + deploy, /<script\b/)
+  assert.doesNotMatch(guide + deploy, /<script(?! defer src="\.\/manual\.js"><\/script>)/)
   assert.doesNotMatch(html + guide, /没有账号登录、云同步|Android 只导出|暂不支持云同步|暂不支持多选/)
   assert.match(guide, /同步导图/)
   assert.match(guide, /6 小时/)
@@ -407,15 +408,19 @@ test('三个原生单选示例各自配对完整的图、标题、说明和有�
     assert.equal(new Set(choices.map(m => m[4])).size, 3)
     const expected = { 'share-editing': ['editor.webp', '#sync'], 'share-visitor': ['share.webp', '#read-only'],
       'share-permissions': ['share-permissions', '#share-permissions'] }
-    for (const [, radio, target] of choices) {
-      const panel = section.split('id="' + target + '" aria-labelledby="' + radio + '-title">')[1]?.split('</article>')[0]
-      assert.ok(panel, target)
-      assert.ok(panel.includes('<h2 id="' + radio + '-title">'))
-      assert.match(panel, /<p>[^<]+<\/p>/)
-      assert.ok(panel.split('<div class="copy">')[0].includes(expected[radio][0]))
-      assert.ok(panel.includes('href="./guide.html' + expected[radio][1] + '"'))
-      assert.ok(css.includes(`:has(#${radio}:checked) #${target}`))
+    for (const [, radio, targets] of choices) {
+      const [imageId, copyId] = targets.split(' ')
+      assert.deepEqual([imageId, copyId], [radio + '-example', radio + '-copy'])
+      const figure = section.split('<figure class="share-slide" id="' + imageId + '">')[1]?.split('</figure>')[0]
+      const copy = section.split('<div class="copy share-slide" id="' + copyId + '">')[1]?.split('</div>')[0]
+      assert.ok(figure?.includes(expected[radio][0]), imageId)
+      assert.ok(copy?.includes('<h2 id="' + radio + '-title">'), copyId)
+      assert.match(copy, /<p>[^<]+<\/p>/)
+      assert.ok(copy.includes('href="./guide.html' + expected[radio][1] + '"'))
+      assert.ok(css.includes(`:has(#${radio}:checked) :is(#${imageId}, #${copyId})`))
     }
+    const framed = section.match(/<div class="share-frame">\s*<div class="share-choices">([\s\S]*?)<\/div>/)?.[1]
+    assert.equal(framed?.match(/type="radio"/g)?.length, 3)
     for (const target of ['share.webp', 'editor.webp']) {
       assert.match(section, new RegExp(`<img src="\\.\\.?/assets/${target.replace('.', '\\.')}[^>]+alt="[^"]+"`))
     }
@@ -424,8 +429,7 @@ test('三个原生单选示例各自配对完整的图、标题、说明和有�
       : ['前台下载云端导图','纯本机图仍须你确认','只读','访问密码和有效期','主题备注','撤销','权限设置示意']) {
       assert.ok(section.includes(token), token)
     }
-    assert.match(section, /<button type="button" class="share-rotation" data-pause="[^"]+" data-resume="[^"]+" hidden>/)
-    assert.doesNotMatch(section, /<script|\bonclick=|aria-hidden="false"/)
+    assert.doesNotMatch(section, /<button|share-rotation|<script|\bonclick=|aria-hidden="false"/)
   }
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s+\.share-carousel \.share-slide \{ animation: none/)
   assert.doesNotMatch(css, /share-reveal[^;{}]*infinite/)
@@ -441,11 +445,10 @@ function carouselHarness(reduce = false) {
   const choices = [0, 1, 2].map(i => ({
     get checked() { return current === i }, set checked(value) { if (value) current = i }
   }))
-  const rotation = { dataset: { pause: 'Pause', resume: 'Resume' }, textContent: 'Pause', addEventListener: bind('rotation') }
   const motion = { matches: reduce, addEventListener: bind('motion') }
   const carousel = {
-    matches: sel => sel === ':focus-within' && focused, querySelectorAll: () => choices,
-    querySelector: () => rotation, addEventListener: bind('carousel')
+    matches: sel => sel === ':has(:focus-visible)' && focused, querySelectorAll: () => choices,
+    addEventListener: bind('carousel')
   }
   const document = { hidden: false, querySelector: () => carousel, addEventListener: bind('document') }
   const ClassicObserver = class {
@@ -453,18 +456,24 @@ function carouselHarness(reduce = false) {
     observe(target) { assert.equal(target, carousel) }
   }
   runInNewContext(readFileSync(new URL('./share-carousel.js', page), 'utf8'), {
-    document, CSS: { supports: () => true }, matchMedia: () => motion, window: { IntersectionObserver: ClassicObserver },
+    document, CSS: { supports: () => true }, matchMedia: query => query.includes('reduced-motion') ? motion : { matches: false }, window: { IntersectionObserver: ClassicObserver },
     IntersectionObserver: ClassicObserver, queueMicrotask: fn => fn(),
     clearTimeout: () => { pending = undefined },
     setTimeout: (fn, interval) => { pending = fn; assert.equal(interval, 6000) }
   })
   return {
-    current: () => current, rotation,
+    current: () => current,
     tick: () => { const callback = pending; pending = undefined; callback?.() },
     onScreen: ratio => inView([{ intersectionRatio: ratio }]),
     hover: value => listeners['carousel:pointer' + (value ? 'enter' : 'leave')]({ pointerType: 'mouse' }),
     focus: value => { focused = value; listeners['carousel:focus' + (value ? 'in' : 'out')]() },
-    pause: () => listeners['rotation:click'](),
+    touch: index => {
+      listeners['carousel:pointerenter']({ pointerType: 'touch' })
+      choices[index].checked = true
+      listeners['carousel:focusin']()
+      listeners['carousel:change']()
+      listeners['carousel:pointerleave']({ pointerType: 'touch' })
+    },
     visible: value => { document.hidden = !value; listeners['document:visibilitychange']() },
     reduce: value => { motion.matches = value; listeners['motion:change']() },
     manual: index => { choices[index].checked = true; listeners['carousel:change']() }
@@ -473,7 +482,6 @@ function carouselHarness(reduce = false) {
 
 test('轮播计时、手动选择、悬停、键盘焦点和页面不可见不会竞争', () => {
   const view = carouselHarness()
-  assert.equal(view.rotation.hidden, false)
   const at = index => assert.equal(view.current(), index)
   view.tick(); at(0)
   view.onScreen(0.1); view.tick(); at(0)
@@ -484,22 +492,59 @@ test('轮播计时、手动选择、悬停、键盘焦点和页面不可见不�
   view.focus(false); view.tick(); at(0)
   view.visible(false); view.tick(); at(0)
   view.visible(true); view.tick(); at(1)
-  view.pause(); assert.equal(view.rotation.textContent, 'Resume')
-  view.hover(true); view.hover(false); view.tick(); at(1)
-  view.pause(); assert.equal(view.rotation.textContent, 'Pause')
-  view.tick(); at(2)
-  view.onScreen(0); view.tick(); at(2)
+  view.touch(2); at(2)
+  view.tick(); at(0) // touch selection must not strand auto-play on a focused radio
+  view.onScreen(0); view.tick(); at(0)
 })
 
 test('系统减少动态效果时保持内容可操作，但不会启动轮播', () => {
   const view = carouselHarness(true)
   view.onScreen(1)
-  assert.equal(view.rotation.hidden, true)
   view.manual(1); view.tick()
   assert.equal(view.current(), 1)
   view.reduce(false); view.tick()
-  assert.equal(view.rotation.hidden, false)
   assert.equal(view.current(), 2)
   view.reduce(true); view.tick()
   assert.equal(view.current(), 2)
+})
+
+test('手机版折叠目录默认收起、沿用桌面章节和锚点，不复制正文', () => {
+  for (const { name, source, prefix } of pages.filter(p => p.name !== 'index.html')) {
+    const main = source.match(/<main\b[\s\S]*?<\/main>/)[0]
+    const desktop = main.match(/<nav aria-label="([^"]+)">([\s\S]*?)<\/nav>/)
+    const mobile = main.match(/<details class="manual-contents">\s*<summary>([^<]+)<\/summary>\s*<nav aria-label="([^"]+)">([\s\S]*?)<\/nav>\s*<\/details>/)
+    assert.ok(desktop && mobile, name)
+    assert.equal(mobile[1], prefix ? 'On this page' : '本页目录')
+    assert.equal(mobile[2], desktop[1])
+    const links = node => [...node.matchAll(/<a href="#([^"]+)">([^<]+)<\/a>/g)].map(([, id,label]) => [id,label])
+    assert.deepEqual(links(mobile[3]), links(desktop[2]))
+    for (const [id] of links(mobile[3])) assert.ok(main.includes('<section id="' + id + '">'), id)
+    assert.ok(main.indexOf('<h1>') < main.indexOf('<details class="manual-contents">'))
+    assert.doesNotMatch(mobile[0], /<script|onclick=|aria-expanded|position:fixed/)
+  }
+  const manualCss = readFileSync(new URL('./manual.css', page), 'utf8')
+  assert.match(manualCss, /\.manual-contents \{ display: none; \}/)
+  assert.match(manualCss, /@media \(max-width: 54rem\) \{[\s\S]+?\.manual > nav \{ display: none; \}/)
+})
+
+test('选章后收起目录并把焦点交给标题，不拦截原生锚点或特殊操作', () => {
+  const source = readFileSync(new URL('./manual.js', page), 'utf8')
+  let callback, frame, focusCount = 0
+  const contents = { open: true, addEventListener(type, listener) { assert.equal(type,'click'); callback = listener } }
+  const heading = { focus(options) { assert.equal(options.preventScroll,true); focusCount++ } }
+  const document = {
+    querySelector: selector => selector === '.manual-contents' && contents,
+    getElementById: id => id === 'sync' && { querySelector: tag => tag === 'h2' && heading } || null
+  }
+  runInNewContext(source, { document, requestAnimationFrame: fn => { frame = fn } })
+  const link = { hash: '#sync' }
+  const click = { target: { closest: selector => selector === 'a[href^="#"]' && link }, button: 0,
+    preventDefault() { throw Error('native navigation must stay enabled') } }
+  callback({ ...click, ctrlKey: true }); assert.equal(contents.open, true)
+  callback({ ...click, button: 1 }); assert.equal(contents.open, true)
+  callback({ ...click, defaultPrevented: true }); assert.equal(contents.open, true)
+  callback(click); assert.equal(contents.open, false)
+  frame(); assert.equal(heading.tabIndex, -1); assert.equal(focusCount,1)
+  contents.open = true; link.hash = '#missing'
+  callback(click); assert.equal(contents.open,true)
 })

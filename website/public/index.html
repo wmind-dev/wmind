@@ -201,61 +201,60 @@
     <section class="wrap share-section" id="sync" aria-label="同步与分享">
       <fieldset class="share-carousel">
         <legend class="sr">选择示例</legend>
-        <div class="share-choices">
-          <button type="button" class="share-rotation" data-pause="暂停自动播放" data-resume="继续自动播放" hidden>暂停自动播放</button>
-          <label><input type="radio" id="share-editing" name="share-example" aria-controls="share-editing-example" checked><span class="sr">本机编辑与同步</span></label>
-          <label><input type="radio" id="share-visitor" name="share-example" aria-controls="share-visitor-example"><span class="sr">访客只读页面</span></label>
-          <label><input type="radio" id="share-permissions" name="share-example" aria-controls="share-permissions-example"><span class="sr">分享权限</span></label>
-        </div>
-        <div class="share-panels">
-          <article class="story sharing share-slide" id="share-editing-example" aria-labelledby="share-editing-title">
-            <figure class="share-frame">
-              <a class="screenshot" href="./assets/editor.webp" aria-label="查看桌面编辑器大图">
-                <img src="./assets/editor.webp" width="1600" height="1000" loading="lazy" alt="桌面编辑器中的产品发布计划及格式调整工具">
-              </a>
-              <figcaption>先离线编辑；想跨设备继续做，再绑定同步。</figcaption>
-            </figure>
-            <div class="copy">
+        <div class="story sharing share-layout">
+          <div class="share-frame">
+            <div class="share-choices">
+              <label><input type="radio" id="share-editing" name="share-example" aria-controls="share-editing-example share-editing-copy" checked><span class="sr">本机编辑与同步</span></label>
+              <label><input type="radio" id="share-visitor" name="share-example" aria-controls="share-visitor-example share-visitor-copy"><span class="sr">访客只读页面</span></label>
+              <label><input type="radio" id="share-permissions" name="share-example" aria-controls="share-permissions-example share-permissions-copy"><span class="sr">分享权限</span></label>
+            </div>
+            <div class="share-media">
+              <figure class="share-slide" id="share-editing-example">
+                <a class="screenshot" href="./assets/editor.webp" aria-label="查看桌面编辑器大图">
+                  <img src="./assets/editor.webp" width="1600" height="1000" loading="lazy" alt="桌面编辑器中的产品发布计划及格式调整工具">
+                </a>
+                <figcaption>先离线编辑；想跨设备继续做，再绑定同步。</figcaption>
+              </figure>
+              <figure class="share-slide" id="share-visitor-example">
+                <a class="screenshot" href="./assets/share.webp" aria-label="查看只读分享页大图">
+                  <img src="./assets/share.webp" width="1600" height="1000" loading="lazy" alt="产品发布计划的只读分享页，访客可切换画布、缩放查看分支">
+                </a>
+                <figcaption>访客可以平移、缩放和切换画布，不能编辑原图。</figcaption>
+              </figure>
+              <figure class="share-slide" id="share-permissions-example">
+                <div class="share-permissions">
+                  <div class="share-card-title">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8l2-2a4 4 0 015.7 5.7l-3 3a4 4 0 01-5.7 0m5-1.7l-2 2a4 4 0 01-5.7-5.7l3-3a4 4 0 015.7 0"/></svg>
+                    <div><span>权限设置示意</span><strong>分享只读链接</strong></div>
+                  </div>
+                  <dl>
+                    <div><dt>有效期</dt><dd>7 天</dd></div>
+                    <div><dt>访问密码</dt><dd>需输入</dd></div>
+                    <div><dt>下载</dt><dd>不允许</dd></div>
+                    <div><dt>主题备注</dt><dd>不展示</dd></div>
+                  </dl>
+                </div>
+                <figcaption>发送前，为每条链接分别设定谁能看、能看什么。</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="share-copy">
+            <div class="copy share-slide" id="share-editing-copy">
               <h2 id="share-editing-title">先存在本地，需要时再同步。</h2>
               <p>Android 登录后，会在前台下载云端导图并同步已绑定导图的修改。纯本机图仍须你确认才上传；两边都改过时，可另存本机副本保留两份。</p>
               <a class="text-link" href="./guide.html#sync">查看多端同步说明 →</a>
             </div>
-          </article>
-          <article class="story sharing share-slide" id="share-visitor-example" aria-labelledby="share-visitor-title">
-            <figure class="share-frame">
-              <a class="screenshot" href="./assets/share.webp" aria-label="查看只读分享页大图">
-                <img src="./assets/share.webp" width="1600" height="1000" loading="lazy" alt="产品发布计划的只读分享页，访客可切换画布、缩放查看分支">
-              </a>
-              <figcaption>访客可以平移、缩放和切换画布，不能编辑原图。</figcaption>
-            </figure>
-            <div class="copy">
+            <div class="copy share-slide" id="share-visitor-copy">
               <h2 id="share-visitor-title">发个链接，无需注册就能看。</h2>
               <p>访客可以在浏览器打开链接，平移、缩放导图或切换画布，不会改动原图。</p>
               <a class="text-link" href="./guide.html#read-only">了解访客能看到什么 →</a>
             </div>
-          </article>
-          <article class="story sharing share-slide" id="share-permissions-example" aria-labelledby="share-permissions-title">
-            <figure class="share-frame">
-              <div class="share-permissions">
-                <div class="share-card-title">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8l2-2a4 4 0 015.7 5.7l-3 3a4 4 0 01-5.7 0m5-1.7l-2 2a4 4 0 01-5.7-5.7l3-3a4 4 0 015.7 0"/></svg>
-                  <div><span>权限设置示意</span><strong>分享只读链接</strong></div>
-                </div>
-                <dl>
-                  <div><dt>有效期</dt><dd>7 天</dd></div>
-                  <div><dt>访问密码</dt><dd>需输入</dd></div>
-                  <div><dt>下载</dt><dd>不允许</dd></div>
-                  <div><dt>主题备注</dt><dd>不展示</dd></div>
-                </dl>
-              </div>
-              <figcaption>发送前，为每条链接分别设定谁能看、能看什么。</figcaption>
-            </figure>
-            <div class="copy">
+            <div class="copy share-slide" id="share-permissions-copy">
               <h2 id="share-permissions-title">每条链接的权限，由你定。</h2>
               <p>可设置访问密码和有效期，选择是否允许下载、展示主题备注，并随时撤销链接。已下载的文件无法收回。</p>
               <a class="text-link" href="./guide.html#share-permissions">查看分享权限设置 →</a>
             </div>
-          </article>
+          </div>
         </div>
       </fieldset>
     </section>

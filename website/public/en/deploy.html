@@ -29,6 +29,7 @@
   <link rel="icon" type="image/webp" href="../assets/wmind.webp">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="../manual.css">
+  <script defer src="../manual.js"></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -64,6 +65,20 @@
     <article>
       <h1>Deploy the Wmind server</h1>
         <p class="lead">Host your own Wmind server on Linux. Docker Compose is recommended; you can also run two containers with the Docker CLI, or run the server binary as a systemd service. Skip this setup if you only need offline editing.</p>
+
+      <details class="manual-contents">
+        <summary>On this page</summary>
+        <nav aria-label="On this page">
+          <a href="#package">Downloads and checksums</a>
+          <a href="#config">Secrets and configuration</a>
+          <a href="#start">Docker Compose</a>
+          <a href="#docker">Docker CLI</a>
+          <a href="#binary">Binary and systemd</a>
+          <a href="#https">HTTPS and verification</a>
+          <a href="#storage">Backup and recovery</a>
+          <a href="#upgrade">Upgrades and troubleshooting</a>
+        </nav>
+      </details>
       <aside>Choose just one method for a fresh installation. Check that the example ports, paths, network and service names are free. The bundled Compose files use project <code>wmind</code> by default: run <code>docker compose ls -a</code> first to avoid reusing another instance. For an existing installation, go to <a href="#upgrade">upgrades</a>.</aside>
       <section id="package">
         <h2>Downloads and checksums</h2>

@@ -29,6 +29,7 @@
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./manual.css">
+  <script defer src="./manual.js"></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">跳到正文</a>
@@ -64,6 +65,20 @@
     <article>
       <h1>部署 Wmind 服务端</h1>
         <p class="lead">在一台 Linux 主机上部署自托管思维导图。推荐 Docker Compose；也可用 Docker CLI 单独运行两个容器，或直接用 systemd 管理服务端二进制。只想离线画图，可跳过部署。</p>
+
+      <details class="manual-contents">
+        <summary>本页目录</summary>
+        <nav aria-label="本页目录">
+          <a href="#package">下载并校验</a>
+          <a href="#config">密钥与配置</a>
+          <a href="#start">Docker Compose</a>
+          <a href="#docker">Docker CLI</a>
+          <a href="#binary">二进制与 systemd</a>
+          <a href="#https">HTTPS 与验证</a>
+          <a href="#storage">备份与恢复</a>
+          <a href="#upgrade">升级与排错</a>
+        </nav>
+      </details>
       <aside>首次安装只选一种方式，先确认示例端口、路径、网段和服务名未被占用。随包 Compose 默认项目名是 <code>wmind</code>，先用 <code>docker compose ls -a</code> 检查，避免误用其他实例。已有部署请直接看<a href="#upgrade">升级步骤</a>。</aside>
       <section id="package">
         <h2>下载并校验</h2>

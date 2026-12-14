@@ -384,7 +384,9 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 /* The checked radio controls the complete panel, including the copy and link. */
 .share-section { padding-block: clamp(3.75rem, 8vw, 8rem); }
 .share-carousel { display: flex; flex-direction: column; min-width: 0; }
-.share-slide.story { padding-block: 0; }
+.share-layout.story { padding-block: 0; }
+.share-media { min-width: 0; }
+.share-media figure { margin: 0; }
 .share-slide + .share-slide { margin-top: 2.5rem; }
 .share-slide figcaption { margin-top: .75rem; color: #414f67; font-size: .875rem; line-height: 1.45; text-align: center; }
 .share-permissions {
@@ -421,13 +423,17 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
 
 @supports selector(fieldset:has(input:checked)) {
   /* Reserve the tallest complete slide to avoid page jumps during auto-play. */
-  .share-panels { display: grid; }
+  .share-media, .share-copy { display: grid; }
   .share-slide { grid-area: 1 / 1; visibility: hidden; }
   .share-slide + .share-slide { margin-top: 0; }
-  .share-carousel:has(#share-visitor:checked) #share-visitor-example,
-  .share-carousel:has(#share-permissions:checked) #share-permissions-example,
-  .share-carousel:has(#share-editing:checked) #share-editing-example { visibility: visible; animation: share-reveal .2s ease-out both; }
-  .share-choices { order: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem; margin-top: .875rem; }
+  .share-carousel:has(#share-visitor:checked) :is(#share-visitor-example, #share-visitor-copy),
+  .share-carousel:has(#share-permissions:checked) :is(#share-permissions-example, #share-permissions-copy),
+  .share-carousel:has(#share-editing:checked) :is(#share-editing-example, #share-editing-copy) {
+    visibility: visible;
+    animation: share-reveal .2s ease-out both;
+  }
+  .share-frame { display: flex; flex-direction: column; padding-bottom: .45rem; }
+  .share-choices { order: 1; display: flex; justify-content: center; align-items: center; gap: .25rem; margin-top: .2rem; }
   .share-choices label { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 50%; }
   .share-choices label::before {
     content: '';
@@ -443,19 +449,6 @@ footer .brand { margin-right: auto; font-size: 1.25rem; color: var(--ink); }
     outline-offset: 2px;
   }
   .share-choices label:has(:focus-visible) { outline-offset: 0; }
-  .share-rotation {
-    min-height: 2.75rem;
-    padding-inline: .875rem;
-    border: 1px solid var(--line);
-    border-radius: 2rem;
-    background: #f8f8fb;
-    color: #414f67;
-    font: inherit;
-    font-size: .875rem;
-    cursor: pointer;
-  }
-  .share-rotation:hover { background: #eff0f6; }
-  .share-rotation:focus-visible { outline: 3px solid #1673e9; outline-offset: 2px; }
 }
 @keyframes share-reveal { from { opacity: .65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
