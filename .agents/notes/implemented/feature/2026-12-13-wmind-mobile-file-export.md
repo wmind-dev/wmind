@@ -24,6 +24,8 @@ The responsive themed export panel keeps review and failures in place in either 
 
 Host-side file provider doubles exercise cancellation, preexisting data, short writes, names, permissions, and share metadata. Android SAF providers and the iOS share panel require actual device verification.
 
+The locked Expo SDK 58 native `File.write` is asynchronous (Android dispatches the write to IO). Await the promise before checking byte count or passing the URI to the share sheet. The original synchronous test double masked a race that presented as a permission failure in the released Android app. Map copies, image and attachment shares all use the same private-cache handoff; SAF saves also wait before verifying the byte count. Tests defer the mock write, reject IO and chooser operations independently, and assert that no incomplete file reaches the chooser. Prefer awaiting the native API over a synchronous write that blocks the UI. The exporter does not request broad storage permissions: Expo shares a read-only FileProvider URI, and explicit folder saves are scoped to the SAF selection. A completed cache write followed by a chooser failure is reported separately from a write failure.
+
 ## Rich topic parity
 The [touch editor](2026-12-13-wmind-native-touch-editor.md) and static exports share marker symbols and colors, attachment display names, line spacing and built-in artwork positions. Only exact local artwork assets qualify for nested SVGs. Formula source may contain arbitrary SVG, so static exports use a symbol and request confirmation rather than interpreting it. Keep a Wmind source copy for editable math and original attachments.
 

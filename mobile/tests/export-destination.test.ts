@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'node:module';
 import { maxBytes, newMap } from '../src/documents';
-import { documentFile, ExportError } from '../src/export/file';
+import { documentFile } from '../src/export/file';
 import { exportStrings } from '../src/export/strings';
 
 test('native destinations: cancellation, unique SAF copies, non-overwrite, truncated writes and exact share payloads', async () => {
@@ -20,9 +20,13 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
       assert.equal(saved.has(this.uri), false);
       saved.set(this.uri, new Uint8Array());
     }
-    write(data: Uint8Array | string) {
+    async write(data: Uint8Array | string) {
       const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
       assert.equal(this.size, 0);
+      // Expo SDK 58 performs File.write on the native IO dispatcher. The
+      // previous synchronous fake hid the size-check/share race on devices.
+      await new Promise<void>(resolve => setImmediate(resolve));
+      if (mode === 'io-error') throw new Error('EIO');
       saved.set(this.uri, mode === 'truncate' ? bytes.slice(0, 2) : bytes);
     }
   }
@@ -48,7 +52,11 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     'expo-file-system': { File, Directory, Paths: { cache: 'file:///cache' } },
     'expo-sharing': {
       isAvailableAsync: async () => available,
-      shareAsync: async (uri: string, options: object) => { sent.push({ uri, ...options }); },
+      shareAsync: async (uri: string, options: object) => {
+        assert.ok(saved.get(uri)?.length, 'only completed files reach the chooser');
+        if (mode === 'chooser-error') throw new Error('Cannot launch chooser');
+        sent.push({ uri, ...options });
+      },
     },
   };
   for (const [key, exports] of Object.entries(overrides)) {
@@ -58,16 +66,18 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     require.cache[require.resolve(key)] = stub;
   }
   try {
-    const { shareFile, saveCopy } = require('../src/export/native') as typeof import('../src/export/native');
+    const { shareFile, saveCopy, shareCacheFile } = require('../src/export/native') as typeof import('../src/export/native');
     assert.equal(await saveCopy(source), false);
     assert.equal(saved.size, 0);
-    for (mode of ['denied', 'collision', 'truncate']) await assert.rejects(saveCopy(source), ExportError);
+    for (mode of ['denied', 'collision', 'truncate', 'io-error']) {
+      await assert.rejects(saveCopy(source), { reason: 'write' });
+    }
     mode = 'ok';
     assert.equal(await saveCopy(source), true);
     assert.equal(await saveCopy(source), true);
     assert.equal([...saved.values()].filter(bytes => bytes === source.bytes).length, 2);
     available = false;
-    await assert.rejects(shareFile(source, 'Export', false), ExportError);
+    await assert.rejects(shareFile(source, 'Export', false), { reason: 'unavailable' });
     available = true;
     await shareFile(source, 'Export', false);
     await shareFile(source, 'Export', false);
@@ -94,8 +104,22 @@ test('native destinations: cancellation, unique SAF copies, non-overwrite, trunc
     assert.equal(recovered.notes.plain.length, maxBytes);
     assert.match(root.image.src, /proof/);
     mode = 'truncate';
-    await assert.rejects(share(doc), ExportError);
+    await assert.rejects(share(doc), { reason: 'write' });
     assert.equal(sent.length, 4);
+
+    for (mode of ['truncate', 'io-error']) {
+      await assert.rejects(shareFile(source, 'Export', false), { reason: 'write' });
+      await assert.rejects(shareCacheFile('image.png', new Uint8Array([1, 2, 3]), { mimeType: 'image/png' }), { reason: 'write' });
+      assert.equal(sent.length, 4);
+    }
+    mode = 'chooser-error';
+    await assert.rejects(shareFile(source, 'Export', false), { reason: 'shareDialog' });
+    assert.equal(sent.length, 4);
+    mode = 'ok';
+    const attachment = new Uint8Array([1, 2, 3]);
+    await shareCacheFile('attachment.bin', attachment, { mimeType: 'application/octet-stream' });
+    assert.match(sent[4].uri, /\/attachment\.bin$/);
+    assert.deepEqual(saved.get(sent[4].uri), attachment);
 
   } finally {
     for (const key of Object.keys(overrides)) delete require.cache[require.resolve(key)];

@@ -3,9 +3,10 @@ import { GlassAlert as Alert } from './ui';
 import { Image, Text, View } from 'react-native';
 import { Skia } from '@shopify/react-native-skia';
 import { getDocumentAsync } from 'expo-document-picker';
-import { Directory, File, Paths } from 'expo-file-system';
-import { isAvailableAsync, shareAsync } from 'expo-sharing';
-import { ulid } from '@/editor/model/ids';
+import { File } from 'expo-file-system';
+import { shareCacheFile } from './export/native';
+import { ExportError } from './export/file';
+import { exportStrings } from './export/strings';
 import type { Topic, EmbeddedFile } from '@/editor/model/types';
 import type { ContentPatch } from '@/editor/commands/content';
 import { editorStrings, shared } from './editorStrings';
@@ -23,13 +24,7 @@ function decode(bytes: Uint8Array) {
 }
 
 async function shareCopy(name: string, data: Uint8Array, title: string) {
-  if (!(await isAvailableAsync())) throw Error('share');
-  const dir = new Directory(Paths.cache, 'wmind-' + ulid());
-  dir.create();
-  const file = new File(dir, safeName(name));
-  file.create();
-  file.write(data);
-  await shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: title });
+  await shareCacheFile(safeName(name), data, { mimeType: 'application/octet-stream', dialogTitle: title });
 }
 
 export function MediaEditor({ topic, image, apply, readOnly = false }: {
@@ -51,7 +46,9 @@ export function MediaEditor({ topic, image, apply, readOnly = false }: {
       return raster && { ...raster, ...decode(raster.bytes) };
     } catch { return; }
   }, [image, photo?.src]);
-  const showError = (error: unknown) => { if (live.current) Alert.alert(t.failed, problem(error, lang)); };
+  const showError = (error: unknown) => {
+    if (live.current) Alert.alert(t.failed, error instanceof ExportError ? exportStrings[lang][error.reason] : problem(error, lang));
+  };
   async function pick() {
     if (busy) return;
     setBusy(true);

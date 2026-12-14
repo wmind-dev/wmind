@@ -23,7 +23,7 @@ export const formats = {
 } as const satisfies Record<Format, readonly [string, string, string]>;
 
 export class ExportError extends Error {
-  constructor(readonly reason: 'size' | 'dimensions' | 'render' | 'unavailable' | 'write') {
+  constructor(readonly reason: 'size' | 'dimensions' | 'render' | 'unavailable' | 'write' | 'shareDialog') {
     super(reason);
   }
 }
