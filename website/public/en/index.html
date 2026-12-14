@@ -192,21 +192,53 @@
       <article>
         <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12 4c1.5 7 3 9 10 10-7 1.5-8.5 3-10 10C10.5 17 9 15.5 2 14c7-1 8.5-3 10-10ZM22 2v6m-3-3h6m-2 15v5m-2.5-2.5h5"/></svg>
         <h3>Turn material into maps with AI</h3>
-        <p>Generate maps from text, documents or images on desktop and web. Android accepts text via an AI-enabled server. Enable MCP on desktop or server to let authorized AI clients read and edit maps.</p>
+        <p>Generate maps from text, documents or images on desktop and web. On Android, turn text into a map using an AI-enabled Wmind server or your own OpenAI-compatible service. Enable MCP on desktop or server to let authorized AI clients read and edit maps.</p>
       </article>
     </div>
 
     <section class="wrap story sharing" id="sync" aria-labelledby="sync-title">
       <div class="copy">
         <h2 id="sync-title">Save locally.<br> Sync when you choose.</h2>
-        <p>Upload a map from your computer, then download it on your phone. Sync each map manually on Android. If both versions change, save a local copy to keep both.</p>
-        <p>Send a read-only link with a password and expiry date. Choose whether to show the download button and topic notes, and revoke the link when you finish.</p>
-        <a class="text-link" href="./guide.html#sync">How sync and sharing work →</a>
+        <p>After sign-in, Android automatically downloads cloud maps and syncs linked edits while the app is open. Unlinked maps stay local unless you upload them. If both versions change, save a local copy to keep both.</p>
+        <p>A link opens the map in read-only view, with no Wmind account required. Set an optional password and expiry date, decide whether visitors can download or see topic notes, and revoke the link at any time. Revoking it won’t recall files already downloaded.</p>
+        <a class="text-link" href="./guide.html#sync">Read the sync and sharing guide →</a>
       </div>
       <div class="share-frame">
-        <a class="screenshot" href="../assets/share.webp" aria-label="View the full-size sharing screenshot">
-          <img src="../assets/share.webp" width="1600" height="1000" fetchpriority="low" alt="A read-only launch plan with controls to switch canvases and zoom in on a branch">
-        </a>
+        <fieldset class="share-carousel">
+          <legend class="sr">Sharing and sync examples</legend>
+          <figure class="share-slide" id="share-visitor-example">
+            <a class="screenshot" href="../assets/share.webp" aria-label="View the full-size read-only example">
+              <img src="../assets/share.webp" width="1600" height="1000" loading="lazy" alt="Read-only launch plan with canvas and zoom controls">
+            </a>
+            <figcaption>Visitors can pan, zoom and switch canvases without editing the original.</figcaption>
+          </figure>
+          <figure class="share-slide" id="share-permissions-example">
+            <div class="share-permissions">
+              <div class="share-card-title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8l2-2a4 4 0 015.7 5.7l-3 3a4 4 0 01-5.7 0m5-1.7l-2 2a4 4 0 01-5.7-5.7l3-3a4 4 0 015.7 0"/></svg>
+                <div><span>Example settings</span><strong>Share a read-only link</strong></div>
+              </div>
+              <dl>
+                <div><dt>Expires</dt><dd>7 days</dd></div>
+                <div><dt>Password</dt><dd>Required</dd></div>
+                <div><dt>Downloads</dt><dd>Off</dd></div>
+                <div><dt>Topic notes</dt><dd>Hidden</dd></div>
+              </dl>
+            </div>
+            <figcaption>Set permissions for each link before you share it.</figcaption>
+          </figure>
+          <figure class="share-slide" id="share-editing-example">
+            <a class="screenshot" href="../assets/editor.webp" aria-label="View the full-size editor screenshot">
+              <img src="../assets/editor.webp" width="1600" height="1000" loading="lazy" alt="Desktop editor showing a launch plan and available formatting controls">
+            </a>
+            <figcaption>Edit offline first. Link a map when you’re ready to sync it.</figcaption>
+          </figure>
+          <div class="share-choices">
+            <label><input type="radio" id="share-visitor" name="share-example" aria-controls="share-visitor-example" checked><span class="sr">Visitor view</span></label>
+            <label><input type="radio" id="share-permissions" name="share-example" aria-controls="share-permissions-example"><span class="sr">Sharing permissions</span></label>
+            <label><input type="radio" id="share-editing" name="share-example" aria-controls="share-editing-example"><span class="sr">Local editing</span></label>
+          </div>
+        </fieldset>
       </div>
     </section>
 
@@ -261,7 +293,7 @@
         </details>
         <details>
           <summary>How do I update Wmind?</summary>
-          <p>Desktop and Android check for updates automatically. You decide when to install. Use the upgrade button on desktop or check manually at the top right of the Android home screen. If you self-host, verify your backup, then <a href="./deploy.html#upgrade">update the API and web app together</a>.</p>
+          <p>Desktop and Android check for updates automatically. You decide when to install. Use the upgrade button on desktop or open Settings → Software update on Android to read the notes and download before confirming installation. If you self-host, verify your backup, then <a href="./deploy.html#upgrade">update the API and web app together</a>.</p>
         </details>
       </div>
     </section>
@@ -270,7 +302,7 @@
       <div class="wrap">
         <h2 id="download-title">Desktop downloads</h2>
         <p class="version">
-          <a id="release" href="https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.2">Desktop v1.3.2</a>
+          <a id="release" href="https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.3">Desktop v1.3.3</a>
           <span aria-hidden="true">·</span>
           <a href="./guide.html#desktop">Install guide</a>
           <span aria-hidden="true">·</span>
@@ -284,8 +316,8 @@
             </h3>
             <p>Disk image · DMG</p>
             <div>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/Wmind-1.3.2-arm64.dmg" aria-label="Download macOS Apple Silicon">Apple Silicon</a>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/Wmind-1.3.2-amd64.dmg" aria-label="Download macOS Intel">Intel</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/Wmind-1.3.3-arm64.dmg" aria-label="Download macOS Apple Silicon">Apple Silicon</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/Wmind-1.3.3-amd64.dmg" aria-label="Download macOS Intel">Intel</a>
             </div>
           </article>
           <article>
@@ -295,13 +327,13 @@
             </h3>
             <p>Installer · EXE</p>
             <div>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind-setup-1.3.2-amd64.exe" aria-label="Download Windows Installer x64">x64</a>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind-setup-1.3.2-arm64.exe" aria-label="Download Windows Installer ARM64">ARM64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind-setup-1.3.3-amd64.exe" aria-label="Download Windows Installer x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind-setup-1.3.3-arm64.exe" aria-label="Download Windows Installer ARM64">ARM64</a>
             </div>
             <p>Portable · ZIP</p>
             <div>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/Wmind-1.3.2-windows-amd64.zip" aria-label="Download Windows Portable x64">x64</a>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/Wmind-1.3.2-windows-arm64.zip" aria-label="Download Windows Portable ARM64">ARM64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/Wmind-1.3.3-windows-amd64.zip" aria-label="Download Windows Portable x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/Wmind-1.3.3-windows-arm64.zip" aria-label="Download Windows Portable ARM64">ARM64</a>
             </div>
           </article>
           <article>
@@ -311,29 +343,29 @@
             </h3>
             <p>Debian / Ubuntu · DEB</p>
             <div>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind_1.3.2_amd64.deb" aria-label="Download Linux DEB x64">x64</a>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind_1.3.2_arm64.deb" aria-label="Download Linux DEB ARM64">ARM64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind_1.3.3_amd64.deb" aria-label="Download Linux DEB x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind_1.3.3_arm64.deb" aria-label="Download Linux DEB ARM64">ARM64</a>
             </div>
             <p>Archive · TAR.GZ</p>
             <div>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind-1.3.2-linux-amd64.tar.gz" aria-label="Download Linux TAR.GZ x64">x64</a>
-              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.2/wmind-1.3.2-linux-arm64.tar.gz" aria-label="Download Linux TAR.GZ ARM64">ARM64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind-1.3.3-linux-amd64.tar.gz" aria-label="Download Linux TAR.GZ x64">x64</a>
+              <a href="https://github.com/woliubang256/wmind/releases/download/desktop-v1.3.3/wmind-1.3.3-linux-arm64.tar.gz" aria-label="Download Linux TAR.GZ ARM64">ARM64</a>
             </div>
           </article>
         </div>
         <section class="edition" id="mobile" aria-labelledby="mobile-title">
           <div>
             <h2 id="mobile-title">Mobile downloads</h2>
-            <p>Edit offline on Android or connect to your server and sync individual maps.</p>
+            <p>Edit offline on Android or connect to your server to sync linked maps automatically while the app is open.</p>
             <p><a href="./guide.html#android">Android guide →</a></p>
             <p>No official iOS package yet. <a href="./guide.html#ios">Build for iOS →</a></p>
           </div>
           <div class="delivery">
-            <a id="android-apk" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-release.apk">Universal APK</a>
-            <a id="android-arm64" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-arm64-v8a.apk">ARM64</a>
-            <a id="android-armv7" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-armeabi-v7a.apk">ARMv7</a>
-            <a id="android-sha" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/SHA256SUMS">SHA256SUMS</a>
-            <a id="android-version" href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.2">Android v1.3.2</a>
+            <a id="android-apk" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-release.apk">Universal APK</a>
+            <a id="android-arm64" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-arm64-v8a.apk">ARM64</a>
+            <a id="android-armv7" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-armeabi-v7a.apk">ARMv7</a>
+            <a id="android-sha" href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/SHA256SUMS">SHA256SUMS</a>
+            <a id="android-version" href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.3">Android v1.3.3</a>
           </div>
         </section>
         <section class="edition" aria-labelledby="server-title">
@@ -343,7 +375,7 @@
           </div>
           <div class="delivery">
             <a class="secondary" href="./deploy.html">Deployment guide</a>
-            <a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.2">Server v1.3.2</a>
+            <a href="https://github.com/woliubang256/wmind/releases/tag/v1.3.3">Server v1.3.3</a>
           </div>
         </section>
       </div>

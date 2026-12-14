@@ -95,14 +95,14 @@
 
       <section id="android">
         <h2>在手机上编辑</h2>
-        <p>从<a href="./index.html#mobile">移动端下载区</a>获取签名 APK，核对来源为本项目的 GitHub Release，再按系统提示安装。Android 1.3.2 适用于 Android 7.0（API 24）及以上的 ARM64 或 ARMv7 设备。iOS 暂未提供安装包。</p>
+        <p>从<a href="./index.html#mobile">移动端下载区</a>获取签名 APK，核对来源为本项目的 GitHub Release，再按系统提示安装。Android 1.3.3 适用于 Android 7.0（API 24）及以上的 ARM64 或 ARMv7 设备。iOS 暂未提供安装包。</p>
         <details>
-          <summary>核对 Android 1.3.2 安装包</summary>
-          <p><a href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.2">正式版 1.3.2</a> 提供 ARM64 和 ARMv7 两种分包。如果不确定手机架构，选通用 APK。应用包名为 <code>app.wmind.mobile</code>。将文件的 SHA-256 与<a href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/SHA256SUMS">同版校验清单</a>对照，不一致时不要安装。若下载的是新版，请使用对应版本的校验文件。</p>
+          <summary>核对 Android 1.3.3 安装包</summary>
+          <p><a href="https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.3">正式版 1.3.3</a> 提供 ARM64 和 ARMv7 两种分包。如果不确定手机架构，选通用 APK。应用包名为 <code>app.wmind.mobile</code>。将文件的 SHA-256 与<a href="https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/SHA256SUMS">同版校验清单</a>对照，不一致时不要安装。若下载的是新版，请使用对应版本的校验文件。</p>
           <p>首次使用时，建议先新建一张测试图，退出后重开并试一次导出。不同机型的输入、触控和升级保留数据仍待真机验证。</p>
         </details>
         <ol>
-          <li>在首页点「新建」创建空白导图，也可以直接选择模板，或点「导入」打开文件。每次导入都会新建本机副本，不覆盖原件。</li>
+          <li>在首页点「新建」，选择空白导图或模板；也可点「导入」打开文件。每次导入都会新建本机副本，不覆盖原件。</li>
           <li>按标题搜索，或切换宫格与列表。长按导图或点「⋯」可重命名、同步、分享 <code>.wmind</code> 文件或删除本机副本，不会删除云端导图。</li>
           <li>点选主题后拖动重排，双击改名，单指平移，双指缩放。用底栏添加子主题、同级主题，右下角可多选、适应画布或全屏浏览。</li>
           <li>用「格式」调整文字和分支样式，用「插入」添加备注、任务、图片和附件。在「关系与分组」中添加概要、外框或联系线。</li>
@@ -113,12 +113,14 @@
         <h3>同步到自己的服务器（可选）</h3>
         <ol>
           <li>点首页右上角的账号图标，用可信的 HTTPS 站点地址登录。若启用两步验证，再输入动态验证码或恢复码。</li>
-          <li>点本机导图右侧的云图标，确认上传这张图和其中的附件。也可从「云端导图」下载已有文件。之后按需逐图点「同步导图」，不会在后台自动上传。</li>
+          <li>登录后，应用会在前台下载云端导图并同步已绑定导图的修改。首次上传纯本机导图时点云图标确认，包含内嵌的图片和附件。可对一张文件点「同步导图」，或从「云端账号 → 立即同步」重试整个图库。</li>
           <li>两端都改过时，如需保留两份，选「另存本机副本」。原图采用云端版本，本机的修改保存在独立副本里。</li>
         </ol>
-        <p>可为已同步的导图创建或撤销分享链接，从「云端回收站」恢复导图。在「登录设备与安全」里可以移除其他设备，不会删除其本地文件。</p>
+        <p>可为已同步的导图创建或撤销只读链接，设置密码、有效期、下载及主题备注权限。两端删除互不传播；删除本机副本后可手动从云端下载，不会自动重现。可从「云端回收站」恢复导图。在「登录设备与安全」里可以移除其他设备，不会删除其本地文件。</p>
+        <h3>预览导出与 AI 生成</h3>
+        <p>选 PNG、JPEG、SVG 或 PDF 后可全屏预览，再返回调整导出设置。从「新建 → AI 生成导图」输入文字，通过已启用 AI 的 Wmind 服务器生成，也可在「设置 → AI 设置」配置手机独立的 OpenAI 兼容 HTTPS 服务。发送前确认目的地；满意后再保存为可编辑导图。</p>
         <h3>检查更新</h3>
-        <p>应用在启动、回到前台和使用期间自动检查，成功后 6 小时内不重复检查，失败后 15 分钟再试。也可点首页右上角手动检查。只查询 GitHub 的公开发布记录，不上传导图。发现正式新版后，优先选适合本机的分包，否则选通用包。由你确认打开浏览器并安装。</p>
+        <p>首页设置齿轮出现红点时，打开「设置 → 软件更新」查看说明、下载并校验适合设备的正式 APK，最后按 Android 系统提示确认安装。首次需允许来自 Wmind 的安装，不需要外部存储权限。自动检查只查询公开发布信息，不上传导图。成功后间隔至少 6 小时，失败后约 15 分钟重试。由 1.3.2 升级时，也可从官网下载同签名 APK 覆盖安装，请勿卸载原应用。</p>
       </section>
 
       <section id="ios">
@@ -126,9 +128,9 @@
         <p>目前没有官方 iOS 安装包。Wmind 的 iOS 源码基于 Expo SDK 58 和 React Native，已启用面向 iPad 的配置；Expo SDK 58 要求 iOS / iPadOS 16.4 或更新版本。本节只说明如何在自己的设备上安装开发签名版，不等同于 App Store 发布或真机兼容性认证。</p>
         <ol>
           <li>准备一台能运行 Xcode 26.4 或更新版本的 Mac。安装 Xcode、对应的 iOS 平台支持和 CocoaPods；先打开一次 Xcode，完成许可与组件安装。在 Xcode → Settings → Locations 选中该版本的 Command Line Tools。安装 Node.js 24（仓库要求 22.18 或以上）和 Git。</li>
-          <li>克隆<strong>整个仓库</strong>，不要只下载 <code>mobile/</code>。构建还会读取根目录的 <code>VERSION</code> 和共享代码。以下命令以 1.3.2 的移动端源码为例，在没有同名目录的位置运行：</li>
+          <li>克隆<strong>整个仓库</strong>，不要只下载 <code>mobile/</code>。构建还会读取根目录的 <code>VERSION</code> 和共享代码。以下命令以 1.3.3 的移动端源码为例，在没有同名目录的位置运行：</li>
         </ol>
-        <pre><code>git clone --branch mobile-v1.3.2 https://github.com/woliubang256/wmind.git
+        <pre><code>git clone --branch mobile-v1.3.3 https://github.com/woliubang256/wmind.git
 cd wmind/mobile
 npm ci
 npx expo prebuild --platform ios --no-install

@@ -380,3 +380,31 @@ test('双语指南中的自编译标签和部署镜像与相应的固定下载�
     assert.ok(manual.includes(repo + '/releases/download/mobile-v' + androidPinned + '/SHA256SUMS'))
   }
 })
+
+test('同步与分享轮播使用三枚有名称的原生单选按钮，并保留真实截图和减弱动画', () => {
+  for (const { prefix, source } of pages.filter(p => p.name === 'index.html')) {
+    const section = source.match(/<section\b[^>]*id="sync"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+    assert.ok(section)
+    assert.match(section, /<fieldset class="share-carousel">\s*<legend class="sr">[^<]+<\/legend>/)
+    const choices = [...section.matchAll(/<input type="radio" id="([^"]+)" name="share-example" aria-controls="([^"]+)"( checked)?><span class="sr">([^<]+)<\/span>/g)]
+    assert.equal(choices.length, 3)
+    assert.equal(choices.filter(m => m[3]).length, 1)
+    assert.ok(choices[0][3], '首帧优先访客分享页')
+    assert.equal(new Set(choices.map(m => m[4])).size, 3)
+    for (const [, radio, target] of choices) {
+      assert.ok(section.includes(`<figure class="share-slide" id="${target}">`))
+      assert.ok(css.includes(`:has(#${radio}:checked) #${target}`))
+    }
+    for (const target of ['share.webp', 'editor.webp']) {
+      assert.match(section, new RegExp(`<img src="\\.\\.?/assets/${target.replace('.', '\\.')}[^>]+alt="[^"]+"`))
+    }
+    for (const token of prefix
+      ? ['automatically downloads','Unlinked maps stay local','read-only view','password and expiry','topic notes','revoke','Example settings']
+      : ['前台下载云端导图','纯本机图仍须你确认','只读','访问密码和有效期','主题备注','撤销','权限设置示意']) {
+      assert.ok(section.includes(token), token)
+    }
+    assert.doesNotMatch(section, /<script|aria-hidden="false"|role="button"/)
+  }
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.share-slide \{ animation: none;/)
+  assert.doesNotMatch(css, /share-reveal[^;{}]*infinite/)
+})

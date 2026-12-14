@@ -11,7 +11,7 @@
 | 运行方式 | 浏览器访问自托管站点 | 独立应用，内置本地后端 | 手机、平板及折叠屏原生应用 |
 | 数据 | 服务器数据库 | 本机 | 本机 |
 | 断网 | 不可用 | 编辑、导入导出、模板可用 | 编辑、导入导出、模板可用 |
-| 多端同步 | 直接访问服务器 | 登录后同步 | 登录后手动逐图同步 |
+| 多端同步 | 直接访问服务器 | 登录后同步 | 登录后前台自动同步已绑定导图 |
 | 账号 | 站点账号 | 本地使用不需登录 | 本地使用不需登录 |
 
 同一张图在本机和云端都改过时，保留一侧会覆盖另一侧。不确定时先另存本机副本，再对照合并。
@@ -35,7 +35,7 @@ AI 功能默认关闭，在「网站设置 → AI」配置 OpenAI 兼容 Provide
 
 ## 下载桌面版
 
-在 [桌面版 1.3.2](https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.2) 下载对应安装包：
+在 [桌面版 1.3.3](https://github.com/woliubang256/wmind/releases/tag/desktop-v1.3.3) 下载对应安装包：
 
 | 平台 | 安装包 |
 | --- | --- |
@@ -49,9 +49,9 @@ Linux 版依赖系统 WebView：`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 
 ## 下载 Android 版
 
-[Android 1.3.2](https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.2) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/Wmind-1.3.2-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.2/SHA256SUMS)。
+[Android 1.3.3](https://github.com/woliubang256/wmind/releases/tag/mobile-v1.3.3) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/Wmind-1.3.3-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/woliubang256/wmind/releases/download/mobile-v1.3.3/SHA256SUMS)。
 
-[移动端指南](./mobile/README.md)介绍触控编辑、八种格式导出及自托管 HTTPS 同步。本次不发布 iOS 安装包。
+从 1.3.2 升级时请覆盖安装同签名的 APK，不要先卸载。1.3.3 起可在「设置 → 软件更新」查看更新内容、下载并交由系统确认安装。详见[移动端指南](./mobile/README.md)，本次不发布 iOS 安装包。
 
 ## 界面预览
 
@@ -134,11 +134,11 @@ node scripts/build-desktop.mjs --skip-frontend       # 只重新编译 Go 侧
 
 ### 部署
 
-从 [服务端 v1.3.2](https://github.com/woliubang256/wmind/releases/tag/v1.3.2) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级请保留原有配置和数据卷，不要重建 `.env`。
+从 [服务端 v1.3.3](https://github.com/woliubang256/wmind/releases/tag/v1.3.3) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级请保留原有配置和数据卷，不要重建 `.env`。
 
 ```bash
 cd deploy
-cp .env.example .env          # 仅首次部署；编辑后确认 WMIND_VERSION=v1.3.2
+cp .env.example .env          # 仅首次部署；编辑后确认 WMIND_VERSION=v1.3.3
 docker compose pull           # 拉取发布镜像（私有包需先 docker login ghcr.io）
 docker compose up -d --no-build # 默认 SQLite，两个容器
 ```

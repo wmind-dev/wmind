@@ -4,7 +4,7 @@
 
 ## 版本与发布
 
-正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署时在 `deploy/.env` 设置 `WMIND_VERSION=v1.3.2` 可固定版本；留为 `latest` 则拉取最新正式镜像。源码本地构建使用 `docker compose up -d --build`。
+正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署时在 `deploy/.env` 设置 `WMIND_VERSION=v1.3.3` 可固定版本；留为 `latest` 则拉取最新正式镜像。源码本地构建使用 `docker compose up -d --build`。
 
 [静态官网](../website/README.md)由独立的 Pages 工作流部署，只有 `main` 上官网静态文件或该工作流的变更以及手动选择 `main` 才触发。普通提交和 PR 不触发正式版本发布。Web 应用与服务端由 `vX.Y.Z` 标签执行完整校验，发布页包含按版本整理的更新日志、Linux amd64/arm64 部署压缩包、SHA256SUMS，以及对应的 GHCR API/Web 多架构镜像。压缩包只包含二进制、静态前端、示例配置与部署脚本，使用方式见包内 RELEASE.md；解压前可执行 `sha256sum -c SHA256SUMS` 校验。
 
@@ -12,23 +12,24 @@
 
 Android 由 `mobile-vX.Y.Z` 标签触发签名构建，**只上传 Actions 产物，不自动创建 Release**。标签不会触发 iOS；只有手动运行且明确选择 `build_ios` 才构建 iOS。详见[移动端构建指南](./mobile-build.md)。
 
-以下以 1.3.1 升至 1.3.2 为例。只在获准发布时操作；若版本已经调整，不再执行 `version:next`。
+以下以 1.3.2 升至 1.3.3 为例。只在获准发布时操作；若版本已经调整，不再执行 `version:next`。
 
 ```bash
 npm run version:next          # 同步 VERSION 和两个 package.json，不自动提交或打标签
-npm run version:check -- v1.3.2
+npm run version:check -- v1.3.3
 # 整理桌面版本与两份日志后校验输出：
-node scripts/release.mjs changelog v1.3.2 release/CHANGELOG.md
+node scripts/release.mjs changelog v1.3.3 release/CHANGELOG.md
 npm run test:release
 # 版本提交已在远端 main 且已通过检查时，三个标签指向同一提交：
-sha=$(git rev-parse HEAD)
-git tag -a v1.3.2 "$sha" -m "Wmind v1.3.2"
-git tag -a desktop-v1.3.2 "$sha" -m "Wmind 桌面版 1.3.2"
-git tag -a mobile-v1.3.2 "$sha" -m "Wmind Android 1.3.2"
-git push --atomic origin refs/tags/v1.3.2 refs/tags/desktop-v1.3.2 refs/tags/mobile-v1.3.2
+sha=$(git log -1 --format=%H -- VERSION)
+git merge-base --is-ancestor "$sha" origin/main
+git tag -a v1.3.3 "$sha" -m "Wmind v1.3.3"
+git tag -a desktop-v1.3.3 "$sha" -m "Wmind 桌面版 1.3.3"
+git tag -a mobile-v1.3.3 "$sha" -m "Wmind Android 1.3.3"
+git push --atomic origin refs/tags/v1.3.3 refs/tags/desktop-v1.3.3 refs/tags/mobile-v1.3.3
 ```
 
-下载已签名的 Android 产物，核对包名、版本、三份 APK 的签名证书、架构和 `SHA256SUMS`。在 `mobile-v1.3.2` 创建正式发布，上传 `Wmind-1.3.2-android-arm64-v8a.apk`、`Wmind-1.3.2-android-armeabi-v7a.apk`、`Wmind-1.3.2-android-release.apk` 和 `SHA256SUMS`，不要将其设为 Latest。核实三端公开附件后再单独提交官网中英文页面的版本和回退下载链接；请勿提前把尚未发布的地址部署到 Pages。
+下载已签名的 Android 产物，核对包名、版本、三份 APK 的签名证书、架构和 `SHA256SUMS`。在 `mobile-v1.3.3` 创建正式发布，上传 `Wmind-1.3.3-android-arm64-v8a.apk`、`Wmind-1.3.3-android-armeabi-v7a.apk`、`Wmind-1.3.3-android-release.apk` 和 `SHA256SUMS`，不要将其设为 Latest。核实三端公开附件后再单独提交官网中英文页面的版本和回退下载链接；请勿提前把尚未发布的地址部署到 Pages。
 
 版本按十进制进位：`1.0.8 → 1.0.9 → 1.1.0`，`1.9.9 → 2.0.0`。只有所有校验、压缩包和镜像都成功后才创建正式 Release；失败时修复问题并跟进流水线，不把仅创建标签当成已发布。
 
