@@ -1,4 +1,5 @@
 import type { SettingsValue } from '@/lib/api/types';
+import { SESSION_PLATFORMS, SESSION_TOKENS, sessionKey, showSessionPlatform } from './session-policy';
 
 /**
  * 站点设置的前端表单描述。
@@ -208,6 +209,13 @@ export function diffSettings(current: Record<string, SettingsValue>, draft: Reco
     const after = draft[field.key];
     if (after === undefined) continue;
     if (before !== after) patch[field.key] = after;
+  }
+  for (const platform of SESSION_PLATFORMS) {
+    if (!showSessionPlatform(current, platform)) continue;
+    for (const token of SESSION_TOKENS) {
+      const key = sessionKey(platform, token);
+      if (typeof draft[key] === 'number' && current[key] !== draft[key]) patch[key] = draft[key];
+    }
   }
   return patch;
 }

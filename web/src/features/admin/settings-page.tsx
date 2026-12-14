@@ -21,6 +21,8 @@ import { isDesktop } from '@/lib/desktop';
 import { BackupPanel } from './backup-panel';
 import { AISettingsPanel } from './ai-panel';
 import { mapKeys } from '@/features/maps/queries';
+import { SessionPolicyPanel } from './session-policy-panel';
+import { sessionPolicyErrors } from './session-policy';
 import { cn } from '@/lib/utils';
 
 const SETTINGS_TABS = ['general', 'backup', 'ai', 'mcp'] as const;
@@ -108,7 +110,7 @@ function SettingsForm({ initial, base }: { initial: SettingsMap; base?: string }
   const save = useMutation({
     mutationFn: () => adminApi.updateSettings(patch, base),
     onSuccess: (updated) => {
-      queryClient.setQueryData(adminKeys.settings, updated);
+      queryClient.setQueryData([...adminKeys.settings, base ?? 'local'], updated);
       // 站点名、注册开关等会出现在登录页与页头，必须让公开配置跟着刷新。
       void queryClient.invalidateQueries({ queryKey: siteKeys.config });
       if ('trash.retention_days' in patch) void queryClient.invalidateQueries({ queryKey: mapKeys.trash() });
@@ -146,6 +148,9 @@ function SettingsForm({ initial, base }: { initial: SettingsMap; base?: string }
       const message = fieldError(field, draft[field.key], t);
       if (message) nextErrors[field.key] = message;
     }
+    for (const [key, error] of Object.entries(sessionPolicyErrors(initial, draft))) {
+      nextErrors[key] = t(`admin.settings.sessionPolicy.${error}`);
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       toast.error(t('admin.settings.invalid'));
@@ -173,6 +178,8 @@ function SettingsForm({ initial, base }: { initial: SettingsMap; base?: string }
           <GroupWarning groupId={group.id} draft={draft} />
         </Panel>
       ))}
+
+      <SessionPolicyPanel initial={initial} draft={draft} errors={errors} set={set} />
 
       {/* 悬浮保存条：20 个字段分成 5 组后，保存按钮离正在编辑的字段可能
           隔着两屏，滚到底部才能保存很容易被漏掉。 */}
