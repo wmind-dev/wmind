@@ -11,6 +11,8 @@ import { categoryName, newMap, templateName, templates } from './documents';
 import type { Entry } from './library';
 import { fit, sceneFor } from './geometry';
 import { record } from './render';
+import { LibraryActions } from './LibraryActions';
+import { showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
 import { Boundary } from './Boundary';
 import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
@@ -190,6 +192,14 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     setInView(new Set(viewableItems.map(({ item }) => item[0].key)))).current;
   const t = strings[lang];
   const [query, search] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [floating, setFloating] = useState(false);
+  const actionVisibility = useRef({ offset: 0, height: 0, visible: false });
+  function updateActions(offset: number, height = actionVisibility.current.height) {
+    const visible = showLibraryActions(actionVisibility.current.visible, offset, height);
+    if (visible !== actionVisibility.current.visible) setFloating(visible);
+    Object.assign(actionVisibility.current, { offset, height, visible });
+  }
   const [menu, setMenu] = useState<Entry>();
   const holding = useRef(false);
   function showMenu(item: Entry) {
@@ -204,6 +214,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
   }
   const [picker, showPicker] = useState<'new' | 'ai' | null>(null);
   const [request, ask] = useState<Request | null>(null);
+  const beginNew = () => { Keyboard.dismiss(); showPicker('new'); };
   const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
     submit: title => create(newMap(title, def, lang)) });
   const visible = useMemo(() => visibleMaps(list, query), [list, query]);
@@ -258,34 +269,44 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
           {account}
         </View>
       </View>
-      <View style={[!stack && s.row, { gap: 8 }]}>
-        <View style={[s.row, !stack && { flex: 1 }, { gap: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 22, backgroundColor: colors.field }]}>
-          <Feather name="search" size={18} color={colors.dim} />
-          <TextInput testID="home-search" accessibilityLabel={t.search} style={[s.body, { flex: 1, minHeight: 44 }]} value={query}
-            placeholder={t.search} selectionColor={colors.accent} placeholderTextColor={colors.dim} onChangeText={search}
-            autoCapitalize="none" returnKeyType="search" />
-          {!!query && <Button label={t.clearSearch} icon="x" action={() => search('')} />}
-        </View>
-        <View style={[s.row, { gap: 8 }]}>
-          <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
-          <Action testID="home-new" label={t.newMap} icon="plus" primary action={() => { Keyboard.dismiss(); showPicker('new'); }} grow={stack} narrow={narrow} />
-          <Button testID="home-view" label={grid ? t.toList : t.toGrid} icon={grid ? 'list' : 'grid'} action={switchView} />
-        </View>
-      </View>
     </View>
-    <FlatList style={{ alignSelf: 'center', maxWidth: widthLimit, width: '100%' }} data={rows} keyExtractor={row => row[0].key}
-      contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 30, gap: 10 }} keyboardShouldPersistTaps="handled"
-      onViewableItemsChanged={onViewable} viewabilityConfig={viewability}
-      ListHeaderComponent={<Text testID="home-count" accessibilityRole="header"
-        style={[s.h2, { paddingTop: 6 }]}>{mapHeading(lang, query, visible.length)}</Text>}
-      ListEmptyComponent={<View style={[s.card, { gap: 6 }]}>
-        <Text style={s.body}>{query.trim() ? t.noMatch : t.empty}</Text>
-        <Text style={s.small}>{query.trim() ? t.otherSearch : t.emptyDetail}</Text>
-      </View>}
-      renderItem={({ item: row, index }) => <View style={{ flexDirection: 'row', gap: 10 }}>
-        {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}
-        {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
-      </View>} />
+    <View style={{ flex: 1, alignSelf: 'center', maxWidth: widthLimit, width: '100%' }}>
+      <FlatList data={rows} keyExtractor={row => row[0].key}
+        contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 90, gap: 10 }} keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag" scrollEventThrottle={16}
+        onScroll={({ nativeEvent }) => updateActions(nativeEvent.contentOffset.y)}
+        onViewableItemsChanged={onViewable} viewabilityConfig={viewability}
+        ListHeaderComponent={<>
+          <View onLayout={({ nativeEvent }) => updateActions(actionVisibility.current.offset, nativeEvent.layout.height)}
+            style={[!stack && s.row, { gap: 8, paddingVertical: 4 }]}>
+            <View style={[s.row, !stack && { flex: 1 }, { gap: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 22, backgroundColor: colors.field }]}>
+              <Feather name="search" size={18} color={colors.dim} />
+              <TextInput testID="home-search" accessibilityLabel={t.search} style={[s.body, { flex: 1, minHeight: 44 }]} value={query}
+                placeholder={t.search} selectionColor={colors.accent} placeholderTextColor={colors.dim} onChangeText={search}
+                onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
+                autoCapitalize="none" returnKeyType="search" />
+              {!!query && <Button label={t.clearSearch} icon="x" action={() => search('')} />}
+            </View>
+            <View style={[s.row, { gap: 8 }]}>
+              <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
+              <Action testID="home-new" label={t.newMap} icon="plus" primary action={beginNew} grow={stack} narrow={narrow} />
+              <Button testID="home-view" label={grid ? t.toList : t.toGrid} icon={grid ? 'list' : 'grid'} action={switchView} />
+            </View>
+          </View>
+          <Text testID="home-count" accessibilityRole="header"
+            style={[s.h2, { paddingTop: 10 }]}>{mapHeading(lang, query, visible.length)}</Text>
+        </>}
+        ListEmptyComponent={<View style={[s.card, { gap: 6 }]}>
+          <Text style={s.body}>{query.trim() ? t.noMatch : t.empty}</Text>
+          <Text style={s.small}>{query.trim() ? t.otherSearch : t.emptyDetail}</Text>
+        </View>}
+        renderItem={({ item: row, index }) => <View style={{ flexDirection: 'row', gap: 10 }}>
+          {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}
+          {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
+        </View>} />
+      {floating && !searchFocused && !picker && !menu && !request &&
+        <LibraryActions inset={inset + 4} bottom={14} load={load} create={beginNew} />}
+    </View>
     {picker === 'new' && <NewMapPicker close={() => showPicker(null)} select={start} generate={() => showPicker('ai')} />}
     {picker === 'ai' && <AIGeneratePanel close={() => showPicker(null)} create={create} />}
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}
