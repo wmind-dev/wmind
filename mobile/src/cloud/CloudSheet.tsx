@@ -2,6 +2,8 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Keyboard, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
+import { AIPreview } from '../ai/Preview';
+import { promptLimit } from '../ai/document';
 import { ServerSettings } from '../ai/ServerSettings';
 import { saveSiteAI } from '../ai/server';
 import { BrandingLoader } from '../BrandingLoader';
@@ -114,7 +116,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   function field(label: string, value: string, set: (v: string) => void, kind?: 'secret' | 'url' | 'long' | 'code') {
     const multi = kind === 'long';
     return <TextInput style={[s.input, multi && { minHeight: 100, maxHeight: 200, textAlignVertical: 'top' }]}
-      multiline={multi} maxLength={multi ? 10000 : 500} autoComplete="off" importantForAutofill="no"
+      multiline={multi} maxLength={multi ? promptLimit : 500} autoComplete="off" importantForAutofill="no"
       autoCapitalize="none" autoCorrect={false} keyboardType={kind === 'url' ? 'url' : 'default'}
       secureTextEntry={kind === 'secret' || kind === 'code'} placeholder={label} accessibilityLabel={label}
       placeholderTextColor={colors.dim} selectionColor={colors.accent} value={value} onChangeText={set} />;
@@ -350,12 +352,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
           setPreview(undefined); setPreview(await generate(client, prompt));
         }))} />
       {preview && <>
-        {card(<>
-          <Text style={s.label}>{t.aiPreview}</Text>
-          <Text style={s.h2}>{preview.title}</Text>
-          {preview.sheets[0].rootTopic.children.attached.slice(0, 12).map(child =>
-            <Text key={child.id} style={s.body}>• {child.title}</Text>)}
-        </>)}
+        <AIPreview doc={preview} />
         <Line icon="save" label={t.aiSave} action={() => run(async () => {
           if (create) { close(); create(preview); return; }
           library.insert(preview);

@@ -1,5 +1,4 @@
-import { createDocument, createTopic } from '@/editor/model/create';
-import type { Topic } from '@/editor/model/types';
+import { documentFromAI, validPrompt } from '../ai/document';
 import { CloudClient, ensure, object, validId } from './client';
 import { pageSize, type Sync } from './sync';
 
@@ -79,18 +78,5 @@ export async function revokeLink(client: CloudClient, sync: Sync, key: string, s
 
 // Prompt-only endpoint. No editor state, provider key, existing map, or file can enter this request.
 export async function generate(client: CloudClient, prompt: string) {
-  ensure(prompt.trim().length && prompt.length <= 10000, 'aiFailed');
-  const result = await client.request(api + '/ai/generate', 'POST', { prompt: prompt.trim() });
-  let count = 0;
-  function convert(node: unknown, depth: number): Topic {
-    ensure(object(node) && typeof node.title === 'string' && node.title.trim() && node.title.length <= 2000
-      && (node.children == null || Array.isArray(node.children)) && ++count <= 500 && depth <= 12, 'aiFailed');
-    const topic = createTopic({ title: node.title });
-    topic.children.attached = (node.children ?? []).map(child => convert(child, depth + 1));
-    return topic;
-  }
-  const root = convert(result, 1);
-  const doc = createDocument({ title: root.title });
-  doc.sheets[0].rootTopic = root;
-  return doc;
+  return documentFromAI(await client.request(api + '/ai/generate', 'POST', { prompt: validPrompt(prompt) }));
 }

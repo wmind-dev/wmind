@@ -1,5 +1,5 @@
-import { CloudAI } from '../Cloud';
+import { AIModePanel } from './ModePanel';
 
 export function AISettings({ close }: { close: () => void }) {
-  return <CloudAI aiEntry="aiSettings" close={close} />;
+  return <AIModePanel close={close} />;
 }

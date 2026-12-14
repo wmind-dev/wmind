@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect, useReducer, useState } from 'react';
+import type { WmindDocument } from '@/editor/model/types';
 import { Text } from 'react-native';
 import { Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import type { Entry, Library } from './library';
@@ -9,7 +10,7 @@ import { cloudStrings } from './cloudStrings';
 import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
 
 type Sheet = Pick<Props, 'library' | 'refresh'> & { client: ReturnType<typeof nativeClient>; sync: Sync };
-type Context = { sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
+type Context = { saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
 type Props = { library: Library; refresh: () => void; children: ReactNode };
 
@@ -43,11 +44,14 @@ export function CloudProvider({ library, refresh, children }: Props) {
       GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
   }
   const sheet = sync && { library, client, sync, refresh: () => { refresh(); redraw(); } };
-  return <Context.Provider value={{ open, sync, sheet, signedIn: !!client.identity(), ready: !pending }}>
+  const saveAI = (doc: WmindDocument) => { library.insert(doc); refresh(); };
+  return <Context.Provider value={{ open, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
     {request && sheet && <CloudSheet {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}
   </Context.Provider>;
 }
+
+export function useSaveAIDocument() { return useContext(Context).saveAI; }
 
 // Render a single modal, including the normal HTTPS login / 2FA flow when signed out.
 export function CloudAI(props: AIEntry & { close: () => void }) {

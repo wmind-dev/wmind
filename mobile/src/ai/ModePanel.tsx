@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import type { WmindDocument } from '@/editor/model/types';
+import { CloudAI, useSaveAIDocument } from '../Cloud';
+import { cloudStrings } from '../cloudStrings';
+import { Panel, useUI, type Icon } from '../ui';
+import { localCopy } from './copy';
+import { LocalPanel } from './LocalPanel';
+
+type Mode = 'server' | 'local';
+export function AIModePanel({ close, create }: { close: () => void; create?: (doc: WmindDocument) => void }) {
+  const { s, lang, colors } = useUI();
+  const t = cloudStrings[lang];
+  const a = localCopy[lang];
+  const [pick, setPick] = useState<Mode>();
+  const [page, setPage] = useState<Mode>();
+  const saveLocal = useSaveAIDocument();
+  const choose = (mode: Mode) => {
+    if (Platform.OS === 'ios') setPick(mode);
+    else setPage(mode);
+  };
+  if (page === 'server') return <CloudAI aiEntry={create ? 'ai' : 'aiSettings'} close={close} create={create} />;
+  if (page === 'local') return <LocalPanel isNew={!!create} close={close} save={doc => {
+    if (create) { close(); create(doc); return; }
+    if (!saveLocal) throw Error('saveFailed');
+    saveLocal(doc);
+  }} />;
+  function option(mode: Mode, name: string, detail: string, icon: Icon) {
+    return <Pressable testID={'ai-mode-' + mode} accessibilityRole="button" accessibilityLabel={[name, detail].join(', ')}
+      onPress={() => choose(mode)} style={({ pressed }) => [s.card, s.row, { gap: 12, minHeight: 58,
+        backgroundColor: pressed ? colors.pressed : colors.field }]}>
+      <Feather name={icon} size={21} color={colors.accent} />
+      <View style={{ flex: 1, gap: 3 }}><Text style={s.body}>{name}</Text><Text style={s.small}>{detail}</Text></View>
+      <Feather name="chevron-right" size={18} color={colors.dim} />
+    </Pressable>;
+  }
+  return <Panel title={create ? t.ai : t.aiSettings} close={close} compact visible={!pick} onDismiss={() => { if (pick) setPage(pick); }}>
+    <Text style={s.small}>{a.mode}</Text>
+    {option('server', a.server, a.serverDetail, 'server')}
+    {option('local', a.phone, a.phoneDetail, 'smartphone')}
+  </Panel>;
+}
