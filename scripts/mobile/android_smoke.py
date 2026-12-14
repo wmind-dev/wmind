@@ -296,8 +296,9 @@ def inspect_export_preview(pid):
     tap(pid, "#export-pad-24")
     tap(pid, "#export-transparent")
     tap(pid, "#export-preview")
+    outside_preview = ("#export-share", "#editor-back", "#editor-outline", "#export-open")
     wait_for(pid, "#export-preview-details", "PNG ·", "当前画布", "#export-preview-fit",
-             "棋盘格代表透明区域", absent=("#export-share", "#editor-back"))
+             "棋盘格代表透明区域", absent=outside_preview)
     screenshot("10-zh-png-export-preview")
     tap(pid, "#export-preview-plus")
     tap(pid, "#export-preview-fit")
@@ -306,7 +307,7 @@ def inspect_export_preview(pid):
              selected=("export-png", "export-scale-1", "export-pad-24", "export-transparent"))
     tap(pid, "#export-jpeg")
     tap(pid, "#export-preview")
-    wait_for(pid, "#export-preview-details", "JPEG ·", absent=("棋盘格代表透明区域",))
+    wait_for(pid, "#export-preview-details", "JPEG ·", absent=(*outside_preview, "棋盘格代表透明区域"))
     tap(pid, "#export-preview-back")
     wait_for(pid, "#export-preview", selected=("export-jpeg", "export-scale-1", "export-pad-24"))
 
@@ -355,7 +356,8 @@ def exercise(reopen):
             tap(pid, "#export-wmind")
             tap(pid, "#export-share", "#export-wmind")
             cancel_system_share(pid)
-            wait_for(pid, "#editor-back", "#editor-outline", "已保存到本机", absent=("#export-share",))
+            wait_for(pid, "#editor-back", "#editor-outline", "#export-open", "未命名导图", "已保存到本机",
+                     absent=("#export-share", "#export-preview-back"))
         tap(pid, "#editor-outline")
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")

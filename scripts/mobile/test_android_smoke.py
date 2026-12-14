@@ -122,7 +122,8 @@ class AndroidSmokeTests(unittest.TestCase):
                    + screen("同步导图 · 未命名导图 · 仅本机", attr="content-desc",
                             resource="cloud-sync-key").replace("[12,20][132,60]", "[202,20][262,60]") + "</root>")
         editor = ("<root>" + screen("查找与大纲", resource="editor-outline")
-                  + screen("返回文件库", resource="editor-back") + screen("已保存到本机") + "</root>")
+                  + screen("返回文件库", resource="editor-back") + screen("已保存到本机") +
+                  screen("未命名导图") + "</root>")
         grid = library.replace("</root>", screen("切换到列表视图", resource="home-view")
                                + screen("最近导图 (1)", resource="home-count")
                                + screen("更多操作", resource="home-more-0") + "</root>")
@@ -158,6 +159,16 @@ class AndroidSmokeTests(unittest.TestCase):
         self.assertEqual(len(back), 2)
         self.assertIsNone(next(frames, None))
         preview.assert_called_once_with("44")
+
+    @patch("android_smoke.shell")
+    def test_png_preview_rejects_covered_editor_controls(self, shell):
+        preview = screen("PNG · 444 × 98 · 当前画布", resource="export-preview-details")
+        covered_editor = screen("返回文件库", resource="editor-back")
+        shell.side_effect = ["44", "<root>" + preview + covered_editor + "</root>", "44", preview]
+        args = ("44", "#export-preview-details", "PNG ·", "当前画布")
+        with self.assertRaisesRegex(RuntimeError, r"Unexpected controls: .*#editor-back"):
+            smoke.wait_for(*args, absent=("#editor-back",))
+        self.assertEqual(smoke.wait_for(*args, absent=("#editor-back",)), (72, 40))
 
     @patch("android_smoke.time.sleep")
     @patch("android_smoke.shell")

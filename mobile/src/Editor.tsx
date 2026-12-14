@@ -163,7 +163,9 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const sheetName = flow ? t.flow : bubble ? t.bubble : t[sheet.structure];
 
   return <View style={{ flex: 1 }}>
-    <View style={{ flex: 1 }} accessibilityElementsHidden={!!exportPreview}
+    {/* Keep editor state mounted, but not its native descendants in the visible hierarchy. */}
+    <View collapsable={false} style={{ flex: 1, display: exportPreview ? 'none' : 'flex' }}
+      accessibilityElementsHidden={!!exportPreview}
       importantForAccessibility={exportPreview ? 'no-hide-descendants' : 'auto'} pointerEvents={exportPreview ? 'none' : 'auto'}>
     {!reading && <View style={[s.row, styles.top, bar]}>
       <Button testID="editor-back" label={t.back} icon="chevron-left" action={back} />
