@@ -206,11 +206,15 @@ export function openSync(library: Library, client: CloudClient) {
     const { body, ...info } = row;
     return { ...info, document: parse(body) };
   }
-  function unchanged(item: Local, b: Binding) {
-    const current = owned(item.key);
-    const rev = db.getFirstSync<{rev: number}>('SELECT rev FROM maps WHERE key=?', item.key);
-    ensure(rev?.rev === item.rev && current.remote === b.remote && current.version === b.version
+  function unchangedBinding(key: string, b: Binding) {
+    const current = owned(key);
+    ensure(current.remote === b.remote && current.version === b.version
       && current.hash === b.hash && current.rev === b.rev, 'changed');
+  }
+  function unchanged(item: Local, b: Binding) {
+    unchangedBinding(item.key, b);
+    const rev = db.getFirstSync<{rev: number}>('SELECT rev FROM maps WHERE key=?', item.key);
+    ensure(rev?.rev === item.rev, 'changed');
   }
   function find(uid: string) {
     const id = active();
@@ -270,7 +274,7 @@ export function openSync(library: Library, client: CloudClient) {
       return { kind: copyTitle ? 'copied' : 'downloaded', key: item.key };
     });
   }
-  async function push(item: Local, b: Binding, head: CloudMap, session: Scope): Promise<Outcome> {
+  async function push(item: Local, b: Binding, head: CloudMap, session: Scope, automatic = false): Promise<Outcome> {
     unchanged(item, b);
     const response = await session.request(maps + '/' + b.remote, 'PUT',
       { title: item.title, version: head.version, document: forUpload(item, b) });
@@ -278,7 +282,12 @@ export function openSync(library: Library, client: CloudClient) {
     session.check();
     const updated = readSummary({ ...response, title: item.title }, b.remote);
     ensure(updated.version >= head.version, 'changed');
-    unchanged(item, b);
+    // A user can open the file while an already-authorized request is on the
+    // wire. Record only the exact snapshot accepted by the server. The newer
+    // local revision stays dirty, and the next pass won't mistake our upload
+    // for an unrelated cloud edit. Do not touch the document or editor.
+    if (automatic) unchangedBinding(item.key, b);
+    else unchanged(item, b);
     remember(item, updated, b.assets);
     return { kind: 'uploaded', key: item.key };
   }
@@ -286,7 +295,7 @@ export function openSync(library: Library, client: CloudClient) {
     db.runSync('UPDATE cloud_maps SET conflict=1 WHERE local=?', item.key);
     return { kind: 'conflict', key: item.key, rev: item.rev, generation: client.generation, remote: readSummary(head) };
   }
-  async function syncMap(key: string, uploadNew: boolean, session: Scope): Promise<Outcome> {
+  async function syncMap(key: string, uploadNew: boolean, session: Scope, automatic = false): Promise<Outcome> {
     const id = session.id;
     const item = local(key);
     if (!binding(key)) {
@@ -314,11 +323,13 @@ export function openSync(library: Library, client: CloudClient) {
     setTag('cloud_removed', session.id, b.remote, false);
     const localChanged = b.rev !== item.rev && b.digest !== digest(item.document);
     const cloudChanged = b.hash !== remote.documentHash || b.title !== remote.title;
-    if (!cloudChanged && localChanged) return push(item, b, remote, session);
-    if (cloudChanged) {
+    // A failed response after a successful PUT is a match, not a conflict.
+    const matched = localChanged && cloudChanged && digest(forUpload(item, b)) === digest(remote.document);
+    if (!matched && (localChanged || cloudChanged)) {
+      if (automatic) ensure(!library.isEditing(key), 'busy');
+      if (!cloudChanged) return push(item, b, remote, session, automatic);
       if (!localChanged) return pull(item, b, remote, session);
-      // A failed response after a successful PUT is a match, not a conflict.
-      if (digest(forUpload(item, b)) !== digest(remote.document)) return conflict(item, remote);
+      return conflict(item, remote);
     }
     remember(item, remote, b.assets);
     return { kind: 'matched', key };
@@ -408,7 +419,7 @@ export function openSync(library: Library, client: CloudClient) {
         if (!current || !b.version || b.conflict) return !!unmarked;
         // Replayed summaries must not pull an older baseline or fetch every document.
         if (head.version <= b.version && b.hash === head.documentHash && b.title === head.title && current.rev === b.rev) return !!unmarked;
-        record(await syncMap(key, false, session));
+        record(await syncMap(key, false, session, true));
         return true;
       });
     }
@@ -452,7 +463,7 @@ export function openSync(library: Library, client: CloudClient) {
       await visit(async () => {
         const b = binding(key);
         if (!b?.version || b.conflict || !owns(b, session.id)) return false;
-        record(await syncMap(key, false, session));
+        record(await syncMap(key, false, session, true));
         return true;
       });
     }

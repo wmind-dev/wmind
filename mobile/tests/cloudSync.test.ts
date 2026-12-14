@@ -3,6 +3,7 @@ import { devices, security, revokeDevice, trash, restoreMap, generate, links, cr
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { ulid } from '@/editor/model/ids';
+import { changeTitleCommand } from '@/editor/commands/document';
 import { newMap } from '../src/documents';
 import { openLibrary, type Storage } from '../src/library';
 import { CloudClient, type Runtime } from '../src/cloud/client';
@@ -242,6 +243,76 @@ test('automatic sync downloads only cloud maps, defers open editors and does not
   assert.notEqual(downloaded.key, key);
   assert.equal(a.lib.db.getFirstSync('SELECT 1 FROM cloud_excluded'), null);
   assert.equal(a.lib.list().length, 2);
+});
+
+test('auto defers only changed maps in the editor, never uploads an open draft or creates a false conflict', async t => {
+  let remote = cloudMap('云端原图');
+  let puts = 0, includeSummary = true;
+  const phone = device(t, await fake(async (url, init) => {
+    if (url.includes('updated_since=')) return Response.json({ data: includeSummary ? [remote] : [] });
+    if (init.method === 'PUT') {
+      const input = JSON.parse(init.body!);
+      remote = { ...remote, title: input.title, document: input.document,
+        version: remote.version + 1, documentHash: String(++puts).repeat(64) };
+    }
+    return Response.json({ data: remote });
+  }));
+  await runAuto(phone);
+  const key = phone.sync.find(remote.uid)!;
+  const editor = phone.lib.edit(key);
+  // A fresh revision containing the exact same document is not pending work.
+  assert.equal(editor.save(), true);
+  assert.equal((await runAuto(phone)).deferred, 0);
+  editor.store.getState().dispatch(changeTitleCommand('本机编辑中'));
+  // Exercise both routes to the same guarded sync: changed feed, then dirty-only sweep.
+  assert.equal((await runAuto(phone)).deferred, 1);
+  includeSummary = false;
+  assert.equal((await runAuto(phone)).deferred, 1);
+  assert.equal(puts, 0);
+  assert.equal(remote.title, '云端原图');
+  editor.close();
+  assert.equal((await runAuto(phone)).pushed, 1);
+  assert.equal(puts, 1);
+  assert.equal(remote.title, '本机编辑中');
+  assert.equal((await runAuto(phone)).conflicts, 0);
+  assert.equal(phone.sync.status(phone.lib.list()[0]), 'synced');
+});
+
+test('opening an editor during an already authorized auto upload keeps its new edit dirty without a false conflict', async t => {
+  let remote = cloudMap('最初');
+  let puts = 0;
+  let release!: () => void;
+  let requested!: () => void;
+  const started = new Promise<void>(resolve => { requested = resolve; });
+  const paused = new Promise<void>(resolve => { release = resolve; });
+  const phone = device(t, await fake(async (url, init) => {
+    if (url.includes('updated_since=')) return Response.json({ data: [remote] });
+    if (init.method === 'PUT') {
+      const input = JSON.parse(init.body!);
+      if (puts === 0) { requested(); await paused; }
+      remote = { ...remote, title: input.title, document: input.document,
+        version: remote.version + 1, documentHash: String(++puts).repeat(64) };
+    }
+    return Response.json({ data: remote });
+  }));
+  await runAuto(phone);
+  const key = phone.sync.find(remote.uid)!;
+  phone.rename(key, '第一次');
+  const running = runAuto(phone);
+  await started;
+  const edit = phone.lib.edit(key);
+  edit.store.getState().dispatch(changeTitleCommand('第二次'));
+  release();
+  assert.equal((await running).pushed, 1);
+  assert.equal(phone.sync.status(phone.lib.list()[0]), 'modified');
+  assert.equal(edit.store.getState().doc.title, '第二次');
+  assert.equal((await runAuto(phone)).deferred, 1);
+  assert.equal(puts, 1);
+  edit.close();
+  const next = await runAuto(phone);
+  assert.equal(next.pushed, 1);
+  assert.equal(next.conflicts, 0);
+  assert.equal(remote.title, '第二次');
 });
 
 test('incremental sync deduplicates inclusive rows and falls back to all active pages at a capped cursor', async t => {
