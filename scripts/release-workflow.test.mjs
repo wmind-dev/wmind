@@ -157,7 +157,7 @@ test('组织迁移后主仓只校验官网；Android 发布没有扩大签名角
   }
 });
 
-test('组织镜像是新发行的默认位置；公开的 1.3.3 样例仍成对使用旧固定标签', () => {
+test('源代码的部署示例与版本同步，并从组织命名空间拉取配套镜像', () => {
   const config = JSON.parse(readFileSync(new URL('../desktop/mygo.json', import.meta.url), 'utf8'));
   assert.equal(config.updates.github, 'getwmind/wmind');
   assert.equal(config.updates.tagPrefix, 'desktop-v');
@@ -166,6 +166,8 @@ test('组织镜像是新发行的默认位置；公开的 1.3.3 样例仍成对�
     for (const part of ['api', 'web']) assert.ok(compose.includes('ghcr.io/${WMIND_IMAGE_OWNER:-getwmind}/wmind-' + part + ':${WMIND_VERSION:-latest}'));
   }
   const sample = readFileSync(new URL('../deploy/.env.example', import.meta.url), 'utf8');
-  assert.match(sample, /^WMIND_IMAGE_OWNER=woliubang256$/m);
-  assert.match(sample, /^WMIND_VERSION=v1\.3\.3$/m);
+  const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
+  assert.equal(config.version, version);
+  assert.equal(sample.match(/^WMIND_IMAGE_OWNER=(.*)$/m)?.[1], 'getwmind');
+  assert.equal(sample.match(/^WMIND_VERSION=(.*)$/m)?.[1], 'v' + version);
 });
