@@ -4,6 +4,30 @@
 
 package sqlitedb
 
+type AiSession struct {
+	Uid       string
+	OwnerID   int64
+	Kind      string
+	Title     string
+	MapUid    string
+	SheetID   string
+	Version   int64
+	UpdatedAt int64
+}
+
+type AiTurn struct {
+	SessionUid    string
+	RequestID     string
+	Sequence      int64
+	RequestDigest string
+	Prompt        string
+	Status        string
+	Payload       string
+	MapVersion    int64
+	Model         string
+	CreatedAt     int64
+}
+
 type AuditLog struct {
 	ID         int64
 	ActorID    *int64
@@ -55,6 +79,25 @@ type MapRevision struct {
 	Document  string
 	CreatedBy *int64
 	CreatedAt string
+}
+
+type OauthAttempt struct {
+	StateHash   string
+	BrowserHash string
+	Provider    string
+	ConfigID    string
+	Nonce       string
+	Verifier    string
+	SessionID   string
+	UserID      int64
+	ExpiresAt   int64
+}
+
+type OauthIdentity struct {
+	Provider string
+	ClientID string
+	Subject  string
+	UserID   int64
 }
 
 type RefreshToken struct {
