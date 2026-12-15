@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +12,10 @@ import type { Entry } from './library';
 import { fitThumbnail, sceneFor } from './geometry';
 import { record } from './render';
 import { LibraryActions } from './LibraryActions';
-import { LibraryGlassProvider, LibrarySurface } from './LibraryGlass';
+import { LibraryGlassProvider } from './LibraryGlass';
+import { LibraryHeader } from './LibraryHeader';
+import Animated, { useAnimatedReaction, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
 import { BrandingLoader, BrandingMark } from './BrandingLoader';
@@ -181,12 +184,18 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
   const [query, search] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [floating, setFloating] = useState(false);
-  const actionVisibility = useRef({ offset: 0, height: 0, visible: false });
-  function updateActions(offset: number, height = actionVisibility.current.height) {
-    const visible = showLibraryActions(actionVisibility.current.visible, offset, height);
-    if (visible !== actionVisibility.current.visible) setFloating(visible);
-    Object.assign(actionVisibility.current, { offset, height, visible });
-  }
+  const offset = useSharedValue(0);
+  const toolbar = useSharedValue(0);
+  const actionsVisible = useSharedValue(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const onScroll = useAnimatedScrollHandler(event => { offset.value = event.contentOffset.y; });
+  useAnimatedReaction(() => ({ y: offset.value, height: toolbar.value }), ({ y, height }) => {
+    const next = showLibraryActions(actionsVisible.value, y, height);
+    if (next !== actionsVisible.value) {
+      actionsVisible.value = next;
+      scheduleOnRN(setFloating, next);
+    }
+  });
   const [menu, setMenu] = useState<Entry>();
   const holding = useRef(false);
   function showMenu(item: Entry) {
@@ -244,28 +253,14 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
     </View>;
   }
   return <LibraryGlassProvider><View style={s.page}>
-    <View style={[s.section, { alignSelf: 'center', maxWidth: widthLimit, width: '100%',
-      paddingHorizontal: inset, paddingVertical: 6, gap: 8 }]}>
-      <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 }]}>
-        <View style={[s.row, { gap: 8 }]}>
-          <Image accessible={false} source={require('../assets/icon.png')} style={{ width: 32, height: 32, borderRadius: 10 }} />
-          <Text accessibilityRole="header" style={[s.h1, { fontSize: compact ? 22 : 25, lineHeight: 32 }]}>Wmind</Text>
-        </View>
-        <LibrarySurface style={[s.row, { marginLeft: 'auto' }]}>
-          {update}
-          <MySharesButton openMap={open} />
-          {account}
-        </LibrarySurface>
-      </View>
-    </View>
     <View style={{ flex: 1, alignSelf: 'center', maxWidth: widthLimit, width: '100%' }}>
-      <FlatList data={rows} keyExtractor={row => row[0].key}
-        contentContainerStyle={{ paddingHorizontal: inset, paddingBottom: 90, gap: 10 }} keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag" scrollEventThrottle={16}
-        onScroll={({ nativeEvent }) => updateActions(nativeEvent.contentOffset.y)}
+      <Animated.FlatList data={rows} keyExtractor={row => row[0].key}
+        contentContainerStyle={{ paddingTop: headerHeight || (safe.top + 57), paddingHorizontal: inset, paddingBottom: 90, gap: 10 }}
+        contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag" scrollEventThrottle={16} onScroll={onScroll}
         onViewableItemsChanged={onViewable} viewabilityConfig={viewability}
         ListHeaderComponent={<>
-          <View onLayout={({ nativeEvent }) => updateActions(actionVisibility.current.offset, nativeEvent.layout.height)}
+          <View onLayout={({ nativeEvent }) => { toolbar.value = nativeEvent.layout.height; }}
             style={[!stack && s.row, { gap: 8, paddingVertical: 4 }]}>
             <View style={[s.row, !stack && { flex: 1 }, { gap: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 22, backgroundColor: colors.field }]}>
               <Feather name="search" size={18} color={colors.dim} />
@@ -293,8 +288,13 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
         </View>} />
       {floating && !searchFocused && !picker && !menu && !request &&
-        <LibraryActions inset={inset + 4} bottom={14} load={load} create={beginNew} />}
+        <LibraryActions inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
     </View>
+    <LibraryHeader offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit} onSize={setHeaderHeight}>
+      {update}
+      <MySharesButton openMap={open} />
+      {account}
+    </LibraryHeader>
     {picker === 'new' && <NewMapPicker close={() => showPicker(null)} select={start} generate={() => showPicker('ai')} />}
     {picker === 'ai' && <AIGeneratePanel close={() => showPicker(null)} create={create} />}
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}

@@ -119,7 +119,7 @@ function Workspace() {
   }
 
   return <CloudProvider library={library} refresh={() => refresh(library.list())}>
-    <SafeAreaView style={s.page}>
+    <SafeAreaView style={s.page} edges={session ? undefined : ['left', 'right', 'bottom']}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
         : <View style={s.page} pointerEvents={page === 'home' ? 'auto' : 'none'}
           accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
@@ -138,7 +138,7 @@ function Workspace() {
             remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />
         </View>}
       {!session && page !== 'home' && <View style={{ position: 'absolute', inset: 0 }}>
-        <SafeAreaView style={s.page} edges={[]}>
+        <SafeAreaView style={s.page} edges={['top']}>
           {page === 'about' ? <AboutScreen back={() => setPage('settings')} />
             : <SettingsScreen {...updates} back={() => setPage('home')} about={() => setPage('about')} />}
         </SafeAreaView>

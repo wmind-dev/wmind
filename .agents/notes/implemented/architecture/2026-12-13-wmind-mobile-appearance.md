@@ -63,3 +63,9 @@ Android 每块玻璃只采样同尺寸的红橙装饰，不包住导图列表、
 首页、设置、关于使用同一原生页面栈。设置用普通页面滚动和标准返回，关于是设置的下一级，系统返回和页面返回同路。首页保留实例和列表位置。语言/更新保留原控件，仍只在设置触发网络检查；账号入口不变。AI 步骤已有独立退出语义，继续作为原生面板流程。关于只读取安装包自己的版本号，外链只在用户点击后交给系统。未保留设置 Modal，因为取消滑动或屏幕旋转不应被解释为页面导航。
 
 统一遵循 Apple [Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views)、[Materials](https://developer.apple.com/design/human-interface-guidelines/materials)、[Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) 及 [Applying Liquid Glass to custom views](https://developer.apple.com/documentation/SwiftUI/Applying-Liquid-Glass-to-custom-views)：单一柔和滚动边缘、材质用于导航和控件而非文档、正文可读且不叠录玻璃；原生能力可用时优先使用，减少动态、减少透明度与高对比切换保留语义和操作。
+
+## 首页滚动边缘与悬浮动作
+
+顶部标题位于真实文件列表上方，而不是随列表滚进一个实色盒。只用同一个原生滚动值驱动圆角与字标滑入裁切，图标组位置不变；搜索、导入、新建和布局菜单仍位于列表头，滞回判定在 UI 线程运行，只通知 JS 显示状态的边缘。装饰层不接收命中；设置与编辑不共享滚动状态。
+
+浮动按钮在 UI 线程内按手指位置拉伸，离手从放开位置回到右下安全锚点；点按与平移的识别范围不重叠，拖动、第二指和取消均不触发菜单。触发区与最大变形受容器边界限制，菜单仍可读屏、回退与外部点按关闭。减少动态时只跟随直接移动，不形变、不弹跳。未采用可任意停留位置，避免横竖屏和键盘变化后遗留不可达按钮。
