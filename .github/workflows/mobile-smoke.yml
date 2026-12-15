@@ -106,19 +106,47 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" \
             | grep -Fi 'CN=Android Debug'
       - name: Cold start, verify languages and themes, edit and reopen offline
-        timeout-minutes: 12
+        timeout-minutes: 16
         shell: bash
         run: |
           set -euo pipefail
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx wmind \
             || { echo '::error::AVD registration missing after compilation.'; exit 1; }
+          emulator_bin="$ANDROID_HOME/emulator/emulator"
+          "$emulator_bin" -version
+          gpu_help="$("$emulator_bin" -help-gpu 2>&1 || true)"
+          if ! grep -Fq lavapipe <<< "$gpu_help"; then
+            echo '::error::This emulator does not advertise the required Lavapipe GPU mode.'
+            printf '%s\n' "$gpu_help"
+            exit 1
+          fi
+          mkdir -p dist/android-smoke
+          avd_log="$RUNNER_TEMP/avd.log"
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd wmind -port 5554 -accel on \
-            -gpu swiftshader -no-snapshot -no-window -no-audio -no-boot-anim \
+          # Distinct official Mesa backend: SwiftShader's host crashed on the first
+          # non-empty glass sample in QA #19. Never disable the app shader to pass.
+          "$emulator_bin" -avd wmind -port 5554 -accel on \
+            -gpu lavapipe -no-snapshot -no-window -no-audio -no-boot-anim \
             -cores 2 -memory 3072 -camera-back none -camera-front none \
-            > "$RUNNER_TEMP/avd.log" 2>&1 &
+            > "$avd_log" 2>&1 &
           emulator=$!
-          trap 'timeout 8 adb emu kill >/dev/null 2>&1 || kill "$emulator" || true' EXIT
+          finish_avd() {
+            status=$?
+            trap - EXIT
+            {
+              printf 'Requested GPU: lavapipe; smoke exit: %s\n' "$status"
+              # Only diagnostic selected lines from the disposable emulator, not
+              # environment dumps, app data, shell history or crash core payloads.
+              grep -Ei 'lavapipe|swiftshader|gles|graphics backend|vulkan|renderer|segfault|SIGSEGV|fatal|error' "$avd_log" \
+                | tail -45 | sed -E 's@https?://[^ ]+@[url]@g' || true
+              if ! kill -0 "$emulator" 2>/dev/null; then
+                wait "$emulator" || printf 'Emulator host exit: %s\n' "$?"
+              fi
+            } > dist/android-smoke/emulator-diagnostics.txt
+            timeout 8 adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null || true
+            exit "$status"
+          }
+          trap finish_avd EXIT
           for _ in {1..90}; do
             if ! kill -0 "$emulator" 2>/dev/null; then break; fi
             if [[ "$(timeout 3 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
@@ -132,6 +160,8 @@ jobs:
             grep -Ei 'error|failed|fatal|kvm' "$RUNNER_TEMP/avd.log" | tail -20 || true
             exit 1
           fi
+          # Observe the guest renderer rather than treating the CLI argument as proof.
+          adb shell "dumpsys SurfaceFlinger | grep -m1 -E '^GLES:' || true"
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell settings put system screen_off_timeout 900000
@@ -151,5 +181,6 @@ jobs:
           path: |
             dist/android-smoke/*.png
             dist/android-smoke/diagnostics.txt
+            dist/android-smoke/emulator-diagnostics.txt
           retention-days: 3
           if-no-files-found: ignore

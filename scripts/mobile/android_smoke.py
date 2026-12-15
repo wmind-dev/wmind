@@ -380,17 +380,35 @@ def compact_search(pid):
     wait_for(pid, "#home-header", absent=("#home-search-compact-input", "#home-search-compact-close"))
 
 
+def capture_mode_lines(log):
+    pattern = r"(?:^|:\s+)(effect=liquid(?:-blur)? mode=CAPTURE applied=true sdk=\d+ error=null)$"
+    return [match[1] for line in log.splitlines() if (match := re.search(pattern, line.strip()))]
+
+
+def require_vendor_capture(pid):
+    app_records = subprocess.check_output([
+        *ADB, "logcat", "-d", "-v", "brief", f"--pid={pid}", "GlassLab:I", "*:S",
+    ], text=True, errors="replace", timeout=10)
+    lines = capture_mode_lines(app_records)
+    if not lines:
+        raise RuntimeError("Missing successful vendor AGSL capture; a flat or blur-only fallback is not optical evidence")
+    with (OUT / "diagnostics.txt").open("a") as stream:
+        print("Vendor glass shader:", lines[-1], file=stream)
+
+
 def glass_pixels(pid):
     # Change cards and text beneath the fixed polymer while keeping the actual
     # native chrome, orientation, locale and theme fixed. Large cards present
     # much stronger contrast (white mind-map backgrounds on the dark library).
     shell("cmd", "uimode", "night", "yes")
+    failure = False
     try:
         wait_for(pid, "#home-view", "最近导图 (13)")
         choose_library_layout(pid, "large", current="list")
         shell("input", "swipe", "490", "1740", "490", "920", "650")
         wait_for(pid, "#home-fab", "#home-search-quick")
         fixed = check_header_geometry(pid, quick=True)
+        require_vendor_capture(pid)
         x0, y0, x1, y1 = fixed
         # Leave the translucent antialias/shadow fringe outside the ROI; changes
         # outside the fixed pill therefore cannot pass this assertion.
@@ -413,12 +431,16 @@ def glass_pixels(pid):
             raw = subprocess.check_output(["node", "scripts/mobile/compare_glass.mjs",
                                            str(previous), str(following), *roi], text=True, timeout=12)
             return json.loads(raw)
+        # Exercise more than a first reactive frame before accepting the lens.
+        for _ in range(5):
+            shell("input", "swipe", "490", "1420", "490", "920", "760")
+        wait_for(pid, "#home-fab", "#home-search-quick")
         static = compare(probes[0], OUT / "11b-glass-static.png")
         evidence = [compare(a, b) for a, b in zip(probes, probes[1:])]
         with (OUT / "diagnostics.txt").open("a") as stream:
             print("Stationary glass ROI:", json.dumps(static), file=stream)
             print("Real moving glass ROI (adjacent frames):", json.dumps(evidence), file=stream)
-            # Gfxinfo on SwiftShader is diagnostic only, not a device frame-time gate.
+            # Emulator gfxinfo is diagnostic only, not a hardware frame-time gate.
             stats = shell("dumpsys", "gfxinfo", APP)
             pattern = r"^(?:Total frames rendered|Janky frames(?: \([^)]+\))?|(?:50|90|95|99)th percentile): [0-9.]+[^\r\n]*$"
             for line in re.findall(pattern, stats, re.MULTILINE):
@@ -426,8 +448,15 @@ def glass_pixels(pid):
         if not any(frame["fraction"] >= 0.04 and frame["meanDelta"] >= max(0.5, static["meanDelta"] + 0.25)
                    for frame in evidence):
             raise RuntimeError(f"Scrolled map pixels did not measurably affect the fixed glass interior: {evidence}")
+    except Exception:
+        failure = True
+        raise
     finally:
-        shell("cmd", "uimode", "night", "no")
+        try:
+            shell("cmd", "uimode", "night", "no")
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if not failure:
+                raise
     for _ in range(4):
         shell("input", "swipe", "490", "600", "490", "2080", "280")
     wait_for(pid, "#home-view", "最近导图 (13)")
@@ -472,6 +501,7 @@ def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
     pid = ""
+    failed = False
     try:
         shell("am", "force-stop", APP)
         start = shell("am", "start", "-W", "-n", f"{APP}/.MainActivity")
@@ -519,14 +549,25 @@ def exercise(reopen):
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")
         if reopen:
+            shell("settings", "put", "global", "animator_duration_scale", "1")
             library_gestures(pid)
+            shell("settings", "put", "global", "animator_duration_scale", "0")
     except Exception as err:
+        failed = True
         with (OUT / "diagnostics.txt").open("a") as stream:
             print(f"{stage}: {scrub(str(err))}", file=stream)
-        screenshot(f"{stage}-failure", optional=True)
+        try:
+            screenshot(f"{stage}-failure", optional=True)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print("Cannot capture: emulator transport unavailable.", flush=True)
         raise
     finally:
-        diagnostics(pid)
+        try:
+            diagnostics(pid)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print("Cannot read app diagnostics: emulator transport unavailable.", flush=True)
+            if not failed:
+                raise
 
 
 def main():

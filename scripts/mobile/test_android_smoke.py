@@ -77,6 +77,14 @@ class AndroidSmokeTests(unittest.TestCase):
         wait.assert_called_with("44", "#home-new", "#settings", absent=("#settings-page-back",))
         settings.assert_called_once_with("44")
 
+    def test_capture_mode_rejects_flat_and_non_refractive_renderers(self):
+        live = "I/GlassLab(1): effect=liquid mode=CAPTURE applied=true sdk=3500000 error=null"
+        blur = live.replace("effect=liquid", "effect=blur")
+        flat = live.replace("mode=CAPTURE", "mode=FLAT")
+        broken = live.replace("applied=true", "applied=false")
+        self.assertEqual(smoke.capture_mode_lines("\n".join([blur, flat, broken, live])),
+                         ["effect=liquid mode=CAPTURE applied=true sdk=3500000 error=null"])
+
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])
         self.assertEqual(smoke.labels(screen("完成", enabled="false")), [])
@@ -351,6 +359,10 @@ done
 if [[ "$1" = -list-avds ]]; then
   grep -Fxq "path=$ANDROID_AVD_HOME/wmind.avd" "$ANDROID_AVD_HOME/wmind.ini" || exit 1
   echo wmind
+elif [[ "$1" = -version ]]; then
+  echo "Android emulator test fixture"
+elif [[ "$1" = -help-gpu && "${MOCK_OLD_GPU:-0}" = 0 ]]; then
+  echo "Valid GPU modes: auto, host, lavapipe, swiftshader"
 fi
 """)
             image = root / "system-images/android-35/default/x86_64/package.xml"
@@ -370,8 +382,14 @@ fi
                 boot = workflow.split("- name: Cold start,")[1].split("adb start-server")[0]
                 before_start = textwrap.dedent(boot.split("run: |\n")[1])
                 self.assertIn("-list-avds", before_start)
+                smoke_env = {**env, **exported, "HOME": str(root / "other-home")}
                 subprocess.run(["bash", "-c", before_start], cwd=root, check=True,
-                               env={**env, **exported, "HOME": str(root / "other-home")})
+                               stdout=subprocess.DEVNULL, env=smoke_env)
+                unsupported = subprocess.run(["bash", "-c", before_start], cwd=root,
+                                             capture_output=True, text=True,
+                                             env={**smoke_env, "MOCK_OLD_GPU": "1"})
+                self.assertEqual(unsupported.returncode, 1)
+                self.assertIn("does not advertise the required Lavapipe", unsupported.stdout)
         self.assertLess(workflow.index("Create clean Android 35 AVD"), workflow.index(":app:assembleRelease"))
 
     def test_dedicated_workflow_has_no_release_or_signing_access(self):
