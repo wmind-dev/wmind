@@ -1268,6 +1268,32 @@
     "AUTH_LOGIN_CHALLENGE_INVALID": "登录验证已失效，请重试。"
   },
   "admin": {
+    "aiHistory": {
+      "title": "AI 会话历史",
+      "audited": "读取会话与消息会记录审计日志。",
+      "search": "按会话标题搜索",
+      "kind": "会话类型",
+      "all": "全部类型",
+      "create": "生成导图",
+      "edit": "编辑导图",
+      "apply": "筛选",
+      "failed": "无法读取 AI 会话。",
+      "empty": "没有记录。",
+      "owner": "账号",
+      "map": "导图",
+      "open": "查看对话",
+      "hide": "收起对话",
+      "messages": "会话消息",
+      "result": "查看结果",
+      "state": {
+        "running": "处理中",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "ready": "待应用",
+        "pending_confirmation": "待确认",
+        "applied": "已应用"
+      }
+    },
     "overview.title": "管理概览",
     "overview.activeUserHint": "状态正常且未删除的账号，不代表近期登录人数。",
     "overview.storageHint": "现存导图文档（含回收站）与上传文件的字节数，不含数据库索引、历史快照或备份。",

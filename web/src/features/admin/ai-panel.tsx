@@ -10,6 +10,8 @@ import { Switch } from '@/components/ui/switch';
 import { siteKeys } from '@/features/site/use-site-config';
 import { AI_REASONING_EFFORTS, aiApi, aiKeys, type AIConfiguration, type AIConfigurationInput, type DesktopAIAddress } from '@/features/ai/api';
 
+import { AIHistoryPanel } from './ai-history-panel';
+import { isDesktop } from '@/lib/desktop';
 import { useDesktopAIConnection } from '@/features/ai/use-ai-source';
 
 export function AISettingsPanel({ active, base }: { active: boolean; base?: string }) {
@@ -26,7 +28,10 @@ export function AISettingsPanel({ active, base }: { active: boolean; base?: stri
   if (query.isError) return <EmptyState icon="alert" title={t('ai.loadFailed')}
     description={query.error.message} action={<Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t('common.retry')}</Button>} />;
   if (!query.data) return <LoadingState className="min-h-64" />;
-  return <AISettingsForm key={target?.scope ?? 'local'} initial={query.data} target={target} />;
+  return <div className="space-y-4">
+    <AISettingsForm key={target?.scope ?? 'local'} initial={query.data} target={target} />
+    {active && !base && !isDesktop() && <AIHistoryPanel />}
+  </div>;
 }
 
 function AISettingsForm({ initial, target }: { initial: AIConfiguration; target?: DesktopAIAddress }) {

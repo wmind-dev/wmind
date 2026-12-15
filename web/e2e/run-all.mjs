@@ -32,6 +32,7 @@ const SUITE = [
   ['select-overflow', '下拉菜单高度 / 受限空间与键盘滚动'],
   ['backup-timezone', '固定时区搜索 / 保存刷新 / 中英文与受限视口'],
   ['admin-settings-layout', '后台短字段桌面并排 / 手机单列 / 备份默认S3'],
+  ['admin-ai-history', 'AI 会话审计 / 管理只读 / 窄屏及中英文'],
   ['admin-session-policy', '三端会话有效期 / 精确单位转换 / 差量保存'],
   ['trash-retention', '回收站保留设置 / 剩余天数'],
   ['recent-maps', '最近导图计数 / 宫格列表 / 操作菜单'],

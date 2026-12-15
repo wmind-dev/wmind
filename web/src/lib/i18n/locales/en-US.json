@@ -1268,6 +1268,32 @@
     "AUTH_LOGIN_CHALLENGE_INVALID": "Login verification expired or was already used. Please try again."
   },
   "admin": {
+    "aiHistory": {
+      "title": "AI conversation history",
+      "audited": "Access to sessions and messages is recorded in the audit log.",
+      "search": "Search conversation titles",
+      "kind": "Session type",
+      "all": "All types",
+      "create": "Generate map",
+      "edit": "Edit map",
+      "apply": "Filter",
+      "failed": "Could not load AI conversations.",
+      "empty": "No records.",
+      "owner": "Account",
+      "map": "Map",
+      "open": "View conversation",
+      "hide": "Hide conversation",
+      "messages": "Conversation messages",
+      "result": "View result",
+      "state": {
+        "running": "In progress",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "ready": "Ready",
+        "pending_confirmation": "Awaiting confirmation",
+        "applied": "Applied"
+      }
+    },
     "overview.title": "Admin overview",
     "overview.activeUserHint": "Enabled accounts that have not been deleted; not recent sign-ins.",
     "overview.storageHint": "Bytes in current map documents (including trash) and uploaded files, excluding database indexes, historical snapshots and backups.",
