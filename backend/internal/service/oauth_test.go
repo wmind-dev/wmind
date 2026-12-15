@@ -3,34 +3,78 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"testing"
 
 	"github.com/woliubang256/wmind/backend/internal/auth"
 	"github.com/woliubang256/wmind/backend/internal/domain"
-	"github.com/woliubang256/wmind/backend/internal/migrate"
 	"github.com/woliubang256/wmind/backend/internal/oauth"
-	"github.com/woliubang256/wmind/backend/internal/repository/sqlite"
 )
+
+// The unit test uses the domain contract. Real single-consumption and unique
+// binding are covered by both repository suites and the HTTP integration tests.
+type oauthTestStore struct {
+	attempts map[string]domain.OAuthAttempt
+	owners   map[[3]string]int64
+}
+
+func (r *oauthTestStore) Create(_ context.Context, a domain.OAuthAttempt, _ int64) error {
+	r.attempts[a.StateHash] = a
+	return nil
+}
+
+func (r *oauthTestStore) Consume(_ context.Context, key domain.OAuthAttempt, now int64) (*domain.OAuthAttempt, error) {
+	a, ok := r.attempts[key.StateHash]
+	if !ok || a.ExpiresAt <= now || a.BrowserHash != key.BrowserHash || a.Provider != key.Provider ||
+		a.ConfigID != key.ConfigID || a.SessionID != key.SessionID || a.UserID != key.UserID {
+		return nil, domain.ErrNotFound
+	}
+	delete(r.attempts, a.StateHash)
+	return &a, nil
+}
+
+func (r *oauthTestStore) Bind(_ context.Context, provider, client, subject string, id int64) error {
+	for k, owner := range r.owners {
+		if k[0] == provider && k[1] == client && (k[2] == subject || owner == id) {
+			return errors.New("OAuth identity already bound")
+		}
+	}
+	r.owners[[3]string{provider, client, subject}] = id
+	return nil
+}
+
+func (r *oauthTestStore) Subject(_ context.Context, provider, client string, id int64) (string, error) {
+	for k, owner := range r.owners {
+		if k[0] == provider && k[1] == client && owner == id {
+			return k[2], nil
+		}
+	}
+	return "", domain.ErrNotFound
+}
+
+func (r *oauthTestStore) Owner(_ context.Context, provider, client, subject string) (int64, error) {
+	owner, ok := r.owners[[3]string{provider, client, subject}]
+	if !ok {
+		return 0, domain.ErrNotFound
+	}
+	return owner, nil
+}
+
+func (r *oauthTestStore) Unbind(_ context.Context, provider, client, subject string, id int64) error {
+	k := [3]string{provider, client, subject}
+	if owner, ok := r.owners[k]; !ok || owner != id {
+		return domain.ErrNotFound
+	}
+	delete(r.owners, k)
+	return nil
+}
 
 func TestGoogleOAuthLinkedAccountUsesOriginalAuthentication(t *testing.T) {
 	ctx := t.Context()
 	f := newAuthFixture(t, nil)
 	acct := registerAlice(t, f)
 	id := acct.User.ID
-	db, err := sqlite.Open(t.TempDir() + "/oauth.db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if err := migrate.Up("sqlite", db, slog.Default()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec("INSERT INTO users(id,uid,username,email,password_hash) VALUES(?,'owner','owner','owner@example.test','hash')", id); err != nil {
-		t.Fatal(err)
-	}
-	store := sqlite.NewOAuthRepository(db)
+	store := &oauthTestStore{attempts: make(map[string]domain.OAuthAttempt), owners: make(map[[3]string]int64)}
 	enabled := true
 	g := NewGoogleOAuth(f.svc, store, func(context.Context) (oauth.Google, bool) {
 		return oauth.Google{ClientID: "test-client", ClientSecret: "fixture-secret", Origin: "https://wmind.example"}, enabled
