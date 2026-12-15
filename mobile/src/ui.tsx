@@ -292,7 +292,7 @@ function DialogHost({ id, children }: { id?: symbol; children: ReactNode }) {
           style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.veil,
             paddingTop: inset.top + 10, paddingBottom: inset.bottom + 10, paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
           <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
-          <View style={[s.glass, { width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28 }]}>
+          <View style={[s.glass, { width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28, backgroundColor: colors.card }]}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 10 }}>
               <Text ref={title} accessibilityRole="header" style={[s.h2, { textAlign: 'center' }]}>{item.title}</Text>
               {item.message ? <Text style={[s.body, { textAlign: 'center', marginBottom: 8 }]}>{item.message}</Text> : null}

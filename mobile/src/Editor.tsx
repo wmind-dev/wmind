@@ -1,3 +1,4 @@
+import { EditorMaterial } from './EditorMaterial';
 import { useMemo, useState } from 'react';
 import { GlassAlert as Alert, useResponsive } from './ui';
 import { ScrollView, Pressable, TextInput, StyleSheet, Text, View } from 'react-native';
@@ -48,7 +49,6 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const { wide, compact, widthLimit, width } = useResponsive();
   const { ink, dim, red, accent } = colors;
   const t = editorStrings[lang];
-  const bar = { backgroundColor: colors.glass, borderColor: colors.hairline };
   const state = useStore(session.store);
   const { doc, sheetId, selection, save, dispatch, setSheet } = state;
   const sheet = sheetById(doc, sheetId);
@@ -167,7 +167,8 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     <View collapsable={false} style={{ flex: 1, display: exportPreview ? 'none' : 'flex' }}
       accessibilityElementsHidden={!!exportPreview}
       importantForAccessibility={exportPreview ? 'no-hide-descendants' : 'auto'} pointerEvents={exportPreview ? 'none' : 'auto'}>
-    {!reading && <View style={[s.row, styles.top, bar]}>
+    {!reading && <View style={[s.glass, s.row, styles.top, { borderRadius: 20, marginHorizontal: 8, marginBottom: 5 }]}>
+      <EditorMaterial radius={20} />
       <Button testID="editor-back" label={t.back} icon="chevron-left" action={back} />
       <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() =>
         ask({ label: t.rename, initial: doc.title, submit: title => dispatch(changeTitleCommand(title)) })}>
@@ -193,6 +194,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
           }
         }} />
       <View style={[s.glass, styles.overlay]}>
+        <EditorMaterial radius={20} />
         {!reading && <Button testID="editor-select" icon="check-square" color={multi ? accent : ink}
           label={multi ? t.finish : t.select} action={() => { linking(null); setMulti(!multi); }} />}
         <Button testID="editor-fit" icon="maximize" label={t.fit} action={() => fit(n => n + 1)} />
@@ -203,11 +205,12 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       {link && <Pressable style={[styles.chip, { position: 'absolute', left: 10, top: 10, backgroundColor: colors.brand }]}
         onPress={() => linking(null)}><Text style={{ color: 'white' }}>{t.connectTo}</Text></Pressable>}
     </View>
-    {!reading && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow:0, flexShrink:0, backgroundColor:colors.glass }}
+    {!reading && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow:0, flexShrink:0 }}
       contentContainerStyle={{flexGrow:1, justifyContent:'center'}}>
-      <View style={{width:Math.max(280,Math.min(widthLimit,width)), maxWidth:width >= 280 ? '100%' : undefined,
-        flexDirection:wide ? 'row' : 'column', alignItems:wide ? 'center' : 'stretch'}}>
-      <View style={[s.row, styles.footer, bar, wide && { width:'40%', borderTopWidth:0 }]}>
+      <View style={[s.glass, {width:Math.max(280,Math.min(widthLimit,width)-12), maxWidth:width >= 280 ? '100%' : undefined,
+        flexDirection:wide ? 'row' : 'column', alignItems:wide ? 'center' : 'stretch', marginVertical: 6 }]}>
+      <EditorMaterial radius={24} />
+      <View style={[s.row, styles.footer, wide && { width:'40%', borderTopWidth:0 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t.sheet} onPress={() => { stopModes(); show('sheets'); }} style={[s.row, { flex: 1, gap: 7, height: 44 }]}>
           <Feather name="layers" size={18} color={accent} />
           <Text style={[s.small, { color: accent, flexShrink: 1 }]} numberOfLines={1}>{sheet.title} · {doc.sheets.length}</Text>
@@ -218,7 +221,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
         <Button label={t.links} icon="link-2" action={() => annotate()} />
         <Button label={t.theme} icon="sliders" action={() => show('theme')} />
       </View>
-      <View style={[s.row, styles.footer, bar, wide && {flex:1,borderTopWidth:0}]}>
+      <View style={[s.row, styles.footer, wide && {flex:1,borderTopWidth:0}]}>
         {flow ? <>
           <Tool label={t.next} icon="git-pull-request" color={accent} disabled={limit || !single} action={() => show('flow')} />
           <Tool label={t.connect} icon="corner-down-right" disabled={!single && !summary} action={() => linking(active || root)} />
