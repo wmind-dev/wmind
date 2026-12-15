@@ -15,11 +15,13 @@ test('native proof stays on the authenticated server backchannel', async () => {
       const request = JSON.parse(init.body ?? '{}');
       if (url.endsWith('/start')) {
         assert.equal(request.verifier, undefined);
+        assert.equal(request.userCode, undefined);
         challenge = request.challenge;
-        return Response.json({ data: { attemptId: 'test_attempt_123456789', authorizationUrl: 'https://fixture.example/api/v1/auth/oauth/native/open?attempt=test_attempt_123456789' } });
+        return Response.json({ data: { attemptId: 'test_attempt_123456789', userCode: 'ABCDEFG2', expiresIn: 300, authorizationUrl: 'https://fixture.example/api/v1/auth/oauth/native/open?attempt=test_attempt_123456789' } });
       }
       if (url.endsWith('/exchange')) {
         assert.equal(hash(request.verifier), challenge);
+        assert.equal(request.userCode, undefined);
         return Response.json({ data: request.code ? { status: 'success', session: { user: {
           uid: '01JX0000000000000000000001', username: 'fixture' }, refreshToken: 'x'.repeat(43), accessToken: 'fixture', expiresIn: 900 } } : { status: 'mfa' } });
       }
@@ -27,7 +29,9 @@ test('native proof stays on the authenticated server backchannel', async () => {
     },
   }, { read: async () => saved, write: async value => { saved = value; } });
   assert.deepEqual(await client.oauthProviders('https://fixture.example'), ['google']);
-  assert.equal(await client.beginOAuth('https://fixture.example', 'google'),
+  const pairing = await client.beginOAuth('https://fixture.example', 'google');
+  assert.equal(pairing.userCode, 'ABCDEFG2');
+  assert.equal(client.openOAuth('https://fixture.example'),
     'https://fixture.example/api/v1/auth/oauth/native/open?attempt=test_attempt_123456789');
   await assert.rejects(client.finishOAuth('https://other.example'));
   assert.equal(await client.finishOAuth('https://fixture.example'), 'mfa');

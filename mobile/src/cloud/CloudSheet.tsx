@@ -152,34 +152,69 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     }
   }
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof client.oauthProviders>>>([]);
-  const [oauthStage, setOAuthStage] = useState<'pending' | 'mfa'>();
-  useEffect(() => {
-    setProviders([]); setOAuthStage(undefined);
-    return () => client.cancelOAuth();
-  }, [server, page, client]);
+  const [oauthStage, setOAuthStage] = useState<'pair' | 'pending' | 'mfa'>();
+  const [pairing, setPairing] = useState<{ userCode: string; expiresAt: number }>();
+  const oauthEpoch = useRef(0);
   const zh = lang === 'zh';
+  function clearOAuth() {
+    oauthEpoch.current++;
+    client.cancelOAuth(); setPairing(undefined); setOAuthStage(undefined); setCode('');
+  }
+  useEffect(() => {
+    setProviders([]); setOAuthStage(undefined); setPairing(undefined);
+    return () => { oauthEpoch.current++; client.cancelOAuth(); };
+  }, [server, page, client]);
+  useEffect(() => {
+    if (!pairing) return;
+    const timer = setTimeout(() => {
+      oauthEpoch.current++; client.cancelOAuth();
+      setPairing(undefined); setOAuthStage(undefined); setCode(''); setError('expired');
+    }, Math.max(0, pairing.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [pairing, client]);
   function oauthUI() {
     const frozenServer = server;
-    if (oauthStage) return <>
-      <Text style={s.small}>{oauthStage === 'mfa' ? (zh ? '请输入 Wmind 双重验证代码。' : 'Enter your Wmind two-factor code.')
-        : (zh ? '请在浏览器完成授权，然后返回这里。' : 'Complete authorization in the browser, then return here.')}</Text>
-      {oauthStage === 'mfa' && field(t.code, code, setCode, 'code')}
-      <Line icon="check" label={zh ? '检查登录结果' : 'Check sign-in'} action={() => run(async () => {
-        const result = await client.finishOAuth(frozenServer, oauthStage === 'mfa' ? code : undefined);
-        setCode('');
-        if (result === 'success') { setOAuthStage(undefined); setSuccess('signedIn'); }
-        else setOAuthStage(result);
-      }, true)} />
-      <Line icon="x" label={t.cancel} action={() => { client.cancelOAuth(); setOAuthStage(undefined); setCode(''); }} />
-    </>;
+    if (oauthStage && pairing) return <View style={[s.card, { gap: 8 }]}>
+      {oauthStage !== 'mfa' && <>
+        <Text style={s.h2}>{zh ? '确认浏览器授权' : 'Confirm browser authorization'}</Text>
+        <Text style={s.small}>{zh
+          ? '只输入这台设备上的配对码。不要使用别人发来的代码，也不要把你的代码发给别人。'
+          : 'Enter only the code shown on this device. Never use a code someone sent you or share your code.'}</Text>
+        <Text style={s.h2} accessibilityLabel={pairing.userCode.split('').join(' ')}>{pairing.userCode}</Text>
+        <BrandButton label={zh ? '打开系统浏览器' : 'Open system browser'} action={() => run(async () => {
+          const epoch = oauthEpoch.current;
+          await Linking.openURL(client.openOAuth(frozenServer));
+          if (epoch === oauthEpoch.current) setOAuthStage('pending');
+        }, true)} />
+      </>}
+      {oauthStage === 'pending' && <Text style={s.small}>{zh ? '完成浏览器授权后返回这里。' : 'Return here after authorizing in the browser.'}</Text>}
+      {oauthStage === 'mfa' && <>
+        <Text style={s.small}>{zh ? '请输入 Wmind 双重验证代码，不是配对码。' : 'Enter your Wmind two-factor code, not the pairing code.'}</Text>
+        {field(t.code, code, setCode, 'code')}
+      </>}
+      {oauthStage !== 'pair' && <Line icon="check" label={zh ? '检查登录结果' : 'Check sign-in'}
+        disabled={oauthStage === 'mfa' && !code.trim()} action={() => run(async () => {
+          const epoch = oauthEpoch.current;
+          const result = await client.finishOAuth(frozenServer, oauthStage === 'mfa' ? code : undefined);
+          if (epoch !== oauthEpoch.current) return;
+          setCode('');
+          if (result === 'success') { clearOAuth(); setSuccess('signedIn'); }
+          else setOAuthStage(result);
+        }, true)} />}
+      <Line icon="x" label={t.cancel} action={clearOAuth} />
+    </View>;
     return <>
       <Line icon="globe" label={zh ? '检查第三方登录选项' : 'Check third-party sign-in options'} action={() =>
-        run(async () => { setProviders(await client.oauthProviders(frozenServer)); }, true)} />
+        run(async () => {
+          const epoch = oauthEpoch.current;
+          const options = await client.oauthProviders(frozenServer);
+          if (epoch === oauthEpoch.current) setProviders(options);
+        }, true)} />
       {providers.map(provider => <Line key={provider} icon="globe" label={provider === 'google' ? 'Google' : 'Linux DO'}
         action={() => run(async () => {
-          const url = await client.beginOAuth(frozenServer, provider);
-          try { await Linking.openURL(url); } catch (e) { client.cancelOAuth(); throw e; }
-          setOAuthStage('pending');
+          const epoch = oauthEpoch.current;
+          const value = await client.beginOAuth(frozenServer, provider);
+          if (epoch === oauthEpoch.current) { setPairing(value); setOAuthStage('pair'); }
         }, true)} />)}
     </>;
   }
@@ -190,6 +225,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       <BrandButton label={t.verify} action={doLogin} disabled={!code.trim()} />
       <Line icon="arrow-left" label={t.back} action={() => { client.cancelVerification(); setCode(''); clearMessages(); setPage('account'); }} />
     </>;
+    if (oauthStage) return oauthUI();
     return <>
       <Text style={s.small}>{t.loginHint}</Text>
       {field(t.server, server, value => changeIdentity(setServer, value), 'url')}

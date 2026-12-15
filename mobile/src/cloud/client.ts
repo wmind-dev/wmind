@@ -292,8 +292,9 @@ export class CloudClient {
     }
     await this.saveLogin({ ...login, uid: next.uid });
   }
-  private oauth?: { server: string; verifier: string; id: string };
-  cancelOAuth() { this.oauth = undefined; }
+  private oauth?: { server: string; verifier: string; id: string; url?: string; expiresAt: number };
+  private oauthEpoch = 0;
+  cancelOAuth() { this.oauthEpoch++; this.oauth = undefined; }
   async oauthProviders(url: string) {
     const server = address(url);
     return (await Promise.all((['google', 'linuxdo'] as const).map(async provider => {
@@ -308,27 +309,38 @@ export class CloudClient {
       const digest = this.runtime.oauthDigest;
       ensure(!this.active && !this.pending && digest, 'denied');
       const server = address(url);
-      const attempt = { server, verifier: fromByteArray(await this.runtime.random(32)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'), id: '' };
+      const epoch = this.oauthEpoch;
+      const attempt: NonNullable<CloudClient['oauth']> = { server, verifier: fromByteArray(await this.runtime.random(32)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'), id: '', expiresAt: 0 };
+      ensure(epoch === this.oauthEpoch, 'cancelled');
       this.oauth = attempt;
       try {
         const result = await wire(this.runtime, server, loginPath + 'oauth/native/start', 'POST',
           { provider, platform: 'mobile', challenge: await digest(attempt.verifier) });
         ensure(this.oauth === attempt, 'cancelled');
         ensure(object(result) && typeof result.attemptId === 'string' && /^[A-Za-z0-9_-]{16,120}$/.test(result.attemptId)
+          && typeof result.userCode === 'string' && /^[A-Z2-7]{8}$/.test(result.userCode) && result.expiresIn === 300
           && typeof result.authorizationUrl === 'string' && result.authorizationUrl.length <= 4096);
         const uri = new URL(result.authorizationUrl);
         const endpoint = server + loginPath + 'oauth/native/open';
         ensure(uri.origin + uri.pathname === endpoint && !uri.username && !uri.password && !uri.hash
           && uri.search === '?attempt=' + result.attemptId);
         attempt.id = result.attemptId;
-        return uri.href;
+        attempt.url = uri.href;
+        attempt.expiresAt = Date.now() + result.expiresIn * 1000;
+        return { userCode: result.userCode, expiresAt: attempt.expiresAt };
       } catch (e) { if (this.oauth === attempt) this.cancelOAuth(); throw e; }
     });
+  }
+  openOAuth(url: string) {
+    const attempt = this.oauth;
+    ensure(attempt?.url && attempt.server === address(url) && Date.now() < attempt.expiresAt, 'expired');
+    return attempt.url;
   }
   async finishOAuth(url: string, code?: string): Promise<'pending' | 'mfa' | 'success'> {
     return this.transition(async () => {
       const attempt = this.oauth;
       ensure(!this.active && !this.pending && attempt?.id && attempt.server === address(url), 'denied');
+      ensure(Date.now() < attempt.expiresAt, 'expired');
       const result = await wire(this.runtime, attempt.server, loginPath + 'oauth/native/exchange', 'POST',
         { attemptId: attempt.id, verifier: attempt.verifier, ...(code ? { code: code.trim() } : {}) });
       ensure(this.oauth === attempt, 'cancelled');
