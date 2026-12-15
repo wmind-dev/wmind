@@ -6,7 +6,7 @@ import { SystemGlass } from './systemGlass';
 export const nativeModalMaterial = (enabled: boolean, solid: boolean) => enabled && !solid && !!SystemGlass;
 
 export function ModalMaterial({ native }: { native: boolean }) {
-  if (!native || !SystemGlass return null;
+  if (!native || !SystemGlass) return null;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={[StyleSheet.absoluteFill, { borderRadius: 28 }]}>
     <SystemGlass glassEffectStyle="regular" style={[StyleSheet.absoluteFill, { borderRadius: 28 }]} />
