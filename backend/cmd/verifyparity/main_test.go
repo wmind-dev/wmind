@@ -265,7 +265,8 @@ func TestRealSQLiteMigrationProducesExpectedTables(t *testing.T) {
 	}
 
 	want := []string{
-		"audit_logs", "files", "login_challenges", "map_revisions", "maps", "refresh_tokens",
+		"ai_sessions", "ai_turns", "audit_logs", "files", "login_challenges", "map_revisions",
+		"maps", "oauth_attempts", "oauth_identities", "oauth_native_relays", "refresh_tokens",
 		"settings", "share_links", "templates", "themes", "user_devices",
 		"user_tokens", "user_two_factor", "users",
 	}
@@ -299,12 +300,28 @@ func TestRealSQLiteMigrationProducesExpectedTables(t *testing.T) {
 		}
 	}
 
+	for table, want := range map[string][]string{
+		"ai_sessions":         {"owner_id", "kind", "map_uid", "version", "updated_at"},
+		"ai_turns":            {"session_uid", "request_id", "sequence", "status"},
+		"map_revisions":       {"map_id", "version", "document", "title"},
+		"oauth_attempts":      {"provider", "expires_at"},
+		"oauth_identities":    {"user_id", "provider", "subject"},
+		"oauth_native_relays": {"provider", "expires_at"},
+	} {
+		for _, name := range want {
+			if cols := columnNames(got.Columns[table]); !contains(cols, name) {
+				t.Errorf("%s 表缺少列 %s（实际: %v）", table, name, cols)
+			}
+		}
+	}
+
 	// pg_trgm 索引是 PostgreSQL 专有的，SQLite 侧不该出现。
 	if _, ok := got.Indexes["idx_maps_title_trgm"]; ok {
 		t.Error("idx_maps_title_trgm 不应存在于 SQLite 侧")
 	}
 	// 但白名单外的显式索引必须在。
-	for _, name := range []string{"idx_maps_owner_updated", "idx_maps_owner_deleted", "idx_share_owner", "idx_audit_created"} {
+	for _, name := range []string{"idx_maps_owner_updated", "idx_maps_owner_deleted", "idx_share_owner", "idx_audit_created",
+		"idx_ai_sessions_owner", "idx_oauth_attempts_expiry", "idx_oauth_native_relays_expiry"} {
 		if _, ok := got.Indexes[name]; !ok {
 			t.Errorf("索引 %s 缺失", name)
 		}

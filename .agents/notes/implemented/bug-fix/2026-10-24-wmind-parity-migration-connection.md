@@ -17,6 +17,8 @@ SQLite 驱动不固定连接，因此本地不设置 PostgreSQL 测试地址时�
 命令未设置 `WMIND_TEST_DATABASE_URL` 时仍明确提示跳过 PostgreSQL，仅执行 SQLite 和迁移文件检查。
 真实 SQLite 表集合同时包含 `user_two_factor`，并验证其 `user_id`、`state`、`revision` 列。
 
+随迁移 0008–0011，固定完整业务表集合及 AI 会话、OAuth 尝试/身份/原生中转、历史标题的核心列和索引。旧 SQLite 登录会话与分享密码夹具先用真实迁移集分别停在 0006 / 0005，植入旧数据后运行常规完整升级，不从最新结构回退单个文件来模拟旧库。SQLite 旧版本的 token 轮换与分享链接数据保留断言仍不变。
+
 ## Historical audit
 
 - [M0 CI 闸门](../../implemented/process/2026-10-17-wmind-m0-ci-gates.md)部分重叠：保留原有双方言门禁与本地显式跳过约定，本篇补充连接生命周期。

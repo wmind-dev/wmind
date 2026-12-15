@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/woliubang256/wmind/backend/db/migrations"
 	"github.com/woliubang256/wmind/backend/internal/migrate"
 )
 
@@ -18,19 +17,8 @@ func TestSharePasswordMigrationPreservesLegacyLinks(t *testing.T) {
 	}
 	defer db.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := migrate.Up("sqlite", db, log); err != nil {
-		t.Fatal(err)
-	}
-	sessionsDown, err := migrations.SQLiteFS.ReadFile("sqlite/0007_login_sessions.down.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	down, err := migrations.SQLiteFS.ReadFile("sqlite/0006_share_password_ciphertext.down.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
+	migrateFixtureTo(t, db, 5)
 	for _, query := range []string{
-		string(sessionsDown), string(down), `UPDATE schema_migrations SET version=5`,
 		`INSERT INTO users(id,uid,username,email,password_hash) VALUES(1,'owner','owner','owner@example.com','hash')`,
 		`INSERT INTO maps(id,uid,owner_id,document) VALUES(1,'map',1,'{}')`,
 		`INSERT INTO share_links(uid,token,map_id,owner_id,password_hash) VALUES('legacy','token',1,1,'old-bcrypt')`,

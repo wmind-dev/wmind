@@ -1,9 +1,14 @@
 package sqlite
 
 import (
+	"database/sql"
 	"log/slog"
 	"testing"
 	"time"
+
+	migration "github.com/golang-migrate/migrate/v4"
+	sqlitemigration "github.com/golang-migrate/migrate/v4/database/sqlite"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 
 	"github.com/woliubang256/wmind/backend/db/migrations"
 	"github.com/woliubang256/wmind/backend/internal/migrate"
@@ -15,15 +20,8 @@ func TestLegacyLoginSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err = migrate.Up("sqlite", db, slog.Default()); err != nil {
-		t.Fatal(err)
-	}
-	down, err := migrations.SQLiteFS.ReadFile("sqlite/0007_login_sessions.down.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = db.Exec(string(down) + `
- UPDATE schema_migrations SET version=6;
+	migrateFixtureTo(t, db, 6)
+	_, err = db.Exec(`
  INSERT INTO users(id,uid,username,email,password_hash) VALUES(1,'owner','owner','owner@example.com','hash');
  INSERT INTO refresh_tokens(user_id,token_hash,device,expires_at,revoked_at) VALUES
  (1,'a','same','2099-01-01T00:00:00.000Z',NULL),
@@ -49,5 +47,32 @@ func TestLegacyLoginSessions(t *testing.T) {
 	old, err := repo.GetByHash(t.Context(), "rotated")
 	if err != nil || !old.Expired(now) || !old.Revoked() {
 		t.Fatal("rotated legacy token could affect a new session", err)
+	}
+}
+
+// Build the fixture using the real migration chain, stopping at the old
+// version. Running latest and then reverting one DDL leaves future tables and
+// triggers behind, unlike a user's old database.
+func migrateFixtureTo(t *testing.T, db *sql.DB, version uint) {
+	t.Helper()
+	source, err := iofs.New(migrations.SQLiteFS, "sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	driver, err := sqlitemigration.WithInstance(db, &sqlitemigration.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := migration.NewWithInstance("iofs", source, "sqlite", driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Like migrate.Up, leave db open for fixture inserts and assertions.
+	if err := m.Migrate(version); err != nil {
+		t.Fatal(err)
+	}
+	got, dirty, err := m.Version()
+	if err != nil || dirty || got != version {
+		t.Fatalf("fixture migration version=%d dirty=%t, want clean %d: %v", got, dirty, version, err)
 	}
 }
