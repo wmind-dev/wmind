@@ -1,4 +1,4 @@
-# Agent Note: Google 登录网页配置与绑定
+# Agent Note: Google 与 Linux DO 登录网页配置与绑定
 
 Status: implemented
 
@@ -10,9 +10,11 @@ Status: implemented
 
 登录页仅在同源能力查询明确可用时显示 Google。客户端只认可固定 Google 授权地址并全页跳转；回调 URL 只用公开状态切换已有双重验证表单，验证码交给 HttpOnly 挑战 Cookie 对应的端点。密码登录不变。管理员只看到密钥是否配置，空白保留已有密钥；回调地址只读。账号页绑定、解绑均以原有 OAEP 流程重新验证密码及验证码，不存密码、密钥、令牌或回调参数。
 
+两种服务各用独立开关，展开后只读展示浏览器当前 origin 与固定提供方路径，含非默认端口。只有服务端已配置的完整 HTTPS 回调匹配时才可提交凭据；缺站点地址时管理员可转到常规设置预填并确认，不自动保存，不替换现有站点或未提交的更改。关闭时仅提交原客户端 ID，绝不提交隐藏草稿。
+
 ## Alternatives considered
 
-不把 Google access token 放 URL、客户端储存或账号页面。拒绝按 email 自动绑定。Linux DO、桌面与移动端未接入。
+不把 Google access token 放 URL、客户端储存或账号页面。拒绝按 email 自动绑定。不从 Host、转发头或用户输入拼接真实回调，以免把未审核站点变成可信登录地址。
 
 ## Consequences
 

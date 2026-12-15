@@ -33,3 +33,25 @@ describe('Linux DO Connect navigation', () => {
     expect(oauthCallbackState('?linuxdo=mfa&linuxdo=failed')).toBeUndefined();
   });
 });
+
+describe('OAuth admin settings', () => {
+  it('shows the complete address on this site, but only enables the exact trusted HTTPS callback', async () => {
+    const { providerCallback } = await import('./google-oauth');
+    for (const provider of ['google', 'linuxdo'] as const) {
+      const path = '/api/v1/auth/oauth/' + provider + '/callback';
+      const origin = 'https://maps.example:8443';
+      expect(providerCallback(provider, path, origin)).toEqual({ address: origin + path, trusted: false });
+      expect(providerCallback(provider, origin + path, origin).trusted).toBe(true);
+      for (const callback of ['https://other.example' + path, '//' + origin + path, origin + path + '?foo=a',
+        origin + path + '/', origin + '/api/v1/auth/oauth/other/callback']) {
+        expect(providerCallback(provider, callback, origin)).toEqual({ address: origin + path, trusted: false });
+      }
+      expect(providerCallback(provider, 'http://fake' + path, 'http://fake').trusted).toBe(false);
+    }
+  });
+  it('does not clear or rotate the saved secret from a hidden draft', async () => {
+    const { providerPatch } = await import('./google-oauth');
+    expect(providerPatch({ enabled: false, clientId: 'changed', secret: 'discard' }, 'original')).toEqual({ enabled: false, clientId: 'original' });
+    expect(providerPatch({ enabled: true, clientId: ' original ', secret: '' }, 'original')).toEqual({ enabled: true, clientId: 'original' });
+  });
+});

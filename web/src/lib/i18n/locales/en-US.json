@@ -21,6 +21,10 @@
     "markFailed": "Map edited, but the history could not be updated.",
     "readOnly": "This history cannot be continued."
   },
+  "oauthAdmin": {
+    "checkOrigin": "Use HTTPS and confirm the site URL matches this origin.",
+    "reviewSite": "Review site URL"
+  },
   "googleOAuth": {
     "title": "Google sign-in",
     "enable": "Enable Google sign-in",
@@ -28,7 +32,6 @@
     "secret": "Google Client Secret",
     "secretStored": "Configured · leave blank to keep",
     "callback": "Authorized redirect URI",
-    "callbackHint": "Copy this exact HTTPS URI into Google Cloud. The server site URL controls the origin.",
     "copied": "Copied",
     "copy": "Copy URI",
     "failed": "Google sign-in could not be completed. Check setup or use your password.",
@@ -49,7 +52,6 @@
     "secret": "Linux DO Client Secret",
     "secretStored": "Configured · leave blank to keep",
     "callback": "Authorized redirect URI",
-    "callbackHint": "Copy this exact HTTPS URI into Linux DO Connect. The server site URL controls the origin.",
     "copied": "Copied",
     "copy": "Copy URI",
     "failed": "Linux DO sign-in could not be completed. Check setup or use your password.",

@@ -1,5 +1,5 @@
 import { GoogleOAuthPanel } from './google-oauth-panel';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -35,6 +35,11 @@ const SETTINGS_TABS = ['general', 'backup', 'ai', 'mcp', 'oauth'] as const;
  */
 export function AdminSettingsPage({ base, title }: { base?: string; title?: string } = {}) {
   const { t } = useTranslation();
+  const [siteReview, review] = useState(0);
+  const reviewSite = () => {
+    review(n => n + 1);
+    setTab('general');
+  };
   const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]>('general');
   // 桌面端的「系统设置」管的是本机配置，MCP 有独立的菜单与页面；其余情况
   // （Web 后台、桌面端的「网站设置」）才显示站点级 MCP 页签。
@@ -55,7 +60,10 @@ export function AdminSettingsPage({ base, title }: { base?: string; title?: stri
           if (next) { event.preventDefault(); setTab(next); document.getElementById(`settings-tab-${next}`)?.focus(); }
         }} onClick={() => setTab(key)} className={`border-b-2 px-4 py-2.5 text-sm transition-colors ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key === 'general' ? 'backup.generalTab' : key === 'backup' ? 'backup.tab' : key === 'ai' ? 'ai.settingsTab' : key === 'oauth' ? 'linuxdoOAuth.tab' : 'admin.mcp.title')}</button>)}
       </div>
-      {tab === 'oauth' && <div role="tabpanel" id="settings-panel-oauth" aria-labelledby="settings-tab-oauth"><GoogleOAuthPanel provider="google" /><GoogleOAuthPanel provider="linuxdo" /></div>}
+      {tab === 'oauth' && <div role="tabpanel" id="settings-panel-oauth" aria-labelledby="settings-tab-oauth" className="space-y-4">
+        <GoogleOAuthPanel provider="google" onReviewSite={reviewSite} />
+        <GoogleOAuthPanel provider="linuxdo" onReviewSite={reviewSite} />
+      </div>}
       <div role="tabpanel" id="settings-panel-backup" aria-labelledby="settings-tab-backup" hidden={tab !== 'backup'}><BackupPanel base={base} /></div>
       {showMcp ? (
         <div role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" hidden={tab !== 'mcp'}>
@@ -78,7 +86,7 @@ export function AdminSettingsPage({ base, title }: { base?: string; title?: stri
       ) : settings.data ? (
         // 表单自己持有草稿状态，因此只在拿到数据后挂载一次；重新挂载会把
         // 用户还没保存的改动抹掉，所以这里不随 refetch 重建。
-        <SettingsForm initial={settings.data} base={base} />
+        <SettingsForm initial={settings.data} base={base} siteReview={siteReview} />
       ) : (
         <LoadingState label={t('admin.settings.loading')} className="min-h-64" />
       )}
@@ -100,11 +108,22 @@ function fieldError(
   return undefined;
 }
 
-function SettingsForm({ initial, base }: { initial: SettingsMap; base?: string }) {
+function SettingsForm({ initial, base, siteReview }: { initial: SettingsMap; base?: string; siteReview: number }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<SettingsMap>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Explicit review only opens the general-settings draft, never auto-saves.
+  const lastReview = useRef(0);
+  useEffect(() => {
+    if (lastReview.current === siteReview) return;
+    lastReview.current = siteReview;
+    if (!initial['site.base_url'] && window.location.protocol === 'https:') {
+      setDraft(previous => previous['site.base_url'] ? previous : { ...previous, 'site.base_url': window.location.origin });
+    }
+    document.getElementById('admin-site-base-url')?.focus();
+  }, [siteReview, initial['site.base_url']]);
 
   const patch = diffSettings(initial, draft);
   const dirtyKeys = Object.keys(patch);
@@ -115,6 +134,12 @@ function SettingsForm({ initial, base }: { initial: SettingsMap; base?: string }
       queryClient.setQueryData([...adminKeys.settings, base ?? 'local'], updated);
       // 站点名、注册开关等会出现在登录页与页头，必须让公开配置跟着刷新。
       void queryClient.invalidateQueries({ queryKey: siteKeys.config });
+      if ('site.base_url' in patch && !base) {
+        for (const provider of ['google', 'linuxdo']) {
+          void queryClient.invalidateQueries({ queryKey: [provider + '-oauth-admin'] });
+          void queryClient.invalidateQueries({ queryKey: [provider + '-oauth-availability'] });
+        }
+      }
       if ('trash.retention_days' in patch) void queryClient.invalidateQueries({ queryKey: mapKeys.trash() });
       setDraft(updated);
       setErrors({});
@@ -273,6 +298,7 @@ function SettingRow({
       </div>
     ) : (
       <Input
+        id={field.key === 'site.base_url' ? 'admin-site-base-url' : undefined}
         value={String(value ?? '')}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}

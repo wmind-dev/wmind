@@ -39,3 +39,13 @@ export function oauthCallbackState(search: string) {
   if (one?.status === 'mfa' || one?.status === 'failed')
     return { provider: one.provider, status: one.status };
 }
+
+// Preview only. The trusted origin is configured separately by an administrator.
+export function providerCallback(provider: OAuthProvider, configured: string, origin: string) {
+  const address = origin + '/api/v1' + loginOAuthPath(provider) + '/callback';
+  return { address, trusted: origin.startsWith('https://') && configured === address };
+}
+export function providerPatch(draft: { enabled: boolean; clientId: string; secret: string }, storedId: string) {
+  if (!draft.enabled) return { enabled: false, clientId: storedId };
+  return { enabled: true, clientId: draft.clientId.trim(), ...(draft.secret ? { secret: draft.secret } : {}) };
+}
