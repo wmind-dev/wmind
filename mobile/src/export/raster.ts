@@ -1,4 +1,4 @@
-import { ImageFormat, Skia, type SkCanvas } from '@shopify/react-native-skia';
+import { ClipOp, FilterMode, ImageFormat, Skia, TileMode, type SkCanvas } from '@shopify/react-native-skia';
 import type { WmindDocument } from '@/editor/model/types';
 import { buildImagePdf, jpegSize, pageSizePoints } from '@/editor/export/pdf';
 import { record } from '../render';
@@ -17,6 +17,35 @@ export function drawGraphicLayers(canvas: SkCanvas, plan: GraphicPlan, scaleX: n
         canvas.translate(layer.x, layer.y);
         canvas.drawPicture(picture);
       } finally { canvas.restore(); picture.dispose(); }
+    }
+    const watermark = plan.ctx.watermark;
+    if (watermark) {
+      // Record only one centered tile, never a full-size intermediate or one JS
+      // draw per tile. Apply the same origin and rotation as the SVG path.
+      const bounds = Skia.XYWHRect(-watermark.x / 2, -watermark.y / 2, watermark.x, watermark.y);
+      const recorder = Skia.PictureRecorder();
+      const tile = recorder.beginRecording(bounds);
+      const paragraph = Skia.ParagraphBuilder.Make({ maxLines: 1 })
+        .pushStyle({ color: Skia.Color('#696969'), fontSize: 18, fontStyle: { weight: 600 } })
+        .addText(watermark.text).build();
+      paragraph.layout(2048);
+      const textWidth = paragraph.getLongestLine();
+      const fit = Math.min(1, (watermark.x - 12) / Math.max(1, textWidth));
+      tile.scale(fit, 1);
+      paragraph.paint(tile, -textWidth / 2, -paragraph.getHeight() / 2);
+      const picture = recorder.finishRecordingAsPicture();
+      const shader = picture.makeShader(TileMode.Repeat, TileMode.Repeat, FilterMode.Linear, undefined, bounds);
+      const paint = Skia.Paint();
+      try {
+        paint.setShader(shader);
+        paint.setAlphaf(watermark.opacity / 100);
+        const { width, height } = plan.ctx;
+        const radius = Math.hypot(width, height) / 2;
+        canvas.clipRect(Skia.XYWHRect(0, 0, width, height), ClipOp.Intersect, false);
+        canvas.translate(width / 2, height / 2);
+        canvas.rotate(watermark.angle, 0, 0);
+        canvas.drawRect(Skia.XYWHRect(-radius, -radius, radius * 2, radius * 2), paint);
+      } finally { paint.dispose(); shader.dispose(); picture.dispose(); paragraph.dispose(); recorder.dispose(); }
     }
   } finally { canvas.restore(); }
   return budget.missing;

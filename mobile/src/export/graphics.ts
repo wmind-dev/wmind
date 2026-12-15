@@ -1,3 +1,4 @@
+import type { Watermark } from '@/editor/export/watermark';
 import { buildExportContext, DEFAULT_EXPORT_OPTIONS, type ExportContext } from '@/editor/export/context';
 import { layoutAnnotations } from '@/editor/layout/annotations';
 import type { WmindDocument } from '@/editor/model/types';
@@ -12,6 +13,7 @@ export type GraphicOptions = {
   scale: 0.5 | 1 | 2 | 3;
   transparent: boolean;
   padding: 24 | 40 | 80;
+  watermark?: Watermark;
 };
 
 export type GraphicPlan = {

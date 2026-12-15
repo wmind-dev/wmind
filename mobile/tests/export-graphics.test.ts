@@ -124,6 +124,30 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
     assert.equal(text(pdf.bytes.slice(0, 5)), '%PDF-');
     assert.ok(Buffer.from(pdf.bytes).includes(Buffer.from(jpg.bytes)));
     assert.ok(text(pdf.bytes.slice(-64)).includes('%%EOF'));
+    for (const angle of [-45, 65]) {
+      const request: GraphicOptions = { ...options, format: 'png', transparent: true,
+        watermark: { angle, x: 92, y: 38, opacity: 60 } };
+      const p = graphicPlan(doc, sheetId, request);
+      assert.match(text(svgFile(doc, p).bytes), new RegExp('rotate\\(' + angle + '\\)'));
+      const file = rasterFile(doc, 'png', p);
+      const plain = rasterFile(doc, 'png', graphicPlan(doc, sheetId, { ...request, watermark: undefined }));
+      assert.notDeepEqual(plain.bytes, file.bytes);
+      const preview = buildPreview({ doc, sheetId, options: request });
+      assert.ok(preview.kind === 'image');
+      const rendered = skia.Image.MakeImageFromEncoded(skia.Data.fromBytes(file.bytes));
+      assert.ok(rendered);
+      try {
+        const pixels = { ...rendered.getImageInfo(), colorType: types.ColorType.RGBA_8888, alphaType: types.AlphaType.Unpremul };
+        assert.deepEqual(preview.image.readPixels(0, 0, pixels), rendered.readPixels(0, 0, pixels));
+      } finally { preview.image.dispose(); rendered.dispose(); }
+      const pdf = rasterFile(doc, 'pdf', p);
+      assert.ok(Buffer.from(pdf.bytes).includes(Buffer.from(rasterBytes('jpeg', p).bytes)));
+      if (process.env.WMIND_WATERMARK_FIXTURE_DIR) {
+        const fs = require('node:fs');
+        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '.pdf', pdf.bytes);
+        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '.png', file.bytes);
+      }
+    }
     doc.sheets[0].rootTopic.image = { src: 'data:image/png;base64,YWJj', width: 40, height: 40 };
     const transparent = graphicPlan(doc, sheetId, { ...options, format: 'png', transparent: true });
     const withInvalidImage = rasterFile(doc, 'png', transparent);

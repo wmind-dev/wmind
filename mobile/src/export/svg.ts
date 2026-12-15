@@ -24,7 +24,7 @@ type Attributes = Record<string, number | string | undefined>;
 function tag(name: string, attrs: Attributes, body?: string) {
   const properties = Object.entries(attrs).map(([key, value]) => {
     if (value === undefined) return '';
-    if ((key === 'stroke' || key === 'fill') && !/^(?:none|transparent|#[0-9a-f]{3,8}|rgba?\([0-9.,% ]+\))$/i.test(String(value)))
+    if ((key === 'stroke' || key === 'fill') && !/^(?:none|transparent|url\(#wmind-export-watermark\)|#[0-9a-f]{3,8}|rgba?\([0-9.,% ]+\))$/i.test(String(value)))
       value = '#344055';
     return ' ' + key + '="' + xml(String(value)) + '"';
   }).join('');
@@ -139,6 +139,16 @@ export function svgFile(doc: WmindDocument, plan: GraphicPlan) {
       }
     }
     body.push(tag('g', { transform: 'translate(' + x + ' ' + y + ')' }, layer.join('')));
+  }
+  if (ctx.watermark) {
+    const mark = ctx.watermark;
+    const text = tag('text', { x: mark.x / 2, y: mark.y / 2 + 6, 'text-anchor': 'middle', 'font-size': 18,
+      'font-weight': 600, fill: '#696969', ...(mark.text.length * 18 > mark.x - 12
+        ? { textLength: mark.x - 12, lengthAdjust: 'spacingAndGlyphs' } : {}) }, xml(mark.text));
+    body.push(tag('defs', {}, tag('pattern', { id: 'wmind-export-watermark', width: mark.x, height: mark.y,
+      x: -mark.x / 2, y: -mark.y / 2, patternUnits: 'userSpaceOnUse',
+      patternTransform: `translate(${ctx.width / 2} ${ctx.height / 2}) rotate(${mark.angle})` }, text)),
+      tag('rect', { width: ctx.width, height: ctx.height, fill: 'url(#wmind-export-watermark)', opacity: mark.opacity / 100 }));
   }
   const svg = tag('svg', { xmlns: 'http://www.w3.org/2000/svg', 'xmlns:xlink': 'http://www.w3.org/1999/xlink',
     width, height, viewBox: '0 0 ' + ctx.width + ' ' + ctx.height, 'font-family': 'sans-serif', 'xml:space': 'preserve' }, body.join(''));

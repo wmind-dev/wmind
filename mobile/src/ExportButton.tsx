@@ -1,5 +1,6 @@
+import { DEFAULT_WATERMARK, normalizeWatermark, WATERMARK_LIMITS, type Watermark } from '@/editor/export/watermark';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
 import { BrandButton, Button, Panel, useResponsive, useUI } from './ui';
@@ -34,6 +35,10 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
   const [scale, resize] = useState<GraphicOptions['scale']>(2);
   const [padding, pad] = useState<GraphicOptions['padding']>(40);
   const [transparent, alpha] = useState(false);
+  const [tiled, setTiled] = useState(false);
+  const [draft, setDraft] = useState({ angle: '-30', x: '180', y: '94', opacity: '18' });
+  const watermark = tiled ? normalizeWatermark(Object.fromEntries(Object.entries(draft).map(([key, value]) =>
+    [key, value === '' || value === '-' ? DEFAULT_WATERMARK[key as keyof Watermark] : Number(value)])) as Watermark) : undefined;
   const [busy, working] = useState(false);
   const [notice, notify] = useState('');
   const [pending, review] = useState<{ file: ExportFile; destination: Destination }>();
@@ -44,11 +49,11 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
   const graphic = format === 'png' || format === 'jpeg' || format === 'pdf' || format === 'svg';
   const ios = Platform.OS === 'ios';
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  useEffect(() => { review(undefined); notify(''); }, [doc, sheetId, format, scope, scale, transparent, padding, lang]);
+  useEffect(() => { review(undefined); notify(''); }, [doc, sheetId, format, scope, scale, transparent, padding, lang, tiled, draft]);
 
   function startPreview() {
     if (locked.current || preview.current || !graphic) return;
-    preview.current = { doc, sheetId, options: { format, scope, scale, padding, transparent } };
+    preview.current = { doc, sheetId, options: { format, scope, scale, padding, transparent, watermark } };
     displayOptions(false);
   }
   function panelDismissed() {
@@ -65,7 +70,7 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
   function makeFile() {
     if (format === 'wmind' || format === 'md' || format === 'opml' || format === 'xmind')
       return documentFile(doc, sheetId, format, lang, scope);
-    const plan = graphicPlan(doc, sheetId, { format, scope, scale, padding, transparent });
+    const plan = graphicPlan(doc, sheetId, { format, scope, scale, padding, transparent, watermark });
     return format === 'svg' ? svgFile(doc, plan) : rasterFile(doc, format, plan);
   }
 
@@ -144,6 +149,20 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
           <Switch testID="export-transparent" accessibilityLabel={t.transparent} value={transparent} disabled={busy} onValueChange={alpha}
             trackColor={{ false: colors.muted, true: colors.brand }} />
         </View>}
+        <View style={[s.row, { minHeight: 44, gap: 10 }]}>
+          <Text style={[s.body, { flex: 1 }]}>{t.watermark}</Text>
+          <Switch testID="export-watermark" accessibilityLabel={t.watermark} value={tiled} disabled={busy} onValueChange={setTiled} />
+        </View>
+        {watermark && (['angle', 'x', 'y', 'opacity'] as const).map(key => (
+          <View key={key} style={[s.row, { minHeight: 44, gap: 8 }]}>
+            <Text style={[s.small, { flex: 1 }]}>{t[key]} ({WATERMARK_LIMITS[key].join('–')})</Text>
+            <TextInput testID={'export-watermark-' + key} accessibilityLabel={t[key]}
+              style={[s.input, { minWidth: 72, paddingVertical: 8 }]} editable={!busy} value={draft[key]}
+              keyboardType={key === 'angle' ? 'numbers-and-punctuation' : 'number-pad'} maxLength={4}
+              onChangeText={value => { if (/^-?\d*$/.test(value)) setDraft(previous => ({ ...previous, [key]: value })); }}
+              onEndEditing={() => setDraft(previous => ({ ...previous, [key]: String(watermark[key]) }))} />
+          </View>
+        ))}
         <Pressable testID="export-preview" accessibilityRole="button" accessibilityState={{ disabled: busy }}
           disabled={busy} onPress={startPreview} style={[s.row, { minHeight: 46, justifyContent: 'center',
             borderRadius: 20, gap: 8, backgroundColor: colors.tint, opacity: busy ? 0.5 : 1 }]}>
