@@ -9,7 +9,7 @@ import { Button, useResponsive, useUI } from './ui';
 export type LibrarySearchAnchor = { x: number; y: number };
 type Props = {
   compact?: boolean; enabled?: boolean; autoFocus?: boolean; query: string; scope: SearchScope; onChange: (value: string) => void;
-  inputRef?: Ref<ComponentRef<typeof TextInput>>; onFocus: () => void; onBlur: () => void; close?: () => void;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>; onFocus?: () => void; onBlur?: () => void; close?: () => void;
   scopeRef: Ref<ComponentRef<typeof View>>; showScopes: () => void; scopesOpen: boolean;
 };
 export function LibrarySearch({ compact, enabled = true, autoFocus = false, query, scope, onChange, inputRef, onFocus, onBlur, close,

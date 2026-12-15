@@ -191,7 +191,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
   const t = strings[lang];
   const [query, search] = useState('');
   const [scope, setScope] = useState<SearchScope>('name');
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [inlineSearchFocused, setInlineSearchFocused] = useState(false);
   const [quickSearchTicket, setQuickSearchTicket] = useState<number>();
   const quickSearchSequence = useRef(0);
   const quickSearch = quickSearchTicket !== undefined;
@@ -207,6 +207,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     quickSearchState.value = false;
     searchDrag.value = false;
     quickInput.current?.blur();
+    setInlineSearchFocused(false);
     Keyboard.dismiss();
     closeScopes();
     setQuickSearchTicket(undefined);
@@ -225,7 +226,10 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     });
   }
   useEffect(() => {
-    if (!active) { if (quickSearch) closeQuickSearch(); else closeScopes(); }
+    if (!active) {
+      setInlineSearchFocused(false);
+      if (quickSearch) closeQuickSearch(); else closeScopes();
+    }
   }, [active, closeQuickSearch, closeScopes, quickSearch]);
   useEffect(closeScopes, [width, closeScopes]);
   useEffect(() => {
@@ -296,12 +300,13 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
   const pending = Boolean(contentQuery && !matchingContent);
   const visible = contentQuery ? matchingContent ?? [] : names;
   const searchProps = {
-    query, scope, onChange: search, scopesOpen: Boolean(scopeMenu), onFocus: () => setSearchFocused(true),
-    onBlur: () => setSearchFocused(false),
+    query, scope, onChange: search, scopesOpen: Boolean(scopeMenu),
   };
   const rows = useMemo(() => mapRows(visible, columns), [visible, columns]);
   function switchView(next: LibraryView) {
     if (next === view) return;
+    setInlineSearchFocused(false);
+    Keyboard.dismiss();
     setView(next);
     if (!saveView(Storage, next)) GlassAlert.toast(t.temporaryView);
   }
@@ -350,7 +355,8 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
             style={[!stack && s.row, { gap: 8, paddingVertical: 4 }]}>
             <View style={[{ height: HOME_HEADER_SIZE }, !stack && { flex: 1, minWidth: 0 },
               quickSearch && { opacity: 0 }]}>
-              <LibrarySearch {...searchProps} enabled={!quickSearch && (!floating || searchFocused)}
+              <LibrarySearch {...searchProps} enabled={!quickSearch && (!floating || inlineSearchFocused)}
+                onFocus={() => setInlineSearchFocused(true)} onBlur={() => setInlineSearchFocused(false)}
                 scopeRef={scopeInline} showScopes={() => openScopes(false)} />
             </View>
             <View style={[s.row, { gap: 8 }]}>
@@ -371,11 +377,11 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
         </View>} />
       </View>
-      {active && floating && !searchFocused && !quickSearch && !scopeMenu && !picker && !menu && !request &&
+      {active && floating && !inlineSearchFocused && !quickSearch && !scopeMenu && !picker && !menu && !request &&
         <LibraryActions scroll={offset} inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
     </View>
     <LibraryHeader active={active} offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit}
-      contentWidth={contentWidth} onSize={setHeaderHeight} searchButton={floating && !searchFocused}
+      contentWidth={contentWidth} onSize={setHeaderHeight} searchButton={floating && !inlineSearchFocused}
       searchTicket={active ? quickSearchTicket : undefined} openSearch={openQuickSearch}
       expandedSearch={ready => <LibrarySearch {...searchProps} compact autoFocus={ready}
         enabled={ready} inputRef={quickInput} scopeRef={scopeQuick} showScopes={() => openScopes(true)} close={closeQuickSearch} />}>

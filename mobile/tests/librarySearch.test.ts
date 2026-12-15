@@ -64,4 +64,10 @@ test('compact search only attaches editable autofocus for the current revealed o
   assert.match(input, /key=\{autoFocus \? 'focused' : 'display'\} autoFocus=\{autoFocus\}/);
   assert.match(screen, /quickSearch && \{ opacity: 0 \}/);
   assert.doesNotMatch(screen, /requestAnimationFrame\(\(\) => quickInput/);
+  const compact = screen.match(/expandedSearch=\{ready => <LibrarySearch[\s\S]*?\/>}/)?.[0];
+  assert.ok(compact);
+  assert.doesNotMatch(compact, /onFocus|onBlur|setInlineSearchFocused/);
+  assert.match(screen, /quickInput\.current\?\.blur\(\);\s+setInlineSearchFocused\(false\);/);
+  assert.match(screen, /function switchView[\s\S]*?setInlineSearchFocused\(false\);\s+Keyboard.dismiss\(\)/);
+  assert.match(screen, /enabled=\{!quickSearch && \(!floating \|\| inlineSearchFocused\)\}[\s\S]*?onFocus=\{\(\) => setInlineSearchFocused\(true\)\}/);
 });
