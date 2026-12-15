@@ -6,6 +6,7 @@ run(async () => {
   const browser = await launchBrowser();
   try {
     const { page, errors } = await newPage(browser);
+    await page.route('https://www.gravatar.com/**', route => route.fulfill({ status: 404 }));
     const admin = { uid: 'ai-admin', username: 'ai-admin', nickname: 'AI测试', email: 'ai@example.test', role: 'admin', status: 'active' };
     let configuration = { enabled: false, baseUrl: '', model: '', apiKeySet: false, systemPrompt: '固定系统提示词，必须生成 title/children JSON。' };
     let generateMode = 'success';
@@ -96,9 +97,17 @@ run(async () => {
       check(`思考等级${effort || '不传'}原值提交且不重复提交密钥`, saves.at(-1).reasoningEffort === effort && saves.at(-1).apiKey === '' && configuration.apiKeySet);
     }
     await page.screenshot({ path: '/tmp/wmind-ai-settings.png' });
-    await page.getByRole('tab', { name: 'AI', exact: true }).focus();
-    await page.keyboard.press('ArrowRight');
-    check('三个设置Tab支持方向键循环', await page.getByRole('tab').first().getAttribute('aria-selected') === 'true');
+    const tabs = page.getByRole('tablist').getByRole('tab');
+    const ids = await tabs.evaluateAll(nodes => nodes.map(node => node.id));
+    const activate = async (from, key, to) => {
+      await tabs.nth(from).focus();
+      await page.keyboard.press(key);
+      return tabs.nth(to).evaluate(node => document.activeElement === node && node.getAttribute('aria-selected') === 'true');
+    };
+    check('实际可见设置页签按顺序且方向键双向循环',
+      ids.join(',') === 'settings-tab-general,settings-tab-backup,settings-tab-ai,settings-tab-mcp,settings-tab-oauth'
+      && await activate(2, 'ArrowRight', 3) && await activate(3, 'ArrowLeft', 2)
+      && await activate(0, 'ArrowLeft', ids.length - 1) && await activate(ids.length - 1, 'ArrowRight', 0));
 
     await page.goto(BASE);
     const aiButton = page.getByRole('button', { name: 'AI生成', exact: true });
@@ -169,7 +178,10 @@ run(async () => {
     await page.screenshot({ path: '/tmp/wmind-ai-desktop.png' });
     failSave = true;
     await generate.click();
-    await dialog.getByRole('button', { name: '重试保存', exact: true }).waitFor({ timeout: 30_000 });
+    await dialog.getByRole('button', { name: '重试保存', exact: true }).waitFor({ timeout: 30_000 }).catch(async error => {
+      throw new Error('未进入重试保存；生成次数=' + generations.length + '；保存次数=' + creations.length +
+        '；弹窗错误=' + (await dialog.getByRole('alert').allTextContents()).join('；'), { cause: error });
+    });
     const material = generations[0]?.sources;
     check('Word与Excel提取文字，PDF提取文本，扫描PDF和图片送入视觉内容', material?.length === 5 && material[0].text.includes('Word 项目要求') && material[1].text.includes('C1: 1200') && material[2].text.includes('PDF project plan') && material[3].images[0]?.startsWith('data:image/jpeg') && material[4].images[0]?.startsWith('data:image/jpeg'));
     check('保存失败保留素材并给出重试保存入口', creations.length === 1 && await prompt.inputValue() === '综合所有附件整理一个项目计划。' && await dialog.getByRole('listitem').count() === 5);
