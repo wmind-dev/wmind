@@ -87,12 +87,14 @@ export function XmindReadonlyDialog({
   document,
   onClose,
   onConvert,
+  description,
 }: {
   open: boolean;
   title: string;
   document: WmindDocument;
   onClose: () => void;
-  onConvert: () => void;
+  onConvert?: () => void;
+  description?: string;
 }) {
   const { t } = useTranslation();
   const { host, dialog, expanded, enter, exit } = usePreviewDialog(open);
@@ -172,7 +174,7 @@ export function XmindReadonlyDialog({
           >
             <div className="min-w-0 flex-1">
               <h2 id={titleId} title={title} className="truncate text-sm font-semibold">{title}</h2>
-              <p id={descriptionId} className={expanded ? 'sr-only' : 'truncate text-xs text-muted-foreground'}>{t('desktop.openFile.viewDescription')}</p>
+              <p id={descriptionId} className={expanded ? 'sr-only' : 'truncate text-xs text-muted-foreground'}>{description ?? t('desktop.openFile.viewDescription')}</p>
             </div>
             <Button variant="outline" size="sm" className="shrink-0 gap-1.5 px-2" title={fullscreenLabel} onClick={expanded ? exit : enter}>
               <Icon name={expanded ? 'minimize' : 'maximize'} className="size-4" />
@@ -228,7 +230,7 @@ export function XmindReadonlyDialog({
                 if (rect && root) setViewport((current) => centeredViewport(current, root, rect));
               }}><Icon name="locate" className="size-4" /></ToolbarButton>
             </div>
-            {!expanded ? (
+            {!expanded && onConvert ? (
               <Button onClick={onConvert} size="sm" className="ml-auto">
                 <Icon name="file-plus" className="size-4" />{t('desktop.openFile.convert')}
               </Button>

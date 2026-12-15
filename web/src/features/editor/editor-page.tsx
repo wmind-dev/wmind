@@ -1,4 +1,5 @@
 import { EditorAssistant } from './assistant';
+import { MapHistory } from './map-history';
 import { createDiagramExample } from './diagram-examples';
 import { isBubbleSheet } from '@/editor/model/bubble';
 import { Section } from './panel/controls';
@@ -320,6 +321,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
   const pendingSearchFocusRef = useRef<{ sheetId: string; match: SheetSearchMatch } | null>(null);
   const initialFindHandledRef = useRef<string | null>(null);
   const [assistantOpen, showAssistant] = useState(false);
+  const [historyOpen, showHistory] = useState(false);
   const [preview, setPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const location = useLocation();
@@ -1358,6 +1360,9 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
               {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} onClick={() => showAssistant(true)}>
                 <Icon name="sparkles" className="size-4" />
               </ToolbarButton>}
+              {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('mapHistory.title')} onClick={() => showHistory(true)}>
+                <Icon name="clock" className="size-4" />
+              </ToolbarButton>}
               {!preview && config.userTemplateEnabled ? (
                 <ToolbarButton variant="ghost" size="icon" aria-label={t('templates.saveAs')} onClick={() => setSaveTemplateOpen(true)}>
                   <Icon name="save" className="size-4" />
@@ -1739,6 +1744,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         往返还轻。导出对话框不同，它带着字体分片与栅格化，必须懒加载。
       */}
       {assistantOpen && <EditorAssistant uid={uid} close={() => showAssistant(false)} />}
+      {historyOpen && <MapHistory uid={uid} draftPending={!!draft} reload={autosave.reload} close={() => showHistory(false)} />}
       <ShareDialog open={shareOpen} mapUid={uid} mapTitle={doc.title} onClose={() => setShareOpen(false)} />
       <SaveTemplateDialog
         open={saveTemplateOpen}

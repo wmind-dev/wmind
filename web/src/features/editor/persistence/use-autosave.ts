@@ -17,6 +17,7 @@ import { mapKeys } from '@/features/maps/queries';
 import { mapApi } from '@/lib/api/maps';
 import { isDesktop, touchMapSyncState } from '@/lib/desktop';
 import type { WmindDocument } from '@/editor/model/types';
+import { parseDocument } from '@/editor/model/validate';
 import type { EditorStore, EditorState } from '@/editor/store/editor-store';
 import { createAutosave, type AutosaveConflict, type FlushOutcome } from './autosave';
 import { clearDraft, readDraft, writeDraft, type LocalDraft } from './local-draft';
@@ -47,7 +48,7 @@ export interface UseAutosaveResult {
   /** 保留我的版本：拿服务器版本号重发一次。 */
   overwrite: () => Promise<void>;
   /** 放弃我的修改：拉服务端文档替换本地。 */
-  reload: () => Promise<void>;
+  reload: (canLoad?: () => boolean) => Promise<boolean>;
   /** 另存为副本：本地内容建成新导图，原导图保持服务端版本。 */
   saveAsCopy: () => Promise<void>;
   /** 冲突处理中的忙碌态，用于禁用对话框按钮。 */
@@ -229,18 +230,22 @@ export function useAutosave({ uid, store, enabled = true }: UseAutosaveOptions):
     }
   }, [controller, store]);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (canLoad?: () => boolean) => {
     setResolving(true);
     try {
       const detail = await mapApi.get(uid);
-      store.getState().loadDocument(detail.document);
+      if (canLoad && !canLoad()) return false;
+      store.getState().loadDocument(parseDocument(detail.document).document);
       store.getState().setVersion(detail.version);
       // 刚拉下来的就是服务端版本，别把它当成「待保存的改动」再存回去。
       controller.markClean();
+      store.getState().setSave({ status: "saved", at: Date.now(), error: null, conflict: null });
       clearDraft(uid);
       setConflict(null);
+      return true;
     } catch (error) {
-      store.getState().setSave({ status: 'conflict', error: messageOf(error) });
+      if (!canLoad || canLoad()) store.getState().setSave({ status: 'conflict', error: messageOf(error) });
+      return false;
     } finally {
       setResolving(false);
     }

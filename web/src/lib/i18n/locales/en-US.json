@@ -62,6 +62,26 @@
     "reauth": "Confirm your current Wmind password. If two-factor authentication is on, also enter a code.",
     "factorIfEnabled": "Two-factor code (if enabled)"
   },
+  "mapHistory": {
+    "title": "Version history",
+    "current": "Current cloud version",
+    "cloud": "Cloud snapshot",
+    "desktop": "Restoring changes the server copy only. Use map sync afterward to review or download it locally.",
+    "preview": "View",
+    "restore": "Restore",
+    "empty": "No earlier versions are retained.",
+    "previous": "Previous",
+    "next": "Next",
+    "confirm": "Restore this snapshot as a new version?",
+    "apply": "Confirm restore",
+    "failed": "Could not read or restore history. Check the network and try again.",
+    "unavailable": "History is unavailable on this server or for this map connection.",
+    "conflict": "The current version changed. Close history and reload or resolve sync before trying again.",
+    "saveFirst": "Save or resolve your edits before restoring a version.",
+    "desktopDone": "Cloud version restored. Use map sync to review the change; your local copy was not overwritten.",
+    "restoredReload": "The server version was restored. Reload or resolve local changes before continuing.",
+    "readOnly": "Read-only historical snapshot. Pan, zoom and folding here do not edit the map."
+  },
   "ai": {
     "title": "Generate with AI",
     "settingsTab": "AI",
