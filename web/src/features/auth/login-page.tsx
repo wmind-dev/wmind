@@ -1,7 +1,9 @@
+import { beginGoogleLogin, googleCallbackState, googlePath } from '@/lib/api/google-oauth';
+import { isDesktop } from '@/lib/desktop';
 import { publicAssetUrl } from 'virtual:wmind-public-assets';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -29,11 +31,26 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const location = useLocation();
   const navigate = useNavigate();
+  const [googleState, setGoogleState] = useState(() => !isDesktop() ? googleCallbackState(location.search) : undefined);
+  const verifyGoogle = googleState === 'mfa';
+  const verifyFactor = verifyGoogle || !!challenge;
+  useEffect(() => {
+    const search = new URLSearchParams(location.search);
+    if (!search.has('google') || isDesktop()) return;
+    search.delete('google');
+    const tail = search.toString();
+    navigate(location.pathname + (tail ? '?' + tail : ''), { replace: true, state: location.state });
+  }, [location, navigate]);
+  const google = useQuery({ queryKey: ['google-oauth-availability'], enabled: !isDesktop(),
+    queryFn: () => api.get<{available:boolean}>(googlePath, { auth: false, retryAuth: false }), retry: false, staleTime: 0 });
+  const googleStart = useMutation({ mutationFn: beginGoogleLogin, onError: () => toast.error(t('googleOAuth.failed')) });
   const queryClient = useQueryClient();
   const { data: currentUser, isLoading } = useCurrentUser();
 
   const login = useMutation({
-    mutationFn: () => challenge
+    mutationFn: () => verifyGoogle
+      ? api.post<AuthSession>(googlePath + '/verify', { code: code.trim() }, { auth: false, retryAuth: false })
+      : challenge
       ? api.post<AuthSession>('/auth/2fa/verify', { challengeToken: challenge.challengeToken, code }, { auth: false })
       : loginWithPassword(identifier, password),
     onSuccess: (session) => {
@@ -47,8 +64,8 @@ export function LoginPage() {
     },
     onError: (error) => {
       if (error instanceof ApiError) {
-        if (challenge) {
-          if (error.code === 'AUTH_2FA_EXPIRED') { setChallenge(null); setCode(''); setErrors({ identifier: error.message }); }
+        if (verifyFactor) {
+          if (error.code === 'AUTH_2FA_EXPIRED') { setChallenge(null); setGoogleState(undefined); setCode(''); setErrors({ identifier: error.message }); }
           else setErrors({ code: error.message });
           return;
         }
@@ -73,7 +90,7 @@ export function LoginPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors: FieldErrors = {};
-    if (challenge) {
+    if (verifyFactor) {
       if (!code.trim()) { setErrors({ code: t('twoFactor.codeRequired') }); return; }
       setErrors({}); login.mutate(); return;
     }
@@ -104,7 +121,7 @@ export function LoginPage() {
       </div>
 
       <form onSubmit={submit} className="space-y-5" noValidate>
-        {challenge ? <div className="space-y-4">
+        {verifyFactor ? <div className="space-y-4">
           <p className="text-sm text-muted-foreground">{t('twoFactor.loginHint')}</p>
           <TextField key={recovery ? 'recovery' : 'totp'} autoFocus label={t(recovery ? 'twoFactor.recoveryCode' : 'twoFactor.code')}
             autoComplete="one-time-code" inputMode={recovery ? 'text' : 'numeric'} maxLength={recovery ? 30 : 6}
@@ -119,13 +136,17 @@ export function LoginPage() {
             onChange={(event) => setPassword(event.target.value)} error={errors.password} />
         </>}
         <Button type="submit" loading={login.isPending} className="w-full">
-          {t(challenge ? 'twoFactor.verify' : 'common.login')}
+          {t(verifyFactor ? 'twoFactor.verify' : 'common.login')}
           <Icon name="arrow-right" className="size-4" />
         </Button>
-        {challenge ? <Button type="button" variant="outline" className="w-full" disabled={login.isPending}
-          onClick={() => { setChallenge(null); setCode(''); setPassword(''); setErrors({}); login.reset(); }}>{t('twoFactor.backToPassword')}</Button> : null}
+        {verifyFactor ? <Button type="button" variant="outline" className="w-full" disabled={login.isPending}
+          onClick={() => { setChallenge(null); setGoogleState(undefined); setCode(''); setPassword(''); setErrors({}); login.reset(); }}>{t('twoFactor.backToPassword')}</Button> : null}
       </form>
 
+      {googleState === 'failed' && <p role="alert" className="mt-3 text-sm text-destructive">{t('googleOAuth.failed')}</p>}
+      {!verifyFactor && !google.isFetching && google.data?.available === true && !isDesktop() &&
+        <Button type="button" variant="outline" className="mt-3 w-full" loading={googleStart.isPending}
+          disabled={login.isPending} onClick={() => googleStart.mutate()}>{t('googleOAuth.signIn')}</Button>}
       {/* 一期没有自助找回：必须把人工路径说清楚，不能留到以后。 */}
       <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">{t('auth.forgotPassword')}</p>
 

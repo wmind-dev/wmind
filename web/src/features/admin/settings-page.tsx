@@ -1,3 +1,4 @@
+import { GoogleOAuthPanel } from './google-oauth-panel';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ import { SessionPolicyPanel } from './session-policy-panel';
 import { sessionPolicyErrors } from './session-policy';
 import { cn } from '@/lib/utils';
 
-const SETTINGS_TABS = ['general', 'backup', 'ai', 'mcp'] as const;
+const SETTINGS_TABS = ['general', 'backup', 'ai', 'mcp', 'oauth'] as const;
 
 /**
  * @param base 接口根路径覆盖：桌面端「网站设置」传 `/desktop/remote-api`，
@@ -38,7 +39,7 @@ export function AdminSettingsPage({ base, title }: { base?: string; title?: stri
   // 桌面端的「系统设置」管的是本机配置，MCP 有独立的菜单与页面；其余情况
   // （Web 后台、桌面端的「网站设置」）才显示站点级 MCP 页签。
   const showMcp = base !== undefined || !isDesktop();
-  const tabs = showMcp ? SETTINGS_TABS : SETTINGS_TABS.filter((key) => key !== 'mcp');
+  const tabs = SETTINGS_TABS.filter(key => (showMcp || key !== 'mcp') && (!isDesktop() && !base || key !== 'oauth'));
   const serverOrigin = useServerOrigin();
   const settings = useQuery({
     queryKey: [...adminKeys.settings, base ?? 'local'],
@@ -52,8 +53,9 @@ export function AdminSettingsPage({ base, title }: { base?: string; title?: stri
         {tabs.map((key, index) => <button key={key} type="button" role="tab" id={`settings-tab-${key}`} aria-controls={`settings-panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onKeyDown={(event) => {
           const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : event.key === 'ArrowRight' || event.key === 'ArrowLeft' ? tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length] : undefined;
           if (next) { event.preventDefault(); setTab(next); document.getElementById(`settings-tab-${next}`)?.focus(); }
-        }} onClick={() => setTab(key)} className={`border-b-2 px-4 py-2.5 text-sm transition-colors ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key === 'general' ? 'backup.generalTab' : key === 'backup' ? 'backup.tab' : key === 'ai' ? 'ai.settingsTab' : 'admin.mcp.title')}</button>)}
+        }} onClick={() => setTab(key)} className={`border-b-2 px-4 py-2.5 text-sm transition-colors ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key === 'general' ? 'backup.generalTab' : key === 'backup' ? 'backup.tab' : key === 'ai' ? 'ai.settingsTab' : key === 'oauth' ? 'googleOAuth.title' : 'admin.mcp.title')}</button>)}
       </div>
+      {tab === 'oauth' && <div role="tabpanel" id="settings-panel-oauth" aria-labelledby="settings-tab-oauth"><GoogleOAuthPanel /></div>}
       <div role="tabpanel" id="settings-panel-backup" aria-labelledby="settings-tab-backup" hidden={tab !== 'backup'}><BackupPanel base={base} /></div>
       {showMcp ? (
         <div role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" hidden={tab !== 'mcp'}>

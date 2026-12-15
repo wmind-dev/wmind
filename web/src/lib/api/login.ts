@@ -9,7 +9,7 @@ interface LoginChallenge {
 }
 
 /** Each explicit attempt gets a new challenge. Never retry a consumed envelope. */
-export async function loginWithPassword(identifier: string, password: string): Promise<LoginResponse> {
+export async function encryptLoginPassword(identifier: string, password: string) {
   if (globalThis.isSecureContext === false || !globalThis.crypto?.subtle) {
     throw new Error(i18n.t('auth.secureLoginUnavailable'));
   }
@@ -29,5 +29,9 @@ export async function loginWithPassword(identifier: string, password: string): P
   } catch {
     throw new Error(i18n.t('auth.loginEncryptionFailed'));
   }
-  return api.post<LoginResponse>('/auth/login', { identifier, challengeId: challenge.challengeId, encryptedPassword }, { auth: false });
+  return { identifier, challengeId: challenge.challengeId, encryptedPassword };
+}
+
+export async function loginWithPassword(identifier: string, password: string): Promise<LoginResponse> {
+  return api.post<LoginResponse>('/auth/login', await encryptLoginPassword(identifier, password), { auth: false });
 }

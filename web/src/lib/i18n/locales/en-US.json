@@ -21,6 +21,26 @@
     "markFailed": "Map edited, but the history could not be updated.",
     "readOnly": "This history cannot be continued."
   },
+  "googleOAuth": {
+    "title": "Google sign-in",
+    "enable": "Enable Google sign-in",
+    "clientId": "Google Client ID",
+    "secret": "Google Client Secret",
+    "secretStored": "Configured · leave blank to keep",
+    "callback": "Authorized redirect URI",
+    "callbackHint": "Copy this exact HTTPS URI into Google Cloud. The server site URL controls the origin.",
+    "copied": "Copied",
+    "copy": "Copy URI",
+    "failed": "Google sign-in could not be completed. Check setup or use your password.",
+    "saved": "Google settings saved.",
+    "signIn": "Continue with Google",
+    "bound": "Google is linked to this account.",
+    "unbound": "Link Google to sign into this existing account.",
+    "unbind": "Unlink Google",
+    "bind": "Link Google",
+    "reauth": "Confirm your current Wmind password. If two-factor authentication is on, also enter a code.",
+    "factorIfEnabled": "Two-factor code (if enabled)"
+  },
   "ai": {
     "title": "Generate with AI",
     "settingsTab": "AI",

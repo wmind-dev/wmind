@@ -1,3 +1,4 @@
+import { GoogleBinding } from './google-binding';
 import { SessionDevices } from './session-devices';
 import { TwoFactorCard } from './two-factor-card';
 import { CloudCard } from './cloud-card';
@@ -46,6 +47,7 @@ export function AccountPage() {
           <PasswordCard />
           <TwoFactorCard userUID={user.uid} />
           <SessionDevices key={user.uid} />
+          <GoogleBinding key={user.uid} userUID={user.uid} identifier={user.email || user.username} />
         </>
       )}
     </div>

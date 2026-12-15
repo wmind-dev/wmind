@@ -21,6 +21,26 @@
     "markFailed": "导图已修改，但历史状态未能回写。",
     "readOnly": "此历史会话不可继续。"
   },
+  "googleOAuth": {
+    "title": "Google 登录",
+    "enable": "启用 Google 登录",
+    "clientId": "Google 客户端 ID",
+    "secret": "Google 客户端密钥",
+    "secretStored": "已设置，留空则保留",
+    "callback": "授权回调 URI",
+    "callbackHint": "把这条 HTTPS 地址原样填入 Google Cloud。域名由服务器站点 URL 决定。",
+    "copied": "已复制",
+    "copy": "复制 URI",
+    "failed": "未能完成 Google 登录，请检查配置或改用密码。",
+    "saved": "Google 配置已保存。",
+    "signIn": "使用 Google 登录",
+    "bound": "当前账号已绑定 Google。",
+    "unbound": "绑定后可用 Google 登录当前账号。",
+    "unbind": "解绑 Google",
+    "bind": "绑定 Google",
+    "reauth": "请验证当前 Wmind 密码；已启用两步验证的账号还需填写验证码。",
+    "factorIfEnabled": "两步验证码（启用时填写）"
+  },
   "ai": {
     "title": "AI生成",
     "settingsTab": "AI",
