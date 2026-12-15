@@ -67,13 +67,37 @@ export function darkCapsuleContrast(frame, bounds) {
   });
 }
 
+/** Position of the red + in the synthetic light-theme library (diagnostic only). */
+export function fabAccentCenter(frame, bounds) {
+  const [left, top, right, bottom] = bounds;
+  if (bounds.length !== 4 || bounds.some(n => !Number.isSafeInteger(n)) ||
+      left < 0 || top < 0 || right > frame.width || bottom > frame.height || left >= right || top >= bottom) {
+    throw Error('FAB accent bounds must be inside the screenshot');
+  }
+  let count = 0, sumX = 0, sumY = 0;
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      const i = 4 * (y * frame.width + x);
+      const [r, g, b] = frame.data.subarray(i, i + 3);
+      if (r > 120 && r <= 250 && g < 100 && b < 80 && r > g + 80) {
+        count++;
+        sumX += x;
+        sumY += y;
+      }
+    }
+  }
+  return count ? { count, x: Math.round(sumX / count), y: Math.round(sumY / count) } : null;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , before, after, ...args] = process.argv;
   if (!before || !after || args.length !== 4) {
-    throw Error('usage: compare_glass.mjs before.png after.png left top right bottom (or --icon-contrast frame.png left top right bottom)');
+    throw Error('usage: compare_glass.mjs before.png after.png left top right bottom (or --icon-contrast/--fab-accent frame.png left top right bottom)');
   }
   const frame = path => PNG.sync.read(readFileSync(path));
   const bounds = args.map(Number);
   console.log(JSON.stringify(before === '--icon-contrast'
-    ? darkCapsuleContrast(frame(after), bounds) : compareFrames(frame(before), frame(after), bounds)));
+    ? darkCapsuleContrast(frame(after), bounds)
+    : before === '--fab-accent' ? fabAccentCenter(frame(after), bounds)
+    : compareFrames(frame(before), frame(after), bounds)));
 }

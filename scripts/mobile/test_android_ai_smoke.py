@@ -43,6 +43,16 @@ class AIAndroidSmokeTests(unittest.TestCase):
         self.assertNotIn("sensitive", evidence)
         self.assertNotIn("suggestion", evidence)
 
+    @patch("android_ai_smoke.verify_value")
+    @patch("android_ai_smoke.shell")
+    def test_type_observed_checks_exact_prefix_and_repairs_only_missing_tail(self, shell, verify):
+        name = "ai-local-baseUrl"
+        verify.side_effect = ["https://127.", "https://127.0.0.1:1/", "https://127.0.0.1:1/v1"]
+        self.assertEqual(smoke.type_observed(name, "https://", "127.0.0.1:1/v1"), "https://127.0.0.1:1/v1")
+        self.assertEqual([c.args for c in shell.call_args_list], [("input", "text", value) for value in
+                         ("127.0.0.1:1/", "0.0.1:1/", "v1")])
+        self.assertTrue(all(c.kwargs.get("focused") for c in verify.call_args_list))
+
     @patch("android_ai_smoke.xml_dump")
     @patch("android_ai_smoke.shell")
     def test_sheet_seeks_real_visible_controls_even_if_a_clipped_node_exists(self, shell, xml):

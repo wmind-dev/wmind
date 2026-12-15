@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import time
 from xml.etree import ElementTree
@@ -443,17 +444,33 @@ def compare_roi(previous, following, bounds):
     return json.loads(raw)
 
 
+def fab_accent(frame, bounds):
+    return json.loads(subprocess.check_output([
+        "node", "scripts/mobile/compare_glass.mjs", "--fab-accent", str(frame), *map(str, bounds),
+    ], text=True, timeout=12))
+
+
 def drag_with_snapshot(pid, x, y):
-    # Run one ordinary continuous input event. Screenshots taken after releasing
-    # the pointer cannot demonstrate movement/stretching while it is held.
+    # One continuous native gesture. A slow software renderer can present the
+    # initial movement after the fixed one-second point. Keep only frames for
+    # which the input command was still holding the pointer after the capture.
     dock = view_bounds(xml_dump(), "home-fab")
-    args = [*ADB, "shell", "input", "swipe", str(x), str(y), str(x - 360), str(y - 490), "2400"]
+    args = [*ADB, "shell", "input", "swipe", str(x), str(y), str(x - 360), str(y - 490), "4200"]
+    frames = []
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as finger:
-        time.sleep(1.04)
-        in_motion = finger.poll() is None
-        if in_motion:
-            screenshot("11c-held-fab-drag")
-            in_motion = finger.poll() is None
+        started = time.monotonic()
+        for index, offset in enumerate((0.8, 1.65, 2.5, 3.35)):
+            time.sleep(max(0, started + offset - time.monotonic()))
+            if finger.poll() is not None:
+                break
+            name = f"11c-held-fab-drag-{index}"
+            before = round((time.monotonic() - started) * 1000)
+            screenshot(name)
+            after = round((time.monotonic() - started) * 1000)
+            if finger.poll() is not None:
+                (OUT / f"{name}.png").unlink(missing_ok=True)
+                break
+            frames.append((name, before, after))
         try:
             finger.communicate(timeout=8)
         except subprocess.TimeoutExpired:
@@ -465,7 +482,7 @@ def drag_with_snapshot(pid, x, y):
     wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
     if view_bounds(xml_dump(), "home-fab") != dock:
         raise RuntimeError("FAB did not return to its original dock")
-    if not in_motion:
+    if not frames:
         return "No screenshot was captured while the FAB pointer was still held"
     size = max(6, (dock[2] - dock[0]) // 10)
     origin = [x - size, y - size, x + size, y + size]
@@ -473,13 +490,24 @@ def drag_with_snapshot(pid, x, y):
     # original red + and the region where the displaced button should show up.
     corridor = [max(0, x - 285), max(0, y - 375), x - 55, y - 115]
     baseline = OUT / "11-frosted-scrolled-library.png"
-    held = OUT / "11c-held-fab-drag.png"
-    original = compare_roi(baseline, held, origin)
-    moved = compare_roi(baseline, held, corridor)
+    # Also record the actual red icon centroid while held for interpretation.
+    # This does not replace either of the two independent pixel assertions.
+    path = [max(0, x - 430), max(0, y - 580), dock[2], dock[3]]
+    baseline_accent = fab_accent(baseline, path)
+    accepted = None
     with (OUT / "diagnostics.txt").open("a") as stream:
-        print("Held FAB changed pixels:", json.dumps({"dock": original, "drag path": moved}), file=stream)
-    if original["fraction"] < 0.06 or original["meanDelta"] < 0.6 or moved["fraction"] < 0.004:
-        return "The live screenshot did not show the FAB leave its dock and appear in the drag path"
+        for name, before, after in frames:
+            held = OUT / f"{name}.png"
+            original = compare_roi(baseline, held, origin)
+            moved = compare_roi(baseline, held, corridor)
+            print("Held FAB changed pixels:", json.dumps({"screen": name, "held_ms": [before, after],
+                  "baseline_accent": baseline_accent, "held_accent": fab_accent(held, path),
+                  "dock": original, "drag path": moved}), file=stream)
+            if accepted is None and original["fraction"] >= 0.06 and original["meanDelta"] >= 0.6 and moved["fraction"] >= 0.004:
+                accepted = held
+    if accepted is None:
+        return "No live screenshot showed the FAB leave its dock and appear in the drag path"
+    shutil.copyfile(accepted, OUT / "11c-held-fab-drag.png")
     return None
 
 

@@ -173,18 +173,85 @@ def scroll_to_control(pid, name, *, up=False, max_swipes=6, notice=False):
     raise RuntimeError(f"AI settings did not expose #{name} after {max_swipes} panel swipes")
 
 
-def verify_value(name, value):
+def record_ai_field(name, node, expected):
+    # Only native geometry and equality/length for the synthetic profile. The
+    # protected field never contributes its value to logs or artifacts.
+    attrs = {"field": name, "visible": str(node is not None)}
+    if node is not None:
+        attrs.update({k: node.get(k, "") for k in ("class", "bounds", "enabled", "focused")})
+        if name != "ai-local-apiKey" and expected is not None:
+            text = node.get("text", "")
+            attrs.update(expected_length=str(len(expected)), actual_length=str(len(text)),
+                         exact_text=str(text == expected), prefix_length=str(len(os.path.commonprefix((text, expected)))))
+    print("AI native fixture field", attrs, flush=True)
+    ElementTree.ElementTree(ElementTree.Element("field", attrs)).write(
+        OUT / f"ai-composer-fixture-{name}.xml", encoding="utf-8")
+
+
+def verify_value(name, value, *, focused=False, partial_from=None):
     expected = (value,) if isinstance(value, str) else value
     deadline = time.monotonic() + 12
+    previous = None
+    node = None
     while time.monotonic() < deadline:
         try:
-            node = node_for(xml_dump(), name)
-            if node is not None and node.get("text", "") in expected:
-                return
+            native = node_for(xml_dump(), name)
+            node = native
+            if node is not None and (not focused or node.get("focused") == "true"):
+                text = node.get("text", "")
+                if text in expected:
+                    return text
+                # A fixture-only short key burst can be truncated on a busy
+                # software emulator. Confirm the exact partial prefix twice,
+                # then return it so the caller can send only the missing keys.
+                if partial_from is not None and len(partial_from) <= len(text) < len(value) and value.startswith(text):
+                    if previous == text and keyboard_visible():
+                        return text
+                    previous = text
+                else:
+                    previous = None
         except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            previous = None
+        time.sleep(0.25)
+    record_ai_field(name, node, expected[0])
+    raise RuntimeError(f"The synthetic value did not reach #{name}")
+
+
+def wait_field_focus(name):
+    wait_keyboard(True)
+    deadline = time.monotonic() + 12
+    node = None
+    while time.monotonic() < deadline:
+        try:
+            xml = xml_dump()
+            node = node_for(xml, name)
+            if node is not None and node.get("focused") == "true" and node.get("enabled") == "true":
+                view_bounds(xml, name)
+                if keyboard_visible():
+                    return node
+        except (RuntimeError, ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
         time.sleep(0.25)
-    raise RuntimeError(f"The synthetic value did not reach #{name}")
+    record_ai_field(name, node, None)
+    raise RuntimeError(f"No visible, focused native field and IME for #{name}")
+
+
+def type_observed(name, prefix, suffix):
+    recovered = False
+    for offset in range(0, len(suffix), 12):
+        part = suffix[offset:offset + 12]
+        value = prefix + part
+        shell("input", "text", part.replace(" ", "%s"))
+        verified = verify_value(name, value, focused=True, partial_from=None if recovered else prefix)
+        if verified != value:
+            # Do not clear, retype complete fields, move focus or accept an
+            # incorrect value. Allow one bounded repair of an observed prefix.
+            print(f"AI native fixture #{name}: appending an observed missing synthetic suffix", flush=True)
+            shell("input", "text", value[len(verified):].replace(" ", "%s"))
+            verify_value(name, value, focused=True)
+            recovered = True
+        prefix = value
+    return prefix
 
 
 def local_form(pid):
@@ -217,10 +284,13 @@ def configure(pid):
         name = "ai-local-" + control
         scroll_to_control(pid, name, up=(control == "baseUrl"))
         tap(pid, "#" + name)
-        wait_keyboard(True)
-        shell("input", "text", seed)
+        focused = wait_field_focus(name)
         if control != "apiKey":
-            verify_value(name, seed)
+            type_observed(name, "", seed)
+            record_ai_field(name, node_for(xml_dump(), name), seed)
+        else:
+            record_ai_field(name, focused, None)
+            shell("input", "text", seed)  # Masked by Android's secure field; validate through save/reopen.
         hide_keyboard()
         wait_keyboard(False)
     scroll_to_control(pid, "ai-local-save")
@@ -249,15 +319,14 @@ def exercise(pid):
     wait_for(pid, "问答")
 
     tap(pid, "#ai-chat-input")
-    wait_keyboard(True)
+    wait_field_focus("ai-chat-input")
     low, cap = composer_limits(shell("wm", "density"), shell("settings", "get", "system", "font_scale"))
     size = {}
     draft = ""
     for stage, part in DRAFT_PARTS:
         # Short, distinct appends: no 300-character interleaved key burst; every
         # real native draft must exactly match before we send more keys.
-        shell("input", "text", part.replace(" ", "%s"))
-        draft += part
+        draft = type_observed("ai-chat-input", draft, part)
         if stage == "single":
             height_ok = lambda height: abs(height - low) <= 3
         elif stage == "grown":

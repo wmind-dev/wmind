@@ -108,22 +108,32 @@ class AndroidSmokeTests(unittest.TestCase):
     @patch("android_smoke.time.sleep")
     @patch("android_smoke.screenshot")
     @patch("android_smoke.compare_roi")
+    @patch("android_smoke.fab_accent", return_value={"count": 10, "x": 42, "y": 48})
+    @patch("android_smoke.shutil.copyfile")
     @patch("android_smoke.wait_for")
     @patch("android_smoke.view_bounds")
     @patch("android_smoke.xml_dump")
     @patch("android_smoke.subprocess.Popen")
-    def test_fab_motion_compares_held_frame_and_verifies_return(self, popen, _xml, bounds, wait, roi, shot, _sleep):
+    def test_fab_uses_later_held_frame_but_never_one_after_release(self, popen, _xml, bounds, wait, copy, accent, roi, shot, _sleep):
         bounds.return_value = (915, 2030, 1085, 2200)
         finger = popen.return_value.__enter__.return_value
-        finger.poll.side_effect = [None, None]
+        finger.poll.side_effect = [None, None, None, None, None, 0]
         finger.returncode = 0
-        roi.side_effect = [{"fraction": 0.08, "meanDelta": 5}, {"fraction": 0.006, "meanDelta": 1}]
+        roi.side_effect = [
+            {"fraction": 0.08, "meanDelta": 5}, {"fraction": 0, "meanDelta": 0},
+            {"fraction": 0.08, "meanDelta": 5}, {"fraction": 0.006, "meanDelta": 1},
+        ]
         with tempfile.TemporaryDirectory() as out, patch("android_smoke.OUT", Path(out)):
             self.assertIsNone(smoke.drag_with_snapshot("44", 1000, 2115))
-            self.assertIn("Held FAB changed pixels", (Path(out) / "diagnostics.txt").read_text())
-        shot.assert_called_once_with("11c-held-fab-drag")
+            log = (Path(out) / "diagnostics.txt").read_text()
+            self.assertEqual(log.count("Held FAB changed pixels:"), 2)
+            self.assertIn("held_accent", log)
+            self.assertNotIn("11c-held-fab-drag-2", log)
+            copy.assert_called_once_with(Path(out) / "11c-held-fab-drag-1.png", Path(out) / "11c-held-fab-drag.png")
+        self.assertEqual(shot.call_count, 3)
+        self.assertEqual(accent.call_count, 3)
         wait.assert_called_once_with("44", "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
-        self.assertEqual(roi.call_count, 2)
+        self.assertEqual(roi.call_count, 4)
 
     @patch("android_smoke.xml_dump")
     @patch("android_smoke.shell")

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareFrames, darkCapsuleContrast } from './compare_glass.mjs';
+import { compareFrames, darkCapsuleContrast, fabAccentCenter } from './compare_glass.mjs';
 
 const frame = (tone = 0) => ({ width: 6, height: 4, data: Buffer.alloc(4 * 6 * 4, tone) });
 const mark = (frame, x, y, ink) => { frame.data.set([ink, ink, ink], 4 * (y * frame.width + x)); };
@@ -43,4 +43,12 @@ test('dark capsule distinguishes readable controls from the old pale glass', () 
   assert.ok(darkCapsuleContrast(make(119), bounds).every(sample => sample.contrast >= 3));
   assert.ok(darkCapsuleContrast({ width: 96, height: 48, data: Buffer.alloc(4 * 96 * 48, 119) }, bounds)
     .every(sample => sample.contrast === 1));
+});
+
+test('diagnostic FAB red centroid ignores neutral pixels and the area outside its travel', () => {
+  const image = frame(90);
+  const put = (x, y) => image.data.set([190, 48, 32, 255], 4 * (y * image.width + x));
+  put(1, 1); put(3, 1); put(5, 0);
+  assert.deepEqual(fabAccentCenter(image, roi), { count: 2, x: 2, y: 1 });
+  assert.equal(fabAccentCenter(image, [1, 2, 5, 3]), null);
 });
