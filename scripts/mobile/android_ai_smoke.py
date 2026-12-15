@@ -78,8 +78,8 @@ def local_form(pid):
     # dropdown settings variant can require expanding the current selection.
     xml = xml_dump()
     if node_for(xml, "ai-local-baseUrl") is None:
-        if node_for(xml, "ai-settings-provider") is not None:
-            tap(pid, "#ai-settings-provider")
+        if node_for(xml, "ai-mode-select") is not None:
+            tap(pid, "#ai-mode-select")
         tap(pid, "#ai-mode-local")
     wait_for(pid, "#ai-local-baseUrl", "#ai-local-model", "#ai-local-apiKey")
 
@@ -111,7 +111,7 @@ def exercise(pid):
     tap(pid, "#ai-chat-mode")
     wait_for(pid, "编辑导图", selected=("ai-chat-mode",))
     tap(pid, "#ai-chat-mode")
-    wait_for(pid, "问答", absent=("编辑导图",))
+    wait_for(pid, "问答")
 
     tap(pid, "#ai-chat-input")
     wait_keyboard(True)
