@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/woliubang256/wmind/backend/internal/repository/sqlite"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -109,6 +110,12 @@ func TestCompareSchemasEnforcesTypeMapping(t *testing.T) {
 		{"布尔存 INTEGER", "boolean", "INTEGER", false},
 		{"布尔写成 BOOLEAN 应报错", "boolean", "BOOLEAN", true},
 		{"BIGINT 存 INTEGER", "bigint", "INTEGER", false},
+		{"SQLite BIGINT 等同 INTEGER", "bigint", "BIGINT", false},
+		{"SQLite bigint 大小写等同", "bigint", "bigint", false},
+		{"BIGINT 对 SQLite TEXT 不放宽", "bigint", "TEXT", true},
+		{"BIGINT 对 SQLite REAL 不放宽", "bigint", "REAL", true},
+		{"SQLite BIGINT 不等同 TEXT", "text", "BIGINT", true},
+		{"不把任意含 INT 的声明视为等价", "bigint", "CUSTOMINT", true},
 		{"INET 存 TEXT", "inet", "TEXT", false},
 	}
 
@@ -366,4 +373,43 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// Exercise the actual 0009 BIGINT column, including values outside int32.
+func TestSQLiteBigintRoundTripsSigned64Bit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bigint.db")
+	migrationDB, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runMigrations(migrationDB, "sqlite"); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE TABLE integer_example (v INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []int64{-(1 << 63), -(1 << 40), 1 << 40, (1 << 63) - 1} {
+		_, err := db.Exec(`INSERT INTO oauth_attempts(state_hash,browser_hash,provider,config_id,nonce,verifier,session_id,user_id,expires_at) VALUES('fixture','','google','','','','',0,?) ON CONFLICT(state_hash) DO UPDATE SET expires_at = excluded.expires_at`, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("DELETE FROM integer_example"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("INSERT INTO integer_example(v) VALUES(?)", value); err != nil {
+			t.Fatal(err)
+		}
+		for _, query := range []string{"SELECT expires_at,typeof(expires_at) FROM oauth_attempts", "SELECT v,typeof(v) FROM integer_example"} {
+			var got int64
+			var storage string
+			if err := db.QueryRow(query).Scan(&got, &storage); err != nil || got != value || storage != "integer" {
+				t.Fatalf("expected integer %d, got %d (%s), err=%v", value, got, storage, err)
+			}
+		}
+	}
 }

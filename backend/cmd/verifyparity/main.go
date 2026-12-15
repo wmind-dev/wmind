@@ -296,7 +296,13 @@ func compareSchemas(pg, lite *schema) []problem {
 					table, c.Name, c.Type)})
 				continue
 			}
-			if !strings.EqualFold(liteCol.Type, want) {
+			// SQLite BIGINT has the same signed 64-bit INTEGER storage affinity.
+			// Keep the declared-type check strict for every other spelling/type.
+			liteType := liteCol.Type
+			if strings.EqualFold(liteType, "BIGINT") {
+				liteType = "INTEGER"
+			}
+			if !strings.EqualFold(liteType, want) {
 				problems = append(problems, problem{fmt.Sprintf(
 					"表 %s 的列 %s 类型不符：postgres 为 %s，sqlite 应为 %s，实际 %s",
 					table, c.Name, c.Type, want, liteCol.Type)})
