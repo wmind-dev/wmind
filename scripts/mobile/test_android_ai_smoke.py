@@ -16,6 +16,33 @@ class AIAndroidSmokeTests(unittest.TestCase):
         self.assertEqual(smoke.input_box(xml), smoke.InputBox(90, "native wrap regression"))
         self.assertIsNone(smoke.input_box(xml.replace('[111,100][350,190]', '')))
 
+    @patch("android_ai_smoke.xml_dump")
+    @patch("android_ai_smoke.shell")
+    def test_sheet_seeks_real_visible_controls_even_if_a_clipped_node_exists(self, shell, xml):
+        panel = '<node package="app.wmind.mobile" resource-id="panel-sheet" bounds="[60,400][1040,2210]" />'
+        row = ('<node package="app.wmind.mobile" resource-id="ai-local-remove" '
+               'enabled="true" bounds="[99,2280][950,2360]" />')
+        shell.return_value = "44"
+        xml.side_effect = [f"<hierarchy>{panel}{row}</hierarchy>",
+                           f"<hierarchy>{panel}{row.replace('[99,2280][950,2360]', '[99,1580][950,1660]')}</hierarchy>"]
+        smoke.scroll_to_control("44", "ai-local-remove")
+        commands = [c.args for c in shell.call_args_list if c.args[:2] == ("input", "swipe")]
+        self.assertEqual(len(commands), 1)
+        self.assertGreater(int(commands[0][3]), int(commands[0][5]))
+
+    @patch("android_ai_smoke.xml_dump")
+    @patch("android_ai_smoke.shell")
+    def test_sheet_does_not_skip_missing_controls_or_swipe_outside_the_sheet(self, shell, xml):
+        panel = '<node package="app.wmind.mobile" resource-id="panel-sheet" bounds="[60,400][1040,2210]" />'
+        fake = '<node package="never.wmind" resource-id="ai-local-remove" enabled="true" bounds="[99,700][950,900]" />'
+        shell.return_value = "44"
+        xml.return_value = f"<hierarchy>{panel}{fake}</hierarchy>"
+        with self.assertRaisesRegex(RuntimeError, "after 2 panel swipes"):
+            smoke.scroll_to_control("44", "ai-local-remove", up=True, max_swipes=2)
+        commands = [c.args for c in shell.call_args_list if c.args[:2] == ("input", "swipe")]
+        self.assertEqual(len(commands), 2)
+        self.assertTrue(all(400 < int(c[3]) < int(c[5]) < 2210 for c in commands))
+
     def test_refuse_even_a_github_actions_avd_when_online(self):
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), patch.object(
             smoke, "shell", side_effect=["1", "1", "1"]

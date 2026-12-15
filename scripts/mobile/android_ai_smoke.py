@@ -3,10 +3,11 @@
 from dataclasses import dataclass
 import os
 import re
+import subprocess
 import time
 from xml.etree import ElementTree
 
-from android_smoke import APP, OUT, diagnostics, screenshot, shell, tap, wait_for, xml_dump
+from android_smoke import APP, OUT, diagnostics, labels, screenshot, shell, tap, view_bounds, wait_for, xml_dump
 
 # On-device loopback cannot reach a real provider; nobody is listening on port
 # 1 in the fresh AVD. This is a synthetic value, never a GitHub secret.
@@ -71,6 +72,58 @@ def wait_keyboard(visible):
     raise RuntimeError("Android IME visibility did not change as expected")
 
 
+def scroll_to_control(pid, name, *, up=False, max_swipes=6, notice=False):
+    """Use real swipes inside the visible, owned sheet. Never act on clipped or disabled controls."""
+    for attempt in range(max_swipes + 1):
+        if shell(f"pidof {APP} || true") != pid:
+            raise RuntimeError("App restarted while scrolling the AI settings")
+        try:
+            snapshot = xml_dump()
+            panel = node_for(snapshot, "panel-sheet")
+            if panel is None:
+                raise RuntimeError("The native AI settings sheet is not open")
+            left, top, right, bottom = view_bounds(snapshot, "panel-sheet")
+            present = labels(snapshot)
+            if notice:
+                if any(name in label and left <= x <= right and top + 4 <= y <= bottom - 4
+                       for label, (x, y) in present):
+                    return
+            else:
+                target = node_for(snapshot, name)
+                if target is not None and target.get("enabled") == "true":
+                    try:
+                        x0, y0, x1, y1 = view_bounds(snapshot, name)
+                    except RuntimeError:
+                        pass  # A clipped node can still exist; use a real swipe to reveal it.
+                    else:
+                        if y1 - y0 >= 24 and left <= (x0 + x1) / 2 <= right and top + 4 <= (y0 + y1) / 2 <= bottom - 4:
+                            return
+            if attempt < max_swipes:
+                x = (left + right) // 2
+                height = bottom - top
+                first, last = top + int(height * 0.86), top + int(height * 0.38)
+                if up:
+                    first, last = last, first
+                shell("input", "swipe", str(x), str(first), str(x), str(last), "480")
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+    raise RuntimeError(f"AI settings did not expose #{name} after {max_swipes} panel swipes")
+
+
+def verify_value(name, value):
+    expected = (value,) if isinstance(value, str) else value
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        try:
+            node = node_for(xml_dump(), name)
+            if node is not None and node.get("text", "") in expected:
+                return
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(0.25)
+    raise RuntimeError(f"The synthetic value did not reach #{name}")
+
+
 def local_form(pid):
     tap(pid, "#settings", "#home-new")
     tap(pid, "#settings-ai", "#settings-page-back")
@@ -81,7 +134,7 @@ def local_form(pid):
         if node_for(xml, "ai-mode-select") is not None:
             tap(pid, "#ai-mode-select")
         tap(pid, "#ai-mode-local")
-    wait_for(pid, "#ai-local-baseUrl", "#ai-local-model", "#ai-local-apiKey")
+    wait_for(pid, "#ai-local-baseUrl")
 
 
 def configure(pid):
@@ -89,12 +142,31 @@ def configure(pid):
     # Never replace an existing profile, even if the guard's fresh-emulator
     # assumption is broken.
     wait_for(pid, "#ai-local-baseUrl", absent=("#ai-local-remove",))
+    initial_fields = xml_dump()
+    initial_url = node_for(initial_fields, "ai-local-baseUrl")
+    if initial_url is None or initial_url.get("text", "") not in ("", "https://api.openai.com/v1"):
+        raise RuntimeError("The fresh offline AI fixture unexpectedly already has an endpoint")
+    scroll_to_control(pid, "ai-local-apiKey")
+    key_field = node_for(xml_dump(), "ai-local-apiKey")
+    if key_field is None or key_field.get("text", "") not in ("", "API 密钥"):
+        raise RuntimeError("The fresh offline AI fixture unexpectedly already has a saved key")
     for control, seed in (("baseUrl", BASE), ("model", MODEL), ("apiKey", PLACEHOLDER_KEY)):
-        tap(pid, "#ai-local-" + control)
+        name = "ai-local-" + control
+        scroll_to_control(pid, name, up=(control == "baseUrl"))
+        tap(pid, "#" + name)
+        wait_keyboard(True)
         shell("input", "text", seed)
+        if control != "apiKey":
+            verify_value(name, seed)
         hide_keyboard()
+        wait_keyboard(False)
+    scroll_to_control(pid, "ai-local-save")
     tap(pid, "#ai-local-save")
-    wait_for(pid, "已保存", "#ai-local-remove")
+    # Confirmation appears in the heading; the Remove action can be below the
+    # fold. Both must exist, but they do not need to coexist in one viewport.
+    scroll_to_control(pid, "已保存", up=True, notice=True)
+    wait_for(pid, "已保存")
+    scroll_to_control(pid, "ai-local-remove")
     tap(pid, "#panel-close")
     tap(pid, "#settings-page-back")
 
@@ -136,11 +208,15 @@ def exercise(pid):
 
 def clear_fixture(pid):
     local_form(pid)
+    verify_value("ai-local-baseUrl", BASE)
+    scroll_to_control(pid, "ai-local-remove")
     tap(pid, "#ai-local-remove")
     wait_for(pid, "不会删除导图")
     # The underlying form is hidden from accessibility while the app's
     # confirmation is open; only the confirmation's button is reachable.
     tap(pid, "删除手机 AI 配置", "不会删除导图")
+    scroll_to_control(pid, "ai-local-baseUrl", up=True)
+    verify_value("ai-local-baseUrl", ("", "https://api.openai.com/v1"))
     wait_for(pid, "#ai-local-baseUrl", absent=("#ai-local-remove",))
     tap(pid, "#panel-close")
     tap(pid, "#settings-page-back")
@@ -159,6 +235,12 @@ def main():
         configure(pid)
         exercise(pid)
         clear_fixture(pid)
+    except Exception:
+        try:
+            screenshot("15-ai-diagnostic-failure", optional=True)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        raise
     finally:
         diagnostics(pid)
 

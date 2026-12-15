@@ -508,6 +508,27 @@ def restore_library_top(pid, cards=13, max_swipes=14):
                        f"{'#home-open-0' in seen}, folded toolbar: {bool(seen & forbidden)}")
 
 
+def observe_folded_library(pid, max_swipes=6):
+    """Swipe until the native folded controls appear, not a guessed distance."""
+    expected = {"#home-header", "#home-search-quick", "#home-fab", "#home-header-tools"}
+    hidden = {"#home-search", "#home-search-compact-input", "#home-fab-import", "#home-fab-new"}
+    seen = set()
+    for attempt in range(max_swipes + 1):
+        if shell(f"pidof {APP} || true") != pid:
+            raise RuntimeError("App process disappeared while folding the library")
+        try:
+            seen = {word for word, _ in labels(xml_dump())}
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            seen = set()
+        if expected <= seen and not (seen & hidden):
+            print(f"Library fold observed after {attempt} upward swipes", flush=True)
+            return
+        if attempt < max_swipes:
+            shell("input", "swipe", "490", "1740", "490", "920", "650")
+    raise RuntimeError(f"Library did not expose its folded controls in {max_swipes} swipes: "
+                       f"missing {sorted(expected - seen)}; unexpectedly visible {sorted(seen & hidden)}")
+
+
 def glass_pixels(pid):
     # Change cards and text beneath the fixed polymer while keeping the actual
     # native chrome, orientation, locale and theme fixed. Large cards present
@@ -517,8 +538,7 @@ def glass_pixels(pid):
     try:
         wait_for(pid, "#home-view", "最近导图 (13)")
         choose_library_layout(pid, "large", current="list")
-        shell("input", "swipe", "490", "1740", "490", "920", "650")
-        wait_for(pid, "#home-fab", "#home-search-quick")
+        observe_folded_library(pid)
         fixed = check_header_geometry(pid, quick=True)
         x0, y0, x1, y1 = fixed
         # Leave the translucent antialias/shadow fringe outside the ROI; changes
@@ -527,7 +547,9 @@ def glass_pixels(pid):
         roi = [str(v) for v in (x0 + pad, y0 + pad, x1 - pad, y1 - pad)]
         shell("dumpsys", "gfxinfo", APP, "reset")
         probes = []
-        for n, distance in enumerate((0, 95, 140, 210, 145)):
+        # Traverse more than one phone-sized preview boundary even if the
+        # fold started in the middle of a white tile, not near its edge.
+        for n, distance in enumerate((0, 120, 205, 285, 430)):
             if distance:
                 shell("input", "swipe", "490", "1420", "490", str(1420 - distance), "580")
             if view_bounds(xml_dump(), "home-header-tools") != fixed:
@@ -591,7 +613,7 @@ def library_gestures(pid):
         tap(pid, "#editor-back", "已保存到本机")
     wait_for(pid, "#home-count", "最近导图 (13)", "#home-search")
     check_header_geometry(pid, quick=False)
-    shell("input", "swipe", "490", "1900", "490", "640", "520")
+    observe_folded_library(pid)
     x, y = wait_for(pid, "#home-fab", "#home-header", absent=("#home-fab-import", "#home-fab-new"))
     check_header_geometry(pid, quick=True)
     screenshot("11-frosted-scrolled-library", dark=False)

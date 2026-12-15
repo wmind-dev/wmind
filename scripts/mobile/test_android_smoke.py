@@ -173,6 +173,22 @@ class AndroidSmokeTests(unittest.TestCase):
             smoke.wait_compact_input("44")
         shell.assert_called_once_with(f"pidof {smoke.APP} || true")
 
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.shell")
+    def test_fold_scroll_progress_obeys_actual_header_and_fab_visibility(self, shell, xml):
+        shell.return_value = "44"
+        header = screen("顶部", resource="home-header") + screen("折叠工具", resource="home-header-tools")
+        search = screen("折叠搜索", resource="home-search-quick")
+        fab = screen("浮动工具", resource="home-fab")
+        xml.side_effect = [f"<root>{header}{search}</root>", f"<root>{header}{search}{fab}</root>"]
+        smoke.observe_folded_library("44", max_swipes=3)
+        shell.assert_any_call("input", "swipe", "490", "1740", "490", "920", "650")
+        shell.reset_mock()
+        xml.side_effect = [f"<root>{header}{search}</root>"] * 3
+        with self.assertRaisesRegex(RuntimeError, "missing.*home-fab"):
+            smoke.observe_folded_library("44", max_swipes=2)
+        self.assertEqual(sum(c.args[:2] == ("input", "swipe") for c in shell.call_args_list), 2)
+
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])
         self.assertEqual(smoke.labels(screen("完成", enabled="false")), [])
