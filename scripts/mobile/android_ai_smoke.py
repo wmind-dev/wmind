@@ -12,6 +12,7 @@ from android_smoke import APP, OUT, diagnostics, labels, screenshot, shell, tap,
 # On-device loopback cannot reach a real provider; nobody is listening on port
 # 1 in the fresh AVD. This is a synthetic value, never a GitHub secret.
 BASE = "https://127.0.0.1:1/v1"
+SAVED_BASE = BASE + "/chat/completions"
 MODEL = "wmind-smoke-model"
 PLACEHOLDER_KEY = "wmind-smoke-fake-key"
 TEXT_A = "native%swrap%sregression%s" * 12
@@ -208,7 +209,9 @@ def exercise(pid):
 
 def clear_fixture(pid):
     local_form(pid)
-    verify_value("ai-local-baseUrl", BASE)
+    verify_value("ai-local-baseUrl", SAVED_BASE)
+    scroll_to_control(pid, "ai-local-model")
+    verify_value("ai-local-model", MODEL)
     scroll_to_control(pid, "ai-local-remove")
     tap(pid, "#ai-local-remove")
     wait_for(pid, "不会删除导图")
