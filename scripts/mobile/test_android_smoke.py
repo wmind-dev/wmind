@@ -158,13 +158,13 @@ class AndroidSmokeTests(unittest.TestCase):
         editor = ("<root>" + screen("查找与大纲", resource="editor-outline")
                   + screen("返回文件库", resource="editor-back") + screen("已保存到本机") +
                   screen("未命名导图") + "</root>")
-        grid = library.replace("</root>", screen("切换到列表视图", resource="home-view")
+        grid = library.replace("</root>", screen("导图布局 · 宫格", resource="home-view")
                                + screen("最近导图 (1)", resource="home-count")
                                + screen("更多操作", resource="home-more-0") + "</root>")
         menu = "<root>" + "".join(screen("分享 .wmind 文件" if name == "share" else name, resource="home-menu-" + name)
                                     for name in ("open", "rename", "sync", "share", "delete")) + "</root>"
-        rows = grid.replace("切换到列表视图", "导图布局 · 紧凑列表")
-        large = grid.replace("切换到列表视图", "导图布局 · 大图")
+        rows = grid.replace("导图布局 · 宫格", "导图布局 · 紧凑列表")
+        large = grid.replace("导图布局 · 宫格", "导图布局 · 大图")
 
         def options(target):
             choices = []
@@ -206,6 +206,22 @@ class AndroidSmokeTests(unittest.TestCase):
         self.assertEqual(len(back), 2)
         self.assertIsNone(next(frames, None))
         preview.assert_called_once_with("44")
+
+    @patch("android_smoke.shell")
+    def test_checkerboard_notice_is_present_only_for_transparent_png(self, shell):
+        common = screen("当前画布", resource="export-preview-fit")
+        png = screen("PNG · 444 × 98 · 当前画布", resource="export-preview-details")
+        jpeg = screen("JPEG · 444 × 98 · 当前画布", resource="export-preview-details")
+        notice = screen(smoke.CHECKERBOARD_NOTICE)
+        source = Path(smoke.__file__).resolve().parents[2] / "mobile/src/export/strings.ts"
+        self.assertIn("previewTransparent: '" + smoke.CHECKERBOARD_NOTICE + "'", source.read_text())
+        shell.side_effect = ["44", "<root>" + png + common + notice + "</root>",
+                             "44", "<root>" + jpeg + common + "</root>",
+                             "44", "<root>" + jpeg + common + notice + "</root>"]
+        smoke.wait_for("44", "#export-preview-details", "PNG ·", smoke.CHECKERBOARD_NOTICE)
+        smoke.wait_for("44", "#export-preview-details", "JPEG ·", absent=(smoke.CHECKERBOARD_NOTICE,))
+        with self.assertRaisesRegex(RuntimeError, "Unexpected controls"):
+            smoke.wait_for("44", "#export-preview-details", "JPEG ·", absent=(smoke.CHECKERBOARD_NOTICE,))
 
     @patch("android_smoke.shell")
     def test_png_preview_rejects_covered_editor_controls(self, shell):

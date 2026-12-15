@@ -24,6 +24,7 @@ HOME = {
     "en": ("New", "Import", "Recent maps ("),
     "zh": ("新建", "导入", "最近导图 ("),
 }
+CHECKERBOARD_NOTICE = "棋盘格不导出。"
 HOME_TEMPLATE = {"en": "From a template", "zh": "从模板开始"}
 CHILD = "WmindSmoke"
 ADB = ["adb", "-s", "emulator-5554"]
@@ -324,7 +325,7 @@ def inspect_export_preview(pid):
     tap(pid, "#export-preview")
     outside_preview = ("#export-share", "#editor-back", "#editor-outline", "#export-open")
     wait_for(pid, "#export-preview-details", "PNG ·", "当前画布", "#export-preview-fit",
-             "棋盘格代表透明区域", absent=outside_preview)
+             CHECKERBOARD_NOTICE, absent=outside_preview)
     screenshot("10-zh-png-export-preview")
     tap(pid, "#export-preview-plus")
     tap(pid, "#export-preview-fit")
@@ -333,7 +334,7 @@ def inspect_export_preview(pid):
              selected=("export-png", "export-scale-1", "export-pad-24", "export-transparent"))
     tap(pid, "#export-jpeg")
     tap(pid, "#export-preview")
-    wait_for(pid, "#export-preview-details", "JPEG ·", absent=(*outside_preview, "棋盘格代表透明区域"))
+    wait_for(pid, "#export-preview-details", "JPEG ·", absent=(*outside_preview, CHECKERBOARD_NOTICE))
     tap(pid, "#export-preview-back")
     wait_for(pid, "#export-preview", selected=("export-jpeg", "export-scale-1", "export-pad-24"))
 
