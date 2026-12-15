@@ -392,6 +392,73 @@ fi
                 self.assertIn("does not advertise the required Lavapipe", unsupported.stdout)
         self.assertLess(workflow.index("Create clean Android 35 AVD"), workflow.index(":app:assembleRelease"))
 
+    def test_gradle_retries_only_pinned_marker_and_stops_on_access_restrictions(self):
+        script = Path("scripts/mobile/build_smoke_apk.sh").resolve()
+        for failures, error, code, calls, result in (
+            (0, "marker", "200", 1, 0),
+            (1, "marker", "200", 2, 0),
+            (2, "marker", "000", 3, 0),
+            (3, "marker", "200", 3, 12),
+            (3, "marker", "403", 1, 12),
+            (3, "marker", "429", 1, 12),
+            (1, "compiler", "200", 1, 12),
+            (1, "other-marker", "200", 1, 12),
+        ):
+            with self.subTest(failures=failures, error=error, code=code), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                canned = {
+                    "gradlew": """#!/bin/bash
+printf '%s\\n' "$*" >> "$RUNNER_TEMP/attempts"
+if (( $(wc -l < "$RUNNER_TEMP/attempts") > FAILURE_COUNT )); then exit 0; fi
+if [[ "$FAILURE_TYPE" == compiler ]]; then
+  echo 'A true Kotlin compilation error'
+else
+  plugin=org.gradle.toolchains.foojay-resolver-convention
+  version=1.0.0
+  [[ "$FAILURE_TYPE" != other-marker ]] || version=1.1.0
+  echo "Plugin [id: '$plugin', version: '$version'] was not found in any of the following sources:"
+  echo "(could not resolve plugin artifact '$plugin:$plugin.gradle.plugin:$version')"
+fi
+exit 12
+""",
+                    "curl": """#!/bin/bash
+printf '%s\\n' "$*" >> "$RUNNER_TEMP/curl-calls"
+printf '%s' "$PORTAL_CODE"
+""",
+                    "sleep": """#!/bin/bash
+printf '%s\\n' "$*" >> "$RUNNER_TEMP/sleeps"
+""",
+                }
+                for name, content in canned.items():
+                    file = root / name
+                    file.write_text(content)
+                    file.chmod(0o755)
+                run = subprocess.run(["bash", str(script), "--no-daemon",
+                                      "-PreactNativeArchitectures=x86_64", ":app:assembleRelease"],
+                                     cwd=root, capture_output=True, text=True,
+                                     env={"RUNNER_TEMP": tmp, "PATH": tmp + ":/usr/bin:/bin",
+                                          "FAILURE_TYPE": error, "FAILURE_COUNT": str(failures),
+                                          "PORTAL_CODE": code})
+                self.assertEqual(run.returncode, result, run.stdout + run.stderr)
+                attempts = (root / "attempts").read_text().splitlines()
+                self.assertEqual(len(attempts), calls)
+                self.assertTrue(all("-PreactNativeArchitectures=x86_64 :app:assembleRelease" in call for call in attempts))
+                self.assertNotIn("--refresh-dependencies", attempts[0])
+                self.assertTrue(all("--refresh-dependencies" in call for call in attempts[1:]))
+                if calls > 1:
+                    self.assertEqual((root / "sleeps").read_text().splitlines(), ["10", "20"][:calls - 1])
+                else:
+                    self.assertFalse((root / "sleeps").exists())
+                if failures and error == "marker":
+                    probes = (root / "curl-calls").read_text().splitlines()
+                    self.assertEqual(len(probes), min(failures, calls))
+                    for probe in probes:
+                        self.assertIn("--head --location", probe)
+                        self.assertIn("--proto-redir =https", probe)
+                        self.assertIn("https://plugins.gradle.org/m2/", probe)
+                else:
+                    self.assertFalse((root / "curl-calls").exists())
+
     def test_dedicated_workflow_has_no_release_or_signing_access(self):
         workflow = Path(".github/workflows/mobile-smoke.yml").read_text()
         for forbidden in ("secrets.", "tags:", "pull_request", "contents: write", "macos-"):

@@ -98,7 +98,7 @@ jobs:
           ./node_modules/.bin/expo prebuild --clean --platform android --no-install
           cd android
           grep -Fxq 'hermesEnabled=true' gradle.properties
-          NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
+          NODE_ENV=production bash ../../scripts/mobile/build_smoke_apk.sh --no-daemon --max-workers=2 \
             '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
             -PreactNativeArchitectures=x86_64 :app:assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
