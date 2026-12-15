@@ -3,7 +3,7 @@ import { BackHandler, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Tex
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { homeLayout, mapHeading, mapRows, savedView, saveView, visibleMaps } from './libraryView';
+import { homeLayout, homePreviewSize, type LibraryView, mapHeading, mapRows, savedView, saveView, visibleMaps } from './libraryView';
 import { Canvas, Picture, Group } from '@shopify/react-native-skia';
 import { TEMPLATE_CATEGORIES, type BuiltinTemplate } from '@/features/templates/builtin';
 import type { WmindDocument } from '@/editor/model/types';
@@ -21,6 +21,7 @@ import Animated, { useAnimatedReaction, useAnimatedScrollHandler, useSharedValue
 import { scheduleOnRN } from 'react-native-worklets';
 import { restoreInlineSearch, showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
+import { HomeViewPicker } from './HomeViewPicker';
 import { BrandingLoader, BrandingMark } from './BrandingLoader';
 import { Boundary } from './Boundary';
 import { BrandButton, BrandGradient, Button, GlassAlert, Panel, Prompt, useResponsive, useUI, type Icon, type Request } from './ui';
@@ -50,9 +51,9 @@ function TemplatePreview({ template }: { template: BuiltinTemplate }) {
   return <View style={styles.preview}><PreviewImage image={image} width={126} height={76} padding={0} /></View>;
 }
 
-function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
+function MapPreview({ entry, visible, width, height, cache, preview, icon, full = false }: {
   entry: Entry; visible: boolean; width: number; height: number; cache: ThumbnailCache;
-  preview: Props['preview']; icon?: ReactNode;
+  preview: Props['preview']; icon?: ReactNode; full?: boolean;
 }) {
   const { colors } = useUI();
   const key = entry.key + ':' + entry.rev;
@@ -84,8 +85,8 @@ function MapPreview({ entry, visible, width, height, cache, preview, icon }: {
     ? <BrandingLoader size="inline" decorative />
     : <BrandingMark size="inline" />);
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[styles.preview, !icon && { width, flexShrink: 0 }, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
-    {image ? <PreviewImage image={image} width={width} height={height} padding={icon ? 8 : 4} /> : placeholder}
+    style={[styles.preview, !icon && !full && { width, flexShrink: 0 }, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
+    {image ? <PreviewImage image={image} width={width} height={height} padding={full ? 12 : icon ? 8 : 4} /> : placeholder}
   </View>;
 }
 
@@ -176,10 +177,11 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
   const safe = useSafeAreaInsets();
   const [view, setView] = useState(() => savedView(Storage));
   const grid = view === 'grid';
+  const large = view === 'large';
+  const cards = grid || large;
   const contentWidth = Math.min(widthLimit, width - safe.left - safe.right);
   const { inset, columns, stack, narrow } = homeLayout(view, contentWidth, fontScale);
-  const previewWidth = Math.max(1, (contentWidth - 2 * inset - (columns - 1) * 10) / columns - 20);
-  const previewHeight = Math.round(Math.max(84, Math.min(154, previewWidth * 0.61)));
+  const { width: previewWidth, height: previewHeight } = homePreviewSize(view, contentWidth, inset, columns);
   const cache = useMemo(() => new Map<string, Thumbnail | null>(), []);
   const [inView, setInView] = useState(() => new Set<string>());
   const viewability = useRef({ itemVisiblePercentThreshold: 10, minimumViewTime: 100 }).current;
@@ -298,8 +300,8 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     onBlur: () => setSearchFocused(false),
   };
   const rows = useMemo(() => mapRows(visible, columns), [visible, columns]);
-  function switchView() {
-    const next = grid ? 'list' : 'grid';
+  function switchView(next: LibraryView) {
+    if (next === view) return;
     setView(next);
     if (!saveView(Storage, next)) GlassAlert.toast(t.temporaryView);
   }
@@ -310,7 +312,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     const tile = <View style={[styles.tile, { backgroundColor: colors.tint }]}>
       <Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={22} color={colors.accent} />
     </View>;
-    return <View key={item.key} style={[grid ? styles.card : [s.row, styles.file], { backgroundColor: colors.card }]}>
+    return <View key={item.key} style={[cards ? styles.card : [s.row, styles.file], { backgroundColor: colors.card }]}>
       <Pressable testID={'home-open-' + index} accessibilityRole="button" accessibilityHint={t.hold}
         onPress={() => { if (!holding.current) open(item.key); }}
         onLongPress={() => showMenu(item)} delayLongPress={450}
@@ -318,17 +320,17 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
           if (e.pointerType === 'mouse' && e.button === 2) showMenu(item);
         }}
         accessibilityLabel={item.title + ' · ' + detail + ' · ' + date}
-        style={({ pressed }) => [grid ? { flexGrow: 1 } : [s.row, { flex: 1 }], { gap: 10, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
-        {grid ? <MapPreview entry={item} visible={inVisibleRow} width={previewWidth} height={previewHeight}
-          cache={cache} preview={preview} icon={tile} /> : <MapPreview entry={item} visible={inVisibleRow}
+        style={({ pressed }) => [cards ? { flexGrow: 1 } : [s.row, { flex: 1 }], { gap: 10, minHeight: 44, opacity: pressed ? 0.65 : 1 }]}>
+        {cards ? <MapPreview entry={item} visible={inVisibleRow} width={previewWidth} height={previewHeight}
+          cache={cache} preview={preview} icon={grid ? tile : undefined} full={large} /> : <MapPreview entry={item} visible={inVisibleRow}
           width={narrow ? 46 : 58} height={38} cache={cache} preview={preview} />}
-        <View style={[!grid && { flex: 1 }, { gap: 3 }]}>
-          <Text numberOfLines={grid ? 2 : 1} style={s.body}>{item.title}</Text>
-          <Text style={s.small}>{detail}{!grid && ' · ' + date}</Text>
-          {grid && <Text style={s.small}>{date}</Text>}
+        <View style={[!cards && { flex: 1 }, { gap: 3 }]}>
+          <Text numberOfLines={cards ? 2 : 1} style={s.body}>{item.title}</Text>
+          <Text style={s.small}>{detail}{!cards && ' · ' + date}</Text>
+          {cards && <Text style={s.small}>{date}</Text>}
         </View>
       </Pressable>
-      <View style={[s.row, grid && { justifyContent: 'space-between' }]}>
+      <View style={[s.row, cards && { justifyContent: 'space-between' }]}>
         {sync?.(item)}
         <Button testID={'home-more-' + index} label={t.more + ' · ' + item.title}
           icon="more-horizontal" color={colors.dim} action={() => showMenu(item)} />
@@ -353,7 +355,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
             <View style={[s.row, { gap: 8 }]}>
               <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
               <Action testID="home-new" label={t.newMap} icon="plus" primary action={beginNew} grow={stack} narrow={narrow} />
-              <Button testID="home-view" label={grid ? t.toList : t.toGrid} icon={grid ? 'list' : 'grid'} action={switchView} />
+              <HomeViewPicker view={view} choose={switchView} />
             </View>
           </View>
           <Text testID="home-count" accessibilityRole="header"

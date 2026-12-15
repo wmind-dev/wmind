@@ -1,11 +1,14 @@
 import { type Language } from './appearance';
 import { strings } from './strings';
 
-export type LibraryView = 'list' | 'grid';
+export type LibraryView = 'list' | 'grid' | 'large';
 type Preferences = { getItemSync(key: string): string | null; setItemSync(key: string, value: string): void };
 const preference = 'wmind.ui.library-view';
 export function savedView(storage: Preferences): LibraryView {
-  try { if (storage.getItemSync(preference) === 'grid') return 'grid'; }
+  try {
+    const stored = storage.getItemSync(preference);
+    if (stored === 'grid' || stored === 'large') return stored;
+  }
   catch { /* An unavailable preference store must not block the local library. */ }
   return 'list';
 }
@@ -35,4 +38,11 @@ export function mapRows<T>(items: T[], columns: number) {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return rows;
+}
+
+export function homePreviewSize(view: LibraryView, contentWidth: number, inset: number, columns: number) {
+  const width = Math.max(1, (contentWidth - 2 * inset - (columns - 1) * 10) / columns - 20);
+  const height = view === 'large' ? Math.max(152, Math.min(350, width * 0.61))
+    : Math.max(84, Math.min(154, width * 0.61));
+  return { width, height: Math.round(height) };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { savedView, saveView, mapRows, mapHeading, homeLayout, visibleMaps } from '../src/libraryView';
+import { savedView, saveView, mapRows, mapHeading, homeLayout, homePreviewSize, visibleMaps } from '../src/libraryView';
 import { savedLanguage, saveLanguage } from '../src/appearance';
 import { strings } from '../src/strings';
 
@@ -27,6 +27,8 @@ test('grid/list preference survives reopening without changing the language or f
   assert.ok(saveView(storage, 'grid'));
   assert.equal(savedView({ ...storage }), 'grid');
   assert.equal(savedLanguage(storage), 'zh');
+  assert.ok(saveView(storage, 'large'));
+  assert.equal(savedView({ ...storage }), 'large');
   assert.ok(saveView(storage, 'list'));
   assert.equal(savedView(storage), 'list');
   const broken = { getItemSync() { throw Error('locked'); }, setItemSync() { throw Error('full'); } };
@@ -53,4 +55,15 @@ test('folding, split view or large text never drops the final item or reorders t
     }
   }
   assert.deepEqual(mapRows([], 4), []);
+});
+
+test('large previews are one column, fill the card and are height-capped across screen sizes', () => {
+  for (const width of [244, 320, 390, 768, 1120, 1700]) {
+    const layout = homeLayout('large', width, 1.5);
+    const size = homePreviewSize('large', width, layout.inset, layout.columns);
+    assert.equal(layout.columns, 1);
+    assert.equal(size.width, width - 2 * layout.inset - 20);
+    assert.ok(size.height >= 152 && size.height <= 350);
+    assert.deepEqual(mapRows(visibleMaps(files, 'Project 4'), layout.columns).flat(), visibleMaps(files, 'Project 4'));
+  }
 });
