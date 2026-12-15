@@ -107,6 +107,21 @@ type OauthIdentity struct {
 	UserID   int64
 }
 
+type OauthNativeRelay struct {
+	Hash        string
+	Challenge   string
+	PairHash    string
+	Provider    string
+	Platform    string
+	ConfigID    string
+	ExpiresAt   int64
+	Attempts    int32
+	BrowserHash string
+	StateHash   string
+	Subject     string
+	Factor      string
+}
+
 type RefreshToken struct {
 	ID               int64
 	UserID           int64
