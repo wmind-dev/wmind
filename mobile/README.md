@@ -68,4 +68,4 @@
 
 ### 文件库玻璃材质试验
 
-文件库右上工具组与滚动后的浮动操作、导入/新建托盘试用 [Expo Adaptive Glass](https://github.com/rbayuokt/expo-adaptive-glass)（[MIT](THIRD_PARTY_NOTICES.md)）。Android 只折射控件下方独立的品牌装饰层，不录制导图、账号或整屏；具体材质由系统版本与设备能力决定，并非所有手机都能显示实时折射。系统降低动态效果时取消弹簧，减少透明度或高对比度时改用实色。Android 11 及以下、低内存或没有原生模块时保留原样式。对照测试可在打包前设置 `EXPO_PUBLIC_LIBRARY_GLASS=0`；原生依赖仍需参与构建，不能用 Expo Go 代替原生验证。
+Android 文件库胶囊和浮动按钮在支持设备上通过 [Expo Android Glass View 2.2.1](https://github.com/kagantemizkan/expo-android-glass-view/tree/9667477ef0a1d8804c1484d4ea122c1bfda12ab1) 折射实际后方卡片的底色、预览区底色和标题摘要，不采样导图画布、缩略图图像、搜索输入、账号区域或整屏。Android 12/12L 使用局部动态模糊；当库只能使用范围不可控的平台背景、设备能力不足、系统使用高对比度或缺少原生能力时降级，非首页 Android 弹层沿用单层主题材质。iOS 26+ 由 [Expo GlassEffect](https://docs.expo.dev/versions/v58.0.0/sdk/glass-effect/) 调用系统玻璃；系统降低动态效果时取消弹簧，减少透明度时回到主题材质。[许可证与上游声明](THIRD_PARTY_NOTICES.md)。对照测试可在打包前设置 `EXPO_PUBLIC_LIBRARY_GLASS=0`；原生依赖仍需参与构建，不能用 Expo Go 代替设备验证。

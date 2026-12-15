@@ -1,50 +1,64 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { allowGlass, liveMaterial } from './libraryGlassPolicy';
+import type { SharedValue } from 'react-native-reanimated';
+import { LibraryBackdrop, nativeLibraryGlassAvailable } from './LibraryBackdrop';
+import { androidMaterial } from './libraryGlassPolicy';
+import { SystemGlass } from './systemGlass';
 import { useUI } from './ui';
 
-function resolveGlass() {
-  if (!allowGlass(Platform.OS, Platform.Version, process.env.EXPO_PUBLIC_LIBRARY_GLASS)) return;
+function resolveNamedSource() {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 33 ||
+      process.env.EXPO_PUBLIC_LIBRARY_GLASS === '0') return undefined;
   try {
-    const api: typeof import('@rbayuokt/expo-adaptive-glass') = require('@rbayuokt/expo-adaptive-glass');
-    const device = api.getGlassDeviceInfo();
-    if (liveMaterial(device, false)) return { ...api, device };
-  } catch { /* Missing native module in a development client: keep the library functional. */ }
+    const api: typeof import('expo-android-glass-view') = require('expo-android-glass-view');
+    const info = api.getBackdropInfo();
+    // 2.2.1 chooses the platform backdrop automatically on Android 37.2+.
+    // Keep Android on the scoped renderer while that path cannot be opted out of.
+    // Both flags describe the Android 37.2 setters, not ordinary RenderNode access.
+    if (!info.supported && !info.renderNodeSupported) return api;
+  } catch { /* Missing native view managers: keep the library functional. */ }
 }
-const glass = resolveGlass();
+const namedSource = resolveNamedSource();
 
 export function LibraryGlassProvider({ children }: { children: ReactNode }) {
-  if (!glass) return children;
-  return <glass.GlassProvider quality="auto" maxLiveSurfaces={3} adaptivePerformance
-    respectLowPowerMode respectReduceTransparency clarity={0.25}>{children}</glass.GlassProvider>;
+  return children;
 }
 
-// Only the decorative plate is replaceable; don't remount controls or sheets on a theme change.
-export function LibrarySurface({ children, style, radius = 24 }: {
-  children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number;
+// Never wrap actual controls in the sampled subtree. The decorative sibling
+// contains only a bounded native projection of explicitly marked home cards.
+export function LibrarySurface({ children, style, radius = 24, signal, testID }: {
+  children: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; signal?: SharedValue<number>; testID?: string;
 }) {
   const { colors, s } = useUI();
-  const live = glass && liveMaterial(glass.device, colors.glass === colors.card);
-  return <View style={[s.glass, { borderRadius: radius }, live && styles.backing, style]}>
-    {live &&
-      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-        style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
-        {/* A sibling, never a parent. Android records only these accents, not the list or Skia. */}
-        {Platform.OS === 'android' && <glass.GlassBackdrop style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]}>
-          <View style={[styles.glow, { left: -24, top: -32, backgroundColor: colors.accent }]} />
-          <View style={[styles.arc, { left: -32, top: -40, borderColor: colors.accent }]} />
-          <View style={[styles.arc, { right: -40, bottom: -46, borderColor: '#ff7a36' }]} />
-          <View style={[styles.glow, { right: -32, bottom: -38, backgroundColor: '#ff7a36' }]} />
-        </glass.GlassBackdrop>}
-        <glass.GlassSurface style={StyleSheet.absoluteFill} priority="high" cornerRadius={radius}
-          refraction edgeRefraction={0.85} tint="system" intensity={0.72} />
-      </View>}
+  const name = useId();
+  const translucent = colors.glass !== colors.card;
+  const system = translucent && SystemGlass;
+  const platform = translucent && Platform.OS === 'android' && !!signal && nativeLibraryGlassAvailable()
+    ? androidMaterial(Number(Platform.Version), !!namedSource, !namedSource)
+    : 'themed';
+  const material = system || platform !== 'themed';
+  const backing = material ? styles.backing : Platform.OS === 'android' ? { backgroundColor: colors.card } : undefined;
+  return <View testID={testID} style={[s.glass, { borderRadius: radius }, backing, style]}>
+    {material && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      {system && SystemGlass && <SystemGlass style={StyleSheet.absoluteFill} glassEffectStyle="regular" />}
+      {signal && (platform === 'refraction' && namedSource ? <>
+        <namedSource.GlassBackdropSource name={name} style={[StyleSheet.absoluteFill, { backgroundColor: colors.page }]}>
+          <LibraryBackdrop mode="projection" signal={signal} />
+        </namedSource.GlassBackdropSource>
+        {/* Opaque, outside the named source: raw copied text never shows behind the lens. */}
+        <View collapsable={false} style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
+        <namedSource.AndroidGlassView style={StyleSheet.absoluteFill} backdropSource={name}
+          cornerRadius={radius} cornerCurve="circular" theme={colors.dark ? 'dark' : 'light'}
+          glassEffectStyle="regular" tintColor={colors.card + '58'} fallbackColor={colors.card} />
+      </> : platform === 'blur' ? <>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.page }]} />
+        <LibraryBackdrop mode="blur" signal={signal} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card + '91' }]} />
+      </> : null)}
+    </View>}
     {children}
   </View>;
 }
 
-const styles = StyleSheet.create({
-  backing: { backgroundColor: 'transparent' },
-  arc: { position: 'absolute', width: 80, height: 80, borderRadius: 40, borderWidth: 4, opacity: 0.32 },
-  glow: { position: 'absolute', width: 64, height: 64, borderRadius: 32, opacity: 0.18 },
-});
+const styles = StyleSheet.create({ backing: { backgroundColor: 'transparent' } });

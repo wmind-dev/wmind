@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
-import { LibraryBackdrop } from './LibraryBackdrop';
 import { LibrarySurface } from './LibraryGlass';
 import { ACTION_DRAG, ACTION_TAP, FAB_SIZE, dragLens } from './libraryMotion';
 import { strings } from './strings';
@@ -82,12 +81,7 @@ export function LibraryActions({ scroll, inset, top, bottom, load, create }: {
             if (e.nativeEvent.actionName === 'activate') toggle();
           }} onAccessibilityEscape={close} style={[styles.trigger, position]}>
           <Animated.View style={[StyleSheet.absoluteFill, lens]} pointerEvents="none">
-            {Platform.OS === 'android' ? <>
-              <View style={[s.glass, StyleSheet.absoluteFill, { borderRadius: FAB_SIZE / 2 }]} />
-              <LibraryBackdrop mode="lens" signal={sample} />
-              <View style={[StyleSheet.absoluteFill, { borderRadius: FAB_SIZE / 2, borderWidth: StyleSheet.hairlineWidth,
-                borderColor: colors.hairline, backgroundColor: colors.card + '91' }]} />
-            </> : <LibrarySurface style={{ flex: 1 }} radius={FAB_SIZE / 2}>{null}</LibrarySurface>}
+            <LibrarySurface style={{ flex: 1 }} radius={FAB_SIZE / 2} signal={sample}>{null}</LibrarySurface>
           </Animated.View>
           <Animated.View style={icon} pointerEvents="none"><Feather name="plus" size={25} color={colors.accent} /></Animated.View>
         </Animated.View>

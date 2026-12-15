@@ -8,7 +8,8 @@ test('regional recorder is explicitly scoped, hardware-only and never captures S
   for (const invariant of ['wmind-library-native-scene', 'source.windowToken != host.windowToken',
     '!canvas.isHardwareAccelerated', '65_536', 'nodes > 128', '32L', 'view is SurfaceView',
     'view is TextureView', 'view is WebView', 'view is EditText', 'com.reactnative.skia.', 'discardDisplayList()',
-    'Build.VERSION.SDK_INT >= 33', 'createRuntimeShaderEffect', 'scene.eval', 'BlendMode.DST_IN']) {
+    'wmind-glass-card', 'wmind-glass-card-copy', 'wmind-glass-card-preview', 'if (allowCopy && view is TextView)',
+    'if (card || previewBackground) view.background?.draw(canvas)', 'else if (changed && !pending)', 'BlendMode.DST_IN']) {
     assert.ok(source.includes(invariant), invariant);
   }
   assert.doesNotMatch(source, /PixelCopy|Bitmap\.createBitmap|source\.draw\(|takeScreenshot/);

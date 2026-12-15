@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import { useUI } from './ui';
 
-type Props = ViewProps & { mode: 'header' | 'lens'; frameSignal?: number };
+type Props = ViewProps & { mode: 'header' | 'blur' | 'projection'; frameSignal?: number };
 function resolve() {
   if (process.env.EXPO_PUBLIC_LIBRARY_GLASS === '0' ||
       !(Platform.OS === 'ios' || Platform.OS === 'android' && Number(Platform.Version) >= 31)) return {};
@@ -15,18 +15,20 @@ function resolve() {
 }
 const { module: native, Material } = resolve();
 
+export function nativeLibraryGlassAvailable() {
+  try { return !!Material && native?.isSupported() === true; }
+  catch { return false; }
+}
+
 export function LibraryBackdrop({ mode, signal, extra = 0 }: {
   mode: Props['mode']; signal: SharedValue<number>; extra?: number;
 }) {
   const { colors } = useUI();
   const animatedProps = useAnimatedProps(() => ({ frameSignal: signal.value }));
-  let supported = false;
-  if (colors.glass !== colors.card && !(Platform.OS === 'ios' && mode === 'lens')) {
-    try { supported = native?.isSupported() === true; } catch { /* no native renderer */ }
-  }
-  if (!supported || !Material) return null;
+  if (!Material || colors.glass === colors.card || (Platform.OS === 'ios' && mode !== 'header') ||
+      !nativeLibraryGlassAvailable()) return null;
   return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-    style={[StyleSheet.absoluteFill, { bottom: -extra, overflow: 'hidden', borderRadius: mode === 'lens' ? 27 : 0 }]}>
+    style={[StyleSheet.absoluteFill, { bottom: -extra, overflow: 'hidden' }]}>
     <Material mode={mode} animatedProps={animatedProps} style={StyleSheet.absoluteFill} />
   </View>;
 }

@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-按 [Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials) 将材质限于页头、画布视图控制和底部单一命令坞。iOS 使用现有原生系统玻璃或系统模糊；Android 编辑视图使用单层主题材质，不假装已折射文档。无模块及系统不透明偏好使用主题替代；材质不接收点击或辅助焦点。确认框使用单层实色以免与底层面板重复采样，关闭与焦点逻辑不变。
+按 [Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials) 将材质限于页头、画布视图控制和底部单一命令坞。iOS 26+ 用与[文件库](2026-12-15-mobile-library-live-glass.md)相同的官方 Expo GlassEffect 系统材质，旧版保持主题材质；Android 编辑视图使用单层主题材质，不假装已折射文档。无模块及系统不透明偏好使用主题替代；材质不接收点击或辅助焦点。确认框使用单层实色以免与底层面板重复采样，关闭与焦点逻辑不变。
 
 ## Alternatives considered
 

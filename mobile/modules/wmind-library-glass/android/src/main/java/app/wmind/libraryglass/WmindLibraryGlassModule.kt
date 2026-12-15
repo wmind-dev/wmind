@@ -10,9 +10,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.SurfaceView
 import android.view.TextureView
@@ -36,17 +36,18 @@ class WmindLibraryGlassModule : Module() {
     Function("isSupported") {
       val activity = appContext.currentActivity
       Build.VERSION.SDK_INT >= 31 && activity != null &&
-        (activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == false
+        (activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == false &&
+        (activity.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == false
     }
     View(LibraryBackdropView::class) {
-      Prop("mode") { view: LibraryBackdropView, value: String -> view.header = value == "header"; view.invalidate() }
+      Prop("mode") { view: LibraryBackdropView, value: String -> view.mode = value; view.invalidate() }
       Prop("frameSignal") { view: LibraryBackdropView, value: Double -> view.signal = value; view.invalidate() }
     }
   }
 }
 
 class LibraryBackdropView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  var header = true
+  var mode = "header"
   var signal = 0.0
   private var sampling: RegionGlass? = null
 
@@ -57,15 +58,27 @@ class LibraryBackdropView(context: Context, appContext: AppContext) : ExpoView(c
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
-    if (Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated || width == 0 || height == 0 || header && signal <= 0) return
+    if (Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated || width == 0 || height == 0 ||
+      !isShown || !hasWindowFocus() || mode == "header" && signal <= 0) return
+    if ((context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode != false) return
     if (sampling == null) sampling = RegionGlass(this)
-    sampling?.draw(canvas, header, if (header) (signal / 24.0).coerceIn(0.0, 1.0).toFloat() else 1f)
+    sampling?.draw(canvas, mode, signal)
+  }
+
+  override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+    super.onWindowFocusChanged(hasWindowFocus)
+    if (!hasWindowFocus) discardSample()
+    invalidate()
   }
 
   override fun onDetachedFromWindow() {
+    discardSample()
+    super.onDetachedFromWindow()
+  }
+
+  private fun discardSample() {
     if (Build.VERSION.SDK_INT >= 31) sampling?.close()
     sampling = null
-    super.onDetachedFromWindow()
   }
 }
 
@@ -81,48 +94,57 @@ private class RegionGlass(private val host: View) {
   private var last = 0L
   private var cacheWidth = 0
   private var cacheHeight = 0
-  private var cacheHeader = false
+  private var cacheMode: String? = null
+  private var cacheSignal = Double.NaN
+  private var lastX = Int.MIN_VALUE
+  private var lastY = Int.MIN_VALUE
+  private var pending = false
   private var nodes = 0
   private var failed = false
 
   fun close() { layer.discardDisplayList() }
 
-  fun draw(canvas: Canvas, header: Boolean, opacity: Float) {
+  fun draw(canvas: Canvas, mode: String, signal: Double) {
     if (failed) return
+    val header = mode == "header"
+    val opacity = if (header) (signal / 24.0).coerceIn(0.0, 1.0).toFloat() else 1f
     val w = host.width
     val h = host.height
     val scale = (sqrt(65_536.0 / (w.toDouble() * h))).coerceAtMost(0.5).toFloat()
     val smallW = floor(w * scale).toInt().coerceAtLeast(1)
     val smallH = floor(h * scale).toInt().coerceAtLeast(1)
     if (smallW.toLong() * smallH > 65_536) return
-    val rebuild = cacheWidth != smallW || cacheHeight != smallH || cacheHeader != header
+    val rebuild = cacheWidth != smallW || cacheHeight != smallH || cacheMode != mode
     try {
       if (rebuild) {
         layer.setPosition(0, 0, smallW, smallH)
         val radius = (if (header) 13f else 6f) * host.resources.displayMetrics.density * scale
-        val blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-        val bend = if (!header && Build.VERSION.SDK_INT >= 33) makeLens(smallW.toFloat(), smallH.toFloat()) else null
-        layer.setRenderEffect(if (bend == null) blur else RenderEffect.createChainEffect(bend, blur))
-        cacheWidth = smallW; cacheHeight = smallH; cacheHeader = header
+        val effect = if (mode == "projection") null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+        layer.setRenderEffect(effect)
+        cacheWidth = smallW; cacheHeight = smallH; cacheMode = mode
       }
 
+      host.getLocationInWindow(position)
+      val changed = signal != cacheSignal || position[0] != lastX || position[1] != lastY
       val now = SystemClock.uptimeMillis()
       val remaining = 32L - (now - last)
-      if (rebuild || !layer.hasDisplayList() || remaining <= 0L) {
+      if (rebuild || !layer.hasDisplayList() || changed && remaining <= 0L) {
         val source = ReactFindViewUtil.findView(host.rootView, "wmind-library-native-scene")
         if (source == null || !source.isShown || source.width == 0 || source.windowToken != host.windowToken) return
-        host.getLocationInWindow(position)
+        pending = false
         nodes = 0
         val recording = layer.beginRecording(smallW, smallH)
         try {
           recording.scale(smallW.toFloat() / w, smallH.toFloat() / h)
           lens.set(position[0].toFloat(), position[1].toFloat(), (position[0] + w).toFloat(), (position[1] + h).toFloat())
           recording.translate(-lens.left, -lens.top)
-          drawNative(recording, source, 0)
+          drawNative(recording, source, 0, false, false)
         } finally { layer.endRecording() }
         last = now
-      } else {
-        // Settle to an accurate sample after a fast scroll or spring finishes.
+        cacheSignal = signal; lastX = position[0]; lastY = position[1]
+      } else if (changed && !pending) {
+        // Settle a final movement, but don't introduce a perpetual redraw loop.
+        pending = true
         host.postInvalidateDelayed(remaining.coerceAtLeast(1L))
       }
 
@@ -145,10 +167,14 @@ private class RegionGlass(private val host: View) {
     }
   }
 
-  private fun drawNative(canvas: Canvas, view: View, depth: Int) {
+  private fun drawNative(canvas: Canvas, view: View, depth: Int, insideCard: Boolean, insideCopy: Boolean) {
     if (++nodes > 128 || depth > 16 || view.visibility != View.VISIBLE || view.alpha < 0.05f ||
       view.width <= 0 || view.height <= 0 || view is SurfaceView || view is TextureView ||
       view is WebView || view is EditText || view.javaClass.name.startsWith("com.reactnative.skia.")) return
+    val nativeId = view.getTag(com.facebook.react.R.id.view_tag_native_id) as? String
+    val card = nativeId == "wmind-glass-card"
+    val previewBackground = insideCard && nativeId == "wmind-glass-card-preview"
+    val allowCopy = insideCopy || (insideCard && nativeId == "wmind-glass-card-copy")
     view.getLocationInWindow(location)
     val left = location[0].toFloat()
     val top = location[1].toFloat()
@@ -159,32 +185,17 @@ private class RegionGlass(private val host: View) {
     canvas.clipRect(left, top, right, bottom)
     val origin = canvas.save()
     canvas.translate(left, top)
-    // Never call ViewGroup.draw: that would draw the whole subtree again.
-    if (view is TextView) view.draw(canvas) else view.background?.draw(canvas)
+    // Geometry/text only. Preview canvases, input, toolbar, and action controls
+    // do not appear even if they share an ancestor of the actual list cards.
+    if (card || previewBackground) view.background?.draw(canvas)
+    if (allowCopy && view is TextView) view.draw(canvas)
     canvas.restoreToCount(origin)
     if (view is ViewGroup) {
       for (i in 0 until view.childCount) {
         if (nodes >= 128) break
-        drawNative(canvas, view.getChildAt(i), depth + 1)
+        drawNative(canvas, view.getChildAt(i), depth + 1, card || insideCard, allowCopy)
       }
     }
     canvas.restoreToCount(bound)
   }
-
-  @RequiresApi(33)
-  private fun makeLens(width: Float, height: Float): RenderEffect? = try {
-    val glass = RuntimeShader("""
-      uniform shader scene;
-      uniform float2 size;
-      half4 main(float2 xy) {
-        float2 p = 2.0 * xy / size - 1.0;
-        float radius = length(p);
-        float edge = smoothstep(0.43, 1.0, radius);
-        float2 offset = p * (0.15 * edge * edge) * size;
-        return scene.eval(clamp(xy - offset, float2(0.5), size - 0.5));
-      }
-    """.trimIndent())
-    glass.setFloatUniform("size", width, height)
-    RenderEffect.createRuntimeShaderEffect(glass, "scene")
-  } catch (_: RuntimeException) { null }
 }
