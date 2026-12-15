@@ -453,6 +453,31 @@ def drag_with_snapshot(pid, x, y):
     return None
 
 
+def restore_library_top(pid, cards=13, max_swipes=14):
+    """Drive real scroll gestures until the start of the library is observable."""
+    required = {"#home-count", "#home-search", "#home-view", "#home-import", "#home-new", "#home-open-0"}
+    forbidden = {"#home-fab", "#home-search-quick", "#home-search-compact-input"}
+    count_text = f"最近导图 ({cards})"
+    seen = set()
+    for attempt in range(max_swipes + 1):
+        if shell(f"pidof {APP} || true") != pid:
+            raise RuntimeError("App process disappeared while returning to the library start")
+        try:
+            labels_now = [word for word, _ in labels(xml_dump())]
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            labels_now = []
+        seen = set(labels_now)
+        # Merely seeing the first card during a fling is not enough: the count
+        # and genuine inline toolbar must return, and the folded controls must hide.
+        if required <= seen and not (seen & forbidden) and any(count_text in word for word in seen):
+            print(f"Library start observed after {attempt} downward swipes", flush=True)
+            return
+        if attempt < max_swipes:
+            shell("input", "swipe", "490", "590", "490", "2080", "450")
+    raise RuntimeError(f"Library did not reach its expanded start in {max_swipes} swipes; first row: "
+                       f"{'#home-open-0' in seen}, folded toolbar: {bool(seen & forbidden)}")
+
+
 def glass_pixels(pid):
     # Change cards and text beneath the fixed polymer while keeping the actual
     # native chrome, orientation, locale and theme fixed. Large cards present
@@ -520,9 +545,7 @@ def glass_pixels(pid):
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if not failure:
                 raise
-    for _ in range(4):
-        shell("input", "swipe", "490", "600", "490", "2080", "280")
-    wait_for(pid, "#home-view", "最近导图 (13)")
+    restore_library_top(pid)
     choose_library_layout(pid, "list", current="large")
 
 
@@ -551,10 +574,7 @@ def library_gestures(pid):
     shell("input", "keyevent", "KEYCODE_BACK")
     wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new"))
     compact_search(pid)
-    # Two scroll distances guarantee return from the fling tail even at large fonts.
-    for _ in range(3):
-        shell("input", "swipe", "490", "600", "490", "2080", "320")
-    wait_for(pid, "#home-import", "#home-new", "#home-search", "#home-view", absent=("#home-fab",))
+    restore_library_top(pid)
     check_header_geometry(pid, quick=False)
     glass_pixels(pid)
     if drag_error:

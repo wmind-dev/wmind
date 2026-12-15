@@ -125,6 +125,26 @@ class AndroidSmokeTests(unittest.TestCase):
         wait.assert_called_once_with("44", "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
         self.assertEqual(roi.call_count, 2)
 
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.shell")
+    def test_return_scroll_requires_observable_top_and_full_toolbar(self, shell, xml):
+        shell.return_value = "44"
+        row1 = screen("第二张导图", resource="home-open-1")
+        row0 = screen("第一张导图", resource="home-open-0")
+        folded = screen("快捷搜索", resource="home-search-quick") + screen("浮动工具", resource="home-fab")
+        count = screen("最近导图 (13)", resource="home-count")
+        inline = "".join(screen(label, resource=key) for key, label in
+                         (("home-search", "搜索"), ("home-view", "布局"), ("home-import", "导入"), ("home-new", "新建")))
+        xml.side_effect = [f"<root>{row1}{folded}</root>", f"<root>{row0}{count}{inline}{folded}</root>",
+                           f"<root>{row0}{count}{inline}</root>"]
+        smoke.restore_library_top("44", max_swipes=4)
+        self.assertEqual(sum(c.args[:2] == ("input", "swipe") for c in shell.call_args_list), 2)
+        shell.reset_mock()
+        xml.side_effect = [f"<root>{row0}{count}{folded}</root>"] * 4
+        with self.assertRaisesRegex(RuntimeError, "expanded start in 3 swipes"):
+            smoke.restore_library_top("44", max_swipes=3)
+        self.assertEqual(sum(c.args[:2] == ("input", "swipe") for c in shell.call_args_list), 3)
+
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])
         self.assertEqual(smoke.labels(screen("完成", enabled="false")), [])
