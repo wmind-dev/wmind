@@ -102,6 +102,34 @@ class AndroidSmokeTests(unittest.TestCase):
         self.assertEqual(shell.call_count, 4)
         self.assertEqual(smoke.labels(screen("", resource="prompt-input")), [("#prompt-input", (72, 40))])
 
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.wait_for")
+    def test_geometry_requires_matching_center_and_height_by_native_bounds(self, wait_for, xml_dump):
+        logo = screen("Wmind", resource="home-logo").replace("[12,20][132,60]", "[12,20][52,60]")
+        capsule = screen("", resource="home-header-tools")
+        quick = screen("搜索", resource="home-search-quick").replace("[12,20][132,60]", "[56,20][96,60]")
+        xml_dump.return_value = f"<root>{logo}{capsule}{quick}</root>"
+        self.assertEqual(smoke.check_header_geometry("44", quick=True), (12, 20, 132, 60))
+        wait_for.assert_called_with("44", "#home-logo", "#home-header-tools", "#home-search-quick", absent=())
+        xml_dump.return_value = xml_dump.return_value.replace("[56,20][96,60]", "[56,20][96,70]")
+        with self.assertRaisesRegex(RuntimeError, "height/center"):
+            smoke.check_header_geometry("44", quick=True)
+
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.wait_for")
+    @patch("android_smoke.tap")
+    @patch("android_smoke.shell")
+    def test_compact_search_types_without_tapping_input_and_filters_both_fields(self, shell, tap, wait, screenshot):
+        smoke.compact_search("44")
+        shell.assert_called_once_with("input", "text", smoke.CHILD)
+        wait.assert_any_call("44", "搜索结果 (0)", "#home-search-compact-input")
+        wait.assert_any_call("44", "搜索结果 (1)", "#home-open-0", "#home-search-compact-input")
+        tap.assert_any_call("44", "#home-search-scope-content", "#home-search-scope-name")
+        tap.assert_any_call("44", "#home-search-compact-clear")
+        tap.assert_any_call("44", "#home-search-compact-close")
+        self.assertNotIn(("44", "#home-search-compact-input"), [args.args for args in tap.call_args_list])
+        screenshot.assert_called_once_with("11a-scrolled-content-query")
+
     @patch("android_smoke.screenshot")
     @patch("android_smoke.shell")
     def test_english_home_does_not_satisfy_chinese_reopen(self, shell, screenshot):
@@ -135,11 +163,24 @@ class AndroidSmokeTests(unittest.TestCase):
                                + screen("更多操作", resource="home-more-0") + "</root>")
         menu = "<root>" + "".join(screen("分享 .wmind 文件" if name == "share" else name, resource="home-menu-" + name)
                                     for name in ("open", "rename", "sync", "share", "delete")) + "</root>"
-        rows = grid.replace("切换到列表视图", "切换到宫格视图")
+        rows = grid.replace("切换到列表视图", "导图布局 · 紧凑列表")
+        large = grid.replace("切换到列表视图", "导图布局 · 大图")
+
+        def options(target):
+            choices = []
+            for layout in ("list", "grid", "large"):
+                button = screen(layout, resource="home-view-" + layout)
+                if layout == target:
+                    button = button.replace('enabled="true"', 'enabled="true" selected="true"')
+                choices.append(button)
+            return "<root>" + "".join(choices) + "</root>"
+
         editor = editor.replace("</root>", screen("导出", resource="export-open") + "</root>")
         export = "<root>" + screen("分享", resource="export-share") + screen("Wmind", resource="export-wmind") + "</root>"
-        frames = iter([grid, menu, menu, grid, grid, rows, editor, export,
-                       export, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
+        frames = iter([grid, menu, menu, grid,
+                       grid, options("grid"), options("grid"), large, large,
+                       large, options("large"), options("large"), rows, rows, editor,
+                       export, export, editor, editor, screen("查找与大纲 " + smoke.CHILD)])
         taps = []
         back = []
 
@@ -160,8 +201,8 @@ class AndroidSmokeTests(unittest.TestCase):
         smoke.exercise(reopen=True)
         shell.assert_any_call("input", "swipe", "72", "40", "72", "40", "750")
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
-        self.assertEqual(taps[2], ("72", "40"))
-        self.assertEqual(len(taps), 6)
+        self.assertEqual(taps[5], ("72", "40"))
+        self.assertEqual(len(taps), 9)
         self.assertEqual(len(back), 2)
         self.assertIsNone(next(frames, None))
         preview.assert_called_once_with("44")

@@ -174,9 +174,26 @@ def cancel_system_share(pid):
     raise RuntimeError("Android system sharesheet did not open")
 
 
+def choose_library_layout(pid, new, *, current):
+    buttons = ("#home-view-list", "#home-view-grid", "#home-view-large")
+    tap(pid, "#home-view")
+    wait_for(pid, *buttons, selected=("home-view-" + current,))
+    tap(pid, "#home-view-" + new, *buttons)
+    wait_for(pid, "#home-view", absent=buttons)
+
+
+def account_page(pid):
+    # Signed-out "My" is a route, not a sheet laid over a hittable library.
+    tap(pid, "#cloud-account", "#home-new")
+    wait_for(pid, "#cloud-account-page-back", absent=("#home-new", "#home-import", "#home-search", "#home-view", "#panel-close"))
+    screenshot("06e-my-account")
+    tap(pid, "#cloud-account-page-back")
+    wait_for(pid, "#cloud-account", "#home-new", absent=("#cloud-account-page-back",))
+
+
 def open_after_menu(pid):
     # The first run chose grid. After restart verify both the persisted mode and the actual map count.
-    x, y = wait_for(pid, "#home-open-0", "#home-more-0", "#home-count", "最近导图 (1)", "#home-view", "切换到列表视图")
+    x, y = wait_for(pid, "#home-open-0", "#home-more-0", "#home-count", "最近导图 (1)", "#home-view")
     shell("input", "swipe", str(x), str(y), str(x), str(y), "750")
     wait_for(pid, "#home-menu-open", "#home-menu-rename", "#home-menu-sync", "#home-menu-share", "#home-menu-delete")
     screenshot("08-zh-grid-menu")
@@ -184,9 +201,14 @@ def open_after_menu(pid):
     cancel_system_share(pid)
     wait_for(pid, "#home-open-0", "未命名导图", "最近导图 (1)", absent=("#home-menu-share",))
     screenshot("09-zh-grid-after-share")
-    # No leaked press or destructive action; both views still open the original map.
-    tap(pid, "#home-view", "#home-open-0", "切换到列表视图")
-    tap(pid, "#home-open-0", "切换到宫格视图", "未命名导图")
+    # The chooser makes the previously persisted grid mode explicit, not inferred
+    # from a translated toggle label; both the added large view and list still
+    # display the same original map with its contextual actions.
+    choose_library_layout(pid, "large", current="grid")
+    wait_for(pid, "#home-open-0", "#home-more-0", "未命名导图", "最近导图 (1)")
+    screenshot("09b-zh-large-after-restart")
+    choose_library_layout(pid, "list", current="large")
+    tap(pid, "#home-open-0", "未命名导图")
 
 
 def diagnostics(pid):
@@ -316,6 +338,101 @@ def inspect_export_preview(pid):
     wait_for(pid, "#export-preview", selected=("export-jpeg", "export-scale-1", "export-pad-24"))
 
 
+def view_bounds(xml, control):
+    for node in ElementTree.fromstring(xml).iter("node"):
+        if (node.get("package") != APP or node.get("resource-id", "").rsplit("/", 1)[-1] != control):
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if match:
+            x0, y0, x1, y1 = map(int, match.groups())
+            if x1 > x0 and y1 > y0:
+                return (x0, y0, x1, y1)
+    raise RuntimeError(f"No visible native bounds for #{control}")
+
+
+def check_header_geometry(pid, *, quick):
+    ids = ("home-logo", "home-header-tools", *(("home-search-quick",) if quick else ()))
+    wait_for(pid, *("#" + item for item in ids), absent=() if quick else ("#home-search-quick",))
+    snapshot = xml_dump()
+    logo, toolbar, *search = [view_bounds(snapshot, item) for item in ids]
+    for x0, y0, x1, y1 in (logo, *search):
+        if abs((y1 - y0) - (toolbar[3] - toolbar[1])) > 2 or abs((y0 + y1) - (toolbar[1] + toolbar[3])) > 4:
+            raise RuntimeError(f"Header control height/center mismatch: logo={logo}, toolbar={toolbar}, search={search}")
+        if abs((x1 - x0) - (y1 - y0)) > 2:
+            raise RuntimeError(f"Header logo/search box is not square: {(x0, y0, x1, y1)}")
+    return toolbar
+
+
+def compact_search(pid):
+    tap(pid, "#home-search-quick", "#home-fab")
+    wait_for(pid, "#home-search-compact-input", "#home-search-compact-scope", "#home-search-compact-close")
+    # No tap into TextInput: native input must already be focused by opening the pill.
+    shell("input", "text", CHILD)
+    wait_for(pid, "搜索结果 (0)", "#home-search-compact-input")
+    tap(pid, "#home-search-compact-scope")
+    tap(pid, "#home-search-scope-content", "#home-search-scope-name")
+    wait_for(pid, "搜索结果 (1)", "#home-open-0", "#home-search-compact-input")
+    screenshot("11a-scrolled-content-query")
+    tap(pid, "#home-search-compact-clear")
+    wait_for(pid, "最近导图 (13)")
+    tap(pid, "#home-search-compact-close")
+    wait_for(pid, "#home-header", absent=("#home-search-compact-input", "#home-search-compact-close"))
+
+
+def glass_pixels(pid):
+    # Change cards and text beneath the fixed polymer while keeping the actual
+    # native chrome, orientation, locale and theme fixed. Large cards present
+    # much stronger contrast (white mind-map backgrounds on the dark library).
+    shell("cmd", "uimode", "night", "yes")
+    try:
+        wait_for(pid, "#home-view", "最近导图 (13)")
+        choose_library_layout(pid, "large", current="list")
+        shell("input", "swipe", "490", "1740", "490", "920", "650")
+        wait_for(pid, "#home-fab", "#home-search-quick")
+        fixed = check_header_geometry(pid, quick=True)
+        x0, y0, x1, y1 = fixed
+        # Leave the translucent antialias/shadow fringe outside the ROI; changes
+        # outside the fixed pill therefore cannot pass this assertion.
+        pad = max(2, (y1 - y0) // 5)
+        roi = [str(v) for v in (x0 + pad, y0 + pad, x1 - pad, y1 - pad)]
+        shell("dumpsys", "gfxinfo", APP, "reset")
+        probes = []
+        for n, distance in enumerate((0, 95, 140, 210, 145)):
+            if distance:
+                shell("input", "swipe", "490", "1420", "490", str(1420 - distance), "580")
+            if view_bounds(xml_dump(), "home-header-tools") != fixed:
+                raise RuntimeError("Can only compare glass pixels in a stationary header")
+            name = f"11b-glass-motion-{n}"
+            screenshot(name)
+            probes.append(OUT / f"{name}.png")
+            if n == 0:
+                # A stationary pair measures render noise; not evidence of motion.
+                screenshot("11b-glass-static")
+        def compare(previous, following):
+            raw = subprocess.check_output(["node", "scripts/mobile/compare_glass.mjs",
+                                           str(previous), str(following), *roi], text=True, timeout=12)
+            return json.loads(raw)
+        static = compare(probes[0], OUT / "11b-glass-static.png")
+        evidence = [compare(a, b) for a, b in zip(probes, probes[1:])]
+        with (OUT / "diagnostics.txt").open("a") as stream:
+            print("Stationary glass ROI:", json.dumps(static), file=stream)
+            print("Real moving glass ROI (adjacent frames):", json.dumps(evidence), file=stream)
+            # Gfxinfo on SwiftShader is diagnostic only, not a device frame-time gate.
+            stats = shell("dumpsys", "gfxinfo", APP)
+            pattern = r"^(?:Total frames rendered|Janky frames(?: \([^)]+\))?|(?:50|90|95|99)th percentile): [0-9.]+[^\r\n]*$"
+            for line in re.findall(pattern, stats, re.MULTILINE):
+                print(line, file=stream)
+        if not any(frame["fraction"] >= 0.04 and frame["meanDelta"] >= max(0.5, static["meanDelta"] + 0.25)
+                   for frame in evidence):
+            raise RuntimeError(f"Scrolled map pixels did not measurably affect the fixed glass interior: {evidence}")
+    finally:
+        shell("cmd", "uimode", "night", "no")
+    for _ in range(4):
+        shell("input", "swipe", "490", "600", "490", "2080", "280")
+    wait_for(pid, "#home-view", "最近导图 (13)")
+    choose_library_layout(pid, "list", current="large")
+
+
 def library_gestures(pid):
     # Add enough synthetic local list items after restart assertions to scroll
     # the toolbar right out. Never open cloud, provider, or external links.
@@ -327,8 +444,10 @@ def library_gestures(pid):
         tap(pid, "#prompt-done")
         tap(pid, "#editor-back", "已保存到本机")
     wait_for(pid, "#home-count", "最近导图 (13)", "#home-search")
+    check_header_geometry(pid, quick=False)
     shell("input", "swipe", "490", "1900", "490", "640", "520")
     x, y = wait_for(pid, "#home-fab", "#home-header", absent=("#home-fab-import", "#home-fab-new"))
+    check_header_geometry(pid, quick=True)
     screenshot("11-frosted-scrolled-library", dark=False)
     # Drag and release. A native tap at the original dock then expands the two
     # actions. If the swipe itself generated a tap the absence check fails.
@@ -339,10 +458,13 @@ def library_gestures(pid):
     screenshot("12-floating-library-actions", dark=False)
     shell("input", "keyevent", "KEYCODE_BACK")
     wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new"))
+    compact_search(pid)
     # Two scroll distances guarantee return from the fling tail even at large fonts.
     for _ in range(3):
         shell("input", "swipe", "490", "600", "490", "2080", "320")
     wait_for(pid, "#home-import", "#home-new", "#home-search", "#home-view", absent=("#home-fab",))
+    check_header_geometry(pid, quick=False)
+    glass_pixels(pid)
 
 
 def exercise(reopen):
@@ -365,8 +487,9 @@ def exercise(reopen):
         else:
             appearance(pid)
             animated_panels(pid)
-            tap(pid, "#home-view", "切换到宫格视图")
-            tap(pid, "#home-new", "切换到列表视图")
+            account_page(pid)
+            choose_library_layout(pid, "grid", current="list")
+            tap(pid, "#home-new")
             tap(pid, "#new-ai", "AI 生成导图", "#new-blank", "#new-template-mindmap", "从模板开始")
             signed_out_ai(pid)
             tap(pid, "#home-new")
