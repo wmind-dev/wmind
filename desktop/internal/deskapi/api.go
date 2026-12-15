@@ -145,6 +145,7 @@ func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /desktop/status", a.status)
 	mux.HandleFunc("POST /desktop/cloud/connect", a.connect)
+	mux.HandleFunc("POST /desktop/cloud/oauth/{action}", a.oauth)
 	mux.HandleFunc("POST /desktop/cloud/disconnect", a.disconnect)
 	if deps.Eval != nil {
 		mux.HandleFunc("POST /desktop/debug/eval", a.evalJS)
@@ -236,6 +237,8 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 type api struct {
 	deps         Deps
 	connectionMu sync.Mutex
+	pairing      *cloud.OAuthAttempt
+	pairingTimer *time.Timer
 	// pending 是等待两步验证码的登录（内存里，5 分钟后作废）。
 	mu      sync.Mutex
 	pending *pendingTwoFactor
@@ -361,6 +364,7 @@ type connectRequest struct {
 func (a *api) connect(w http.ResponseWriter, r *http.Request) {
 	a.connectionMu.Lock()
 	defer a.connectionMu.Unlock()
+	a.pairing = nil
 	a.mu.Lock()
 	a.pending = nil
 	a.mu.Unlock()
@@ -441,6 +445,7 @@ func (a *api) log() *slog.Logger {
 func (a *api) disconnect(w http.ResponseWriter, r *http.Request) {
 	a.connectionMu.Lock()
 	defer a.connectionMu.Unlock()
+	a.pairing = nil
 	a.mu.Lock()
 	a.pending = nil
 	a.mu.Unlock()

@@ -1,3 +1,4 @@
+import { DesktopOAuth } from './desktop-oauth';
 /**
  * 账户弹窗（仅桌面端）。
  *
@@ -271,6 +272,7 @@ export function AccountDialog({ open, onClose }: { open: boolean; onClose: () =>
             autoComplete="current-password"
             required
           />
+          {open && <DesktopOAuth key={serverUrl} serverUrl={serverUrl} connected={() => { toast.success(t('desktop.cloud.connectSuccess')); setPassword(''); onClose(); refresh(); syncAfterConnect(); }} />}
         </form>
       )}
     </Modal>

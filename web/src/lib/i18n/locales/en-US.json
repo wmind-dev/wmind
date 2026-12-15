@@ -87,6 +87,16 @@
     "restoredReload": "The server version was restored. Reload or resolve local changes before continuing.",
     "readOnly": "Read-only historical snapshot. Pan, zoom and folding here do not edit the map."
   },
+  "desktopOAuth": {
+    "check": "Check browser sign-in options",
+    "none": "This server has no compatible browser sign-in options.",
+    "pair": "Enter this code on the server page in your system browser. The code expires after five minutes.",
+    "browser": "Open system browser",
+    "finish": "Check or finish sign-in",
+    "wait": "Still waiting for browser confirmation.",
+    "failed": "Browser sign-in could not finish. Check the server or retry.",
+    "continue": "Continue with {{provider}}"
+  },
   "ai": {
     "title": "Generate with AI",
     "settingsTab": "AI",

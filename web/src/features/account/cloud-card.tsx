@@ -1,3 +1,4 @@
+import { DesktopOAuth } from './desktop-oauth';
 /**
  * 云端连接卡片（仅桌面端）。
  *
@@ -153,6 +154,7 @@ export function CloudCard() {
             autoComplete="current-password"
             required
           />
+          <DesktopOAuth key={serverUrl} serverUrl={serverUrl} connected={refreshAll} />
           <Button
             type="submit"
             loading={connect.isPending}

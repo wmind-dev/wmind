@@ -379,3 +379,9 @@ export function fetchUpdateProgress(): Promise<UpdateProgress> {
 export function relaunchApp(): Promise<{ relaunching: boolean }> {
   return desktopRequest('/desktop/updates/relaunch', { method: 'POST' });
 }
+
+export type DesktopOAuthProvider = 'google' | 'linuxdo';
+export function desktopOAuth<T>(action: 'providers' | 'start' | 'open' | 'finish' | 'cancel',
+  input: { serverUrl?: string; provider?: DesktopOAuthProvider; code?: string } = {}) {
+  return desktopRequest<T>('/desktop/cloud/oauth/' + action, { method: 'POST', body: JSON.stringify(input) });
+}
