@@ -84,8 +84,9 @@ function MapPreview({ entry, visible, width, height, cache, preview, icon, full 
   const placeholder = icon ?? (visible && !settled
     ? <BrandingLoader size="inline" decorative />
     : <BrandingMark size="inline" />);
-  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[styles.preview, !icon && !full && { width, flexShrink: 0 }, { height, backgroundColor: colors.field, justifyContent: 'center', alignItems: 'center' }]}>
+  return <View nativeID="wmind-glass-card-preview" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[styles.preview, !icon && !full && { width, flexShrink: 0 }, { height, backgroundColor: image ? image.background : colors.field,
+      justifyContent: 'center', alignItems: 'center' }]}>
     {image ? <PreviewImage image={image} width={width} height={height} padding={full ? 12 : icon ? 8 : 4} /> : placeholder}
   </View>;
 }
@@ -312,7 +313,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     const tile = <View style={[styles.tile, { backgroundColor: colors.tint }]}>
       <Feather name={item.sheets > 1 ? 'layers' : 'file-text'} size={22} color={colors.accent} />
     </View>;
-    return <View key={item.key} style={[cards ? styles.card : [s.row, styles.file], { backgroundColor: colors.card }]}>
+    return <View key={item.key} nativeID="wmind-glass-card" style={[cards ? styles.card : [s.row, styles.file], { backgroundColor: colors.card }]}>
       <Pressable testID={'home-open-' + index} accessibilityRole="button" accessibilityHint={t.hold}
         onPress={() => { if (!holding.current) open(item.key); }}
         onLongPress={() => showMenu(item)} delayLongPress={450}
@@ -324,7 +325,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
         {cards ? <MapPreview entry={item} visible={inVisibleRow} width={previewWidth} height={previewHeight}
           cache={cache} preview={preview} icon={grid ? tile : undefined} full={large} /> : <MapPreview entry={item} visible={inVisibleRow}
           width={narrow ? 46 : 58} height={38} cache={cache} preview={preview} />}
-        <View style={[!cards && { flex: 1 }, { gap: 3 }]}>
+        <View nativeID="wmind-glass-card-copy" style={[!cards && { flex: 1 }, { gap: 3 }]}>
           <Text numberOfLines={cards ? 2 : 1} style={s.body}>{item.title}</Text>
           <Text style={s.small}>{detail}{!cards && ' · ' + date}</Text>
           {cards && <Text style={s.small}>{date}</Text>}
