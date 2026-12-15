@@ -1,3 +1,4 @@
+import type { InlineGuard } from './ai/settingsInline';
 import { createContext, type ReactNode, type ComponentRef, type Ref, useContext, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import type { WmindDocument } from '@/editor/model/types';
 import { AppState, Text, type View } from 'react-native';
@@ -139,13 +140,14 @@ export function CloudScreen({ route, navigate }: { route: CloudRoute; navigate: 
 export function useSaveAIDocument() { return useContext(Context).saveAI; }
 
 // Render a single modal, including the normal HTTPS login / 2FA flow when signed out.
-export function CloudAI(props: AIEntry & { close: () => void }) {
+export function CloudAI(props: AIEntry & { close: () => void; inlineGuard?: InlineGuard }) {
   const { sheet, ready } = useContext(Context);
   const { lang, s } = useUI();
   const t = cloudStrings[lang];
-  if (!sheet) return <Panel title={t[props.aiEntry]} close={props.close}>
-    <Text style={s.body}>{ready ? t.secure : t.working}</Text>
-  </Panel>;
+  if (!sheet) {
+    const pending = <Text style={s.body}>{ready ? t.secure : t.working}</Text>;
+    return props.inlineGuard ? pending : <Panel title={t[props.aiEntry]} close={props.close}>{pending}</Panel>;
+  }
   return <CloudSheet key={sheet.client.generation} {...sheet} {...props} />;
 }
 

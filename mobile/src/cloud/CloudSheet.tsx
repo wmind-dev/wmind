@@ -1,3 +1,4 @@
+import type { InlineGuard } from '../ai/settingsInline';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, Keyboard, Linking, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -24,6 +25,7 @@ type Page = 'account' | 'recent' | 'sync' | 'maps' | 'devices' | 'links' | 'newL
 export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocument) => boolean };
 type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
+  inlineGuard?: InlineGuard;
   automatic: AutoState; syncNow: () => void;
   openSharePage?: (entry: Entry) => void; standalone?: 'share' | 'account';
 };
@@ -45,7 +47,7 @@ function Line({ icon, label, detail, action, danger, disabled, testID }: {
   </Pressable>;
 }
 
-export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow, openSharePage, standalone }: Props) {
+export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow, openSharePage, standalone, inlineGuard }: Props) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
   const hint = client.loginHint();
@@ -76,6 +78,11 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const [success, setSuccess] = useState<TextKey>();
   const [busy, setBusy] = useState<'request' | 'account'>();
   const lock = useRef(false);
+  useEffect(() => {
+    if (!inlineGuard) return;
+    inlineGuard.current = () => !lock.current;
+    return () => { inlineGuard.current = null; client.cancelVerification(); };
+  }, [inlineGuard, client]);
   const user = client.identity();
   const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
   const date = (time: string | number) => new Date(time).toLocaleString(locale);
@@ -556,6 +563,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     return () => listener.remove();
   }, [standalone]);
   const body = <>
+    {inlineGuard && !user && <Text accessibilityRole="header" style={s.h2}>{t.connect}</Text>}
     {user && standalone !== 'share' && <View style={[s.row, { gap: 8 }]}>
       {!standalone && page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>
@@ -579,6 +587,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       {busy === 'request' && <Line label={t.stop} icon="x-circle" action={() => client.cancelRequests()} />}
     </> : renderPanel()}
   </>;
+  if (inlineGuard) return body;
   if (standalone === 'account') return <CloudPageFrame id="cloud-account-page" back={screenBack}
     title={!user || page === 'account' ? t.mine : t[page]}>{body}</CloudPageFrame>;
   if (standalone === 'share') return <CloudPageFrame id="cloud-share-page" back={screenBack}
