@@ -1,4 +1,26 @@
 {
+  "editorAssistant": {
+    "title": "AI assistant",
+    "privacy": "Sending shares only topic text and structure for the current canvas or selection. Server chat history can be audited by administrators.",
+    "selection": "Context: selected branches",
+    "canvas": "Context: current canvas",
+    "history": "History",
+    "new": "New conversation",
+    "empty": "No conversations here yet.",
+    "more": "Load more",
+    "you": "You",
+    "delete": "Confirm branch deletion",
+    "confirm": "Apply batch",
+    "cancel": "Cancel",
+    "edit": "Edit the map (off: read-only chat)",
+    "message": "Message for the assistant",
+    "send": "Send",
+    "failed": "The request did not finish. Check sign-in, server configuration and map sync before retrying.",
+    "stale": "The map, selection or account changed. No edit was applied.",
+    "changed": "Map edited. Undo in the editor if needed.",
+    "markFailed": "Map edited, but the history could not be updated.",
+    "readOnly": "This history cannot be continued."
+  },
   "ai": {
     "title": "Generate with AI",
     "settingsTab": "AI",

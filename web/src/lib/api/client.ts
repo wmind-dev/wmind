@@ -42,6 +42,8 @@ function endSession(generation: number) {
   onUnauthorized?.();
 }
 
+export function getSessionGeneration() { return sessionGeneration; }
+
 export function getAccessToken() {
   return accessToken;
 }

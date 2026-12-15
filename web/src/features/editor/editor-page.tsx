@@ -1,3 +1,4 @@
+import { EditorAssistant } from './assistant';
 import { createDiagramExample } from './diagram-examples';
 import { isBubbleSheet } from '@/editor/model/bubble';
 import { Section } from './panel/controls';
@@ -318,6 +319,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSearchFocusRef = useRef<{ sheetId: string; match: SheetSearchMatch } | null>(null);
   const initialFindHandledRef = useRef<string | null>(null);
+  const [assistantOpen, showAssistant] = useState(false);
   const [preview, setPreview] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const location = useLocation();
@@ -1347,12 +1349,15 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
             </ToolbarButton>
           </div>
 
-          {(!preview && config.userTemplateEnabled) || config.shareEnabled || config.exportEnabled ? (
+          {(!preview && (enabled || config.userTemplateEnabled)) || config.shareEnabled || config.exportEnabled ? (
             <div role="group" aria-label={t('editor.toolbar.actions')} className="flex shrink-0 items-center gap-0.5 border-l border-border/80 pl-2">
               {/*
                 「另存为模板」只在允许用户模板时出现。它是把当前导图复制一份存起来，
                 属于写操作；站点关掉用户模板后还留一个必然 403 的按钮没有意义。
               */}
+              {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} onClick={() => showAssistant(true)}>
+                <Icon name="sparkles" className="size-4" />
+              </ToolbarButton>}
               {!preview && config.userTemplateEnabled ? (
                 <ToolbarButton variant="ghost" size="icon" aria-label={t('templates.saveAs')} onClick={() => setSaveTemplateOpen(true)}>
                   <Icon name="save" className="size-4" />
@@ -1733,6 +1738,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         分享对话框不按需加载：它只有几个表单控件，比一次动态 import 的
         往返还轻。导出对话框不同，它带着字体分片与栅格化，必须懒加载。
       */}
+      {assistantOpen && <EditorAssistant uid={uid} close={() => showAssistant(false)} />}
       <ShareDialog open={shareOpen} mapUid={uid} mapTitle={doc.title} onClose={() => setShareOpen(false)} />
       <SaveTemplateDialog
         open={saveTemplateOpen}

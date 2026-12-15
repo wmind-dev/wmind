@@ -1,4 +1,26 @@
 {
+  "editorAssistant": {
+    "title": "AI 助手",
+    "privacy": "发送仅共享当前画布或所选主题的文本和结构；管理员可以审计服务端历史。",
+    "selection": "范围：所选分支",
+    "canvas": "范围：当前画布",
+    "history": "历史记录",
+    "new": "新对话",
+    "empty": "此处暂无历史对话。",
+    "more": "加载更多",
+    "you": "你",
+    "delete": "确认删除分支",
+    "confirm": "应用整批修改",
+    "cancel": "取消",
+    "edit": "编辑导图（关闭时仅问答）",
+    "message": "给助手的消息",
+    "send": "发送",
+    "failed": "请求未完成，请检查登录、服务配置或导图同步状态。",
+    "stale": "导图、选区或账号已变更，未执行旧修改。",
+    "changed": "已修改导图，可在编辑器撤销。",
+    "markFailed": "导图已修改，但历史状态未能回写。",
+    "readOnly": "此历史会话不可继续。"
+  },
   "ai": {
     "title": "AI生成",
     "settingsTab": "AI",

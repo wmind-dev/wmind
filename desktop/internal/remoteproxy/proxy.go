@@ -35,7 +35,7 @@ const Prefix = "/desktop/remote-api/"
 const AIScopeHeader = "X-Wmind-AI-Scope"
 
 func IsAIPath(path string) bool {
-	return path == "/api/v1/ai/generate" || path == "/api/v1/admin/ai"
+	return path == "/api/v1/ai/generate" || path == "/api/v1/admin/ai" || path == "/api/v1/ai/sessions" || strings.HasPrefix(path, "/api/v1/ai/sessions/")
 }
 
 var errRequestTooLarge = errors.New("remote request body too large")
