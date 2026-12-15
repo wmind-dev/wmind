@@ -1,6 +1,6 @@
-import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
+import { createContext, type ReactNode, type ComponentRef, type Ref, useContext, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import type { WmindDocument } from '@/editor/model/types';
-import { AppState, Text } from 'react-native';
+import { AppState, Text, type View } from 'react-native';
 import { Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import type { Entry, Library } from './library';
 import { CloudError, object } from './cloud/client';
@@ -11,16 +11,17 @@ import { cloudStrings } from './cloudStrings';
 import { MyShares } from './cloud/MyShares';
 import { shareText } from './cloud/shareText';
 import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
-import { shareRouteCurrent, type ShareRoute } from './cloud/route';
+import { resumeAccountSync, returnFromShares, shareRouteCurrent, type CloudRoute } from './cloud/route';
+import { CloudPageFrame } from './cloud/CloudPageFrame';
 
 type Sheet = Pick<Props, 'library' | 'refresh'> & {
   client: ReturnType<typeof nativeClient>; sync: Sync; automatic: AutoState; syncNow: () => void;
 };
-type Context = { saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
+type Context = { go?: (route: CloudRoute) => void; openAccount?: () => void; saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
-type Props = { library: Library; refresh: () => void; children: ReactNode; openShare: (route: ShareRoute) => void };
+type Props = { library: Library; refresh: () => void; children: ReactNode; go: (route: CloudRoute) => void };
 
-export function CloudProvider({ library, refresh, children, openShare }: Props) {
+export function CloudProvider({ library, refresh, children, go }: Props) {
   const [, redraw] = useReducer(n => n + 1, 0);
   const [client] = useState(() => nativeClient(redraw));
   const [sync, setSync] = useState<Sync>();
@@ -81,35 +82,58 @@ export function CloudProvider({ library, refresh, children, openShare }: Props) 
     void initialize().then(() => setRequest({ entry })).catch(e =>
       GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
   }
+  function openAccount() {
+    if (pending) return;
+    go({ kind: 'account' });
+    if (!sync) void initialize().catch(e =>
+      GlassAlert.alert(t.account, e instanceof CloudError ? t[e.code] : t.saveFailed));
+  }
   const sheet = sync && { library, client, sync, automatic, syncNow: () => runner.current?.retry(),
     refresh: () => { refresh(); redraw(); } };
   const saveAI = (doc: WmindDocument) => {
     library.insert(doc);
     try { refresh(); } catch { /* A successful insert must not be retried as a failed save. */ }
   };
-  return <Context.Provider value={{ open, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
+  return <Context.Provider value={{ open, openAccount, go, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
     {request && sheet && <CloudSheet key={client.generation} {...sheet} initial={request.entry}
       openSharePage={entry => {
         if (generation === undefined || !client.isCurrent(generation)) return;
         setRequest(undefined);
-        openShare({ kind: 'share', entry, generation });
+        go({ kind: 'share', entry, generation, from: 'sync' });
       }} close={() => setRequest(undefined)} />}
   </Context.Provider>;
 }
 
-export function CloudShareScreen({ route, close }: { route: ShareRoute; close: () => void }) {
-  const { sheet, open } = useContext(Context);
+export function CloudScreen({ route, navigate }: { route: CloudRoute; navigate: (next: CloudRoute | 'home') => void }) {
+  const { sheet, open, ready } = useContext(Context);
+  const { lang, s } = useUI();
+  const t = cloudStrings[lang];
   const generation = sheet?.client.identity() ? sheet.client.generation : undefined;
-  const valid = shareRouteCurrent(route, generation);
-  const stale = useEffectEvent(close);
-  useEffect(() => { if (!valid) stale(); }, [valid]);
-  if (!sheet || !valid) return null;
-  return <CloudSheet key={route.generation + ':' + route.entry.key} {...sheet} standalone="share" initial={route.entry}
-    close={() => {
-      close();
-      if (sheet.client.isCurrent(route.generation)) open(route.entry);
-    }} />;
+  const stale = route.kind === 'share' && !shareRouteCurrent(route, generation);
+  function closeShares() {
+    if (route.kind !== 'share') return;
+    const actual = sheet?.client.identity() ? sheet.client.generation : undefined;
+    const next = returnFromShares(route, actual);
+    navigate(next.page);
+    if (next.sync) open(next.sync);
+  }
+  const leaveStale = useEffectEvent(closeShares);
+  useEffect(() => { if (stale) leaveStale(); }, [stale]);
+  if (stale) return null;
+  if (route.kind === 'account') {
+    if (!sheet) return <CloudPageFrame id="cloud-account-page" title={t.mine} back={() => navigate('home')}>
+      <Text style={s.body}>{ready ? t.secure : t.working}</Text>
+    </CloudPageFrame>;
+    return <CloudSheet key={'account:' + sheet.client.generation} {...sheet} standalone="account"
+      initial={resumeAccountSync(route, generation)} close={() => navigate('home')} openSharePage={entry => {
+        if (generation !== undefined && sheet.client.isCurrent(generation))
+          navigate({ kind: 'share', entry, generation, from: 'account' });
+      }} />;
+  }
+  if (!sheet) return null;
+  return <CloudSheet key={'share:' + route.generation + ':' + route.entry.key} {...sheet} standalone="share"
+    initial={route.entry} close={closeShares} />;
 }
 
 export function useSaveAIDocument() { return useContext(Context).saveAI; }
@@ -137,11 +161,11 @@ export function MySharesButton({ openMap }: { openMap: (key: string) => void }) 
   </>;
 }
 
-export function AccountButton() {
-  const { open, signedIn, ready } = useContext(Context);
+export function AccountButton({ trigger }: { trigger?: Ref<ComponentRef<typeof View>> }) {
+  const { openAccount, signedIn, ready } = useContext(Context);
   const { lang, colors } = useUI();
-  return <Button testID="cloud-account" label={cloudStrings[lang].account} icon={signedIn ? 'user-check' : 'user'}
-    color={signedIn ? colors.accent : colors.ink} disabled={!ready} action={() => open()} />;
+  return <Button buttonRef={trigger} testID="cloud-account" label={cloudStrings[lang].mine} icon={signedIn ? 'user-check' : 'user'}
+    color={signedIn ? colors.accent : colors.ink} disabled={!ready} action={() => openAccount?.()} />;
 }
 const icons: Record<Status, Icon> = {
   unbound: 'cloud', other: 'lock', synced: 'check-circle', pending: 'upload-cloud', modified: 'refresh-cw', conflict: 'alert-triangle', removedRemote: 'archive',

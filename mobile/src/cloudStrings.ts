@@ -1,7 +1,7 @@
 import type { ErrorCode } from './cloud/client';
 
 const zh = {
-  account: '云端账号', connect: '连接自托管服务', server: '服务器地址（https://…）', user: '用户名或邮箱',
+  mine: '我的', account: '云端账号', connect: '连接自托管服务', server: '服务器地址（https://…）', user: '用户名或邮箱',
   pass: '登录密码', code: '动态验证码或恢复码', verify: '验证并登录', back: '返回', cancel: '取消',
   rememberPassword: '记住密码', savedPassword: '密码已保存，输入可替换', rememberHint: '密码保存在本机安全存储中，退出登录后仍保留。请勿在共用设备上开启。',
   forgetPassword: '忘记已保存的密码', dropHint: '不会退出当前登录。', forgetLogin: '清除登录信息',
@@ -52,7 +52,7 @@ const zh = {
 } satisfies Record<ErrorCode, string> & Record<string, string>;
 
 const en: Record<keyof typeof zh, string> = {
-  account: 'Cloud account', connect: 'Connect to your server', server: 'Server URL (https://…)', user: 'Username or email',
+  mine: 'My account', account: 'Cloud account', connect: 'Connect to your server', server: 'Server URL (https://…)', user: 'Username or email',
   pass: 'Password', code: 'Authenticator or recovery code', verify: 'Verify and sign in', back: 'Back', cancel: 'Cancel',
   rememberPassword: 'Remember password', savedPassword: 'Password saved. Type to replace.',
   rememberHint: 'The password stays in secure storage on this device after sign-out. Avoid this on shared devices.',

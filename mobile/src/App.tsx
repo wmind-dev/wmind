@@ -5,8 +5,8 @@ import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { AccountButton, CloudProvider, CloudShareScreen, SynchronizationButton } from './Cloud';
-import type { ShareRoute } from './cloud/route';
+import { AccountButton, CloudProvider, CloudScreen, SynchronizationButton } from './Cloud';
+import type { CloudRoute } from './cloud/route';
 import { LibraryScreen } from './Library';
 import { AboutScreen, SettingsButton, SettingsScreen, useAppUpdate } from './UpdateChip';
 import { Editor } from './Editor';
@@ -25,15 +25,18 @@ function Workspace() {
   const t = strings[lang];
   const updates = useAppUpdate();
   const window = useWindowDimensions();
-  const [page, setPage] = useState<'home' | 'settings' | 'about' | ShareRoute>('home');
+  const [page, setPage] = useState<'home' | 'settings' | 'about' | CloudRoute>('home');
   const priorPage = useRef(page);
   const settingsTrigger = useRef<ComponentRef<typeof View>>(null);
+  const accountTrigger = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    const returning = page === 'home' && (priorPage.current === 'settings' || priorPage.current === 'about');
+    const previous = priorPage.current;
     priorPage.current = page;
-    if (!returning) return;
+    if (page !== 'home' || previous === 'home') return;
+    const ref = typeof previous === 'object' ? previous.kind === 'account' ? accountTrigger : undefined : settingsTrigger;
+    if (!ref) return;
     const frame = requestAnimationFrame(() => {
-      if (settingsTrigger.current) AccessibilityInfo.sendAccessibilityEvent(settingsTrigger.current, 'focus');
+      if (ref.current) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
     });
     return () => cancelAnimationFrame(frame);
   }, [page]);
@@ -96,7 +99,7 @@ function Workspace() {
   const onBack = useEffectEvent(() => {
     if (page === 'about') { setPage('settings'); return true; }
     if (page === 'settings') { setPage('home'); return true; }
-    if (typeof page === 'object') return false; // The active cloud screen handles its own inner route.
+    if (typeof page === 'object') { setPage('home'); return true; } // Fallback if the child is not initialized.
     return back();
   });
   const onOpen = useEffectEvent(load);
@@ -132,7 +135,7 @@ function Workspace() {
     });
   }
 
-  return <CloudProvider library={library} refresh={() => refresh(library.list())} openShare={setPage}>
+  return <CloudProvider library={library} refresh={() => refresh(library.list())} go={setPage}>
     <SafeAreaView style={s.page} edges={session ? undefined : ['left', 'right', 'bottom']}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
         : <View collapsable={false} style={[s.page, page !== 'home' && {
@@ -141,7 +144,7 @@ function Workspace() {
           opacity: 0, transform: [{ translateX: -2 * window.width }],
         }]} pointerEvents={page === 'home' ? 'auto' : 'none'}
           accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
-          <LibraryScreen active={page === 'home'} account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
+          <LibraryScreen active={page === 'home'} account={<AccountButton trigger={accountTrigger} />} sync={entry => <SynchronizationButton entry={entry} />}
             update={<SettingsButton trigger={settingsTrigger} update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview} searchContent={library.searchContent}
             create={create}
             open={open}
@@ -157,7 +160,7 @@ function Workspace() {
         </View>}
       {!session && page !== 'home' && <View style={{ position: 'absolute', inset: 0 }}>
         <SafeAreaView style={s.page} edges={['top']}>
-          {typeof page === 'object' ? <CloudShareScreen route={page} close={() => setPage('home')} />
+          {typeof page === 'object' ? <CloudScreen route={page} navigate={setPage} />
             : page === 'about' ? <AboutScreen back={() => setPage('settings')} />
             : <SettingsScreen {...updates} back={() => setPage('home')} about={() => setPage('about')} />}
         </SafeAreaView>

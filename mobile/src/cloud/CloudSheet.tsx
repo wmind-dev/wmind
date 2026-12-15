@@ -25,7 +25,7 @@ export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocume
 type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
   automatic: AutoState; syncNow: () => void;
-  openSharePage?: (entry: Entry) => void; standalone?: 'share';
+  openSharePage?: (entry: Entry) => void; standalone?: 'share' | 'account';
 };
 type TextKey = keyof typeof cloudStrings.en;
 
@@ -56,6 +56,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const saved = useSaved && rememberPassword && hint?.hasPassword && hint.server === server && hint.identifier === name;
   const [pass, setPass] = useState('');
   const [code, setCode] = useState('');
+  const [accountStack, setAccountStack] = useState<Page[]>(standalone === 'account' && initial ? ['account'] : []);
   const [page, setPage] = useState<Page>(standalone === 'share' ? 'links' : aiEntry ?? (initial ? 'sync' : 'account'));
   const [entry, setEntry] = useState(initial);
   const [conflict, setConflict] = useState<Conflict>();
@@ -79,7 +80,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
   const date = (time: string | number) => new Date(time).toLocaleString(locale);
   const clearMessages = () => { setError(undefined); setSuccess(undefined); };
-  function navigate(to: Page) {
+  function navigate(to: Page, record = true) {
+    if (standalone === 'account' && record && page !== to) setAccountStack(stack => [...stack, page]);
     clearMessages();
     setConflict(undefined);
     setSettings({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
@@ -101,7 +103,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       if (e instanceof CloudError && e.code === 'changed') setConflict(undefined);
       if (!client.identity()) {
         // Do not render cached data from a previous account after remote revocation.
-        setPage(aiEntry ?? 'account'); setEntry(undefined); setSessions([]); setShares([]);
+        setPage(aiEntry ?? 'account'); setAccountStack([]); setEntry(undefined); setSessions([]); setShares([]);
         setItems([]); setDeleted([]); setFactor(undefined); setPrompt(''); setPreview(undefined);
         setSettings(value => ({ ...value, password: '' }));
       }
@@ -117,8 +119,10 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   }
   function confirm(title: string, text: string, action: () => void, destructive = false) {
     Keyboard.dismiss();
+    const generation = client.generation;
     GlassAlert.alert(title, text, [{ text: t.cancel, style: 'cancel' },
-      { text: title, onPress: action, style: destructive ? 'destructive' : 'default' }]);
+      { text: title, onPress: () => { if (client.generation === generation) action(); },
+        style: destructive ? 'destructive' : 'default' }]);
   }
   function card(children: ReactNode, id?: string) {
     return <View key={id} style={[s.card, { gap: 6 }]}>{children}</View>;
@@ -372,7 +376,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   function showSharePage(item: Entry) {
     if (!openSharePage) return;
     Keyboard.dismiss();
-    setLeavingFor(item);
+    if (standalone === 'account') openSharePage(item);
+    else setLeavingFor(item);
   }
   function mapPanel(snapshot: Entry) {
     const item = library.list().find(row => row.key === snapshot.key);
@@ -537,8 +542,11 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       return true;
     }
     if (lock.current) return true;
-    if (page === 'newLink') navigate('links');
-    else leave();
+    if (standalone === 'share' && page === 'newLink') navigate('links');
+    else if (standalone === 'account' && user && accountStack.length) {
+      navigate(accountStack[accountStack.length - 1], false);
+      setAccountStack(stack => stack.slice(0, -1));
+    } else leave();
     return true;
   }
   const onScreenBack = useEffectEvent(screenBack);
@@ -548,8 +556,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     return () => listener.remove();
   }, [standalone]);
   const body = <>
-    {user && !standalone && <View style={[s.row, { gap: 8 }]}>
-      {page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
+    {user && standalone !== 'share' && <View style={[s.row, { gap: 8 }]}>
+      {!standalone && page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>
         {page === 'sync' ? <Text numberOfLines={1} ellipsizeMode="middle"
           accessibilityLabel={user.username + ', ' + user.server} style={s.small}>
@@ -571,6 +579,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       {busy === 'request' && <Line label={t.stop} icon="x-circle" action={() => client.cancelRequests()} />}
     </> : renderPanel()}
   </>;
+  if (standalone === 'account') return <CloudPageFrame id="cloud-account-page" back={screenBack}
+    title={!user || page === 'account' ? t.mine : t[page]}>{body}</CloudPageFrame>;
   if (standalone === 'share') return <CloudPageFrame id="cloud-share-page" back={screenBack}
     title={page === 'newLink' ? t.newLink : t.links}>{body}</CloudPageFrame>;
   return <Panel compact={!!user && (page === 'account' || page === 'recent' || page === 'sync' && !conflict)}
