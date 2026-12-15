@@ -49,3 +49,7 @@ export const GlassAlert = createDialogQueue();
 export function panelScrolls(viewport: number, content: number, scale: number) {
   return viewport > 0 && (content - viewport) * Math.max(1, scale) >= 1;
 }
+
+export function panelAllowsNativeMaterial(shown: boolean, front?: { toast?: boolean }) {
+  return shown && (!front || front.toast === true);
+}

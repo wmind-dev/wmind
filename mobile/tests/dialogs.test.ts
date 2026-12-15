@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDialogQueue } from '../src/dialogs';
+import { createDialogQueue, panelAllowsNativeMaterial } from '../src/dialogs';
 import { layoutFor } from '../src/appearance';
 
 test('sheet owns the active confirmation; dismiss and double press never run destructive action', () => {
@@ -66,4 +66,20 @@ test('compact panels ignore pixel rounding but scroll genuine overflow after win
   assert.equal(panelScrolls(260, 400, 3), true);
   assert.equal(panelScrolls(720, 400, 3), false);
   assert.equal(panelScrolls(720, 850, 3), true);
+});
+
+test('a blocking alert owns the only native material; a toast does not take it over', () => {
+  const queue = createDialogQueue();
+  const host = Symbol();
+  const detach = queue.attach(host);
+  assert.equal(panelAllowsNativeMaterial(false, queue.current(host)), false);
+  queue.toast('Saved');
+  assert.equal(panelAllowsNativeMaterial(true, queue.current(host)), true);
+  queue.alert('Delete?', undefined, [], { cancelable: false });
+  const item = queue.current(host)!;
+  queue.choose(item);
+  assert.equal(panelAllowsNativeMaterial(true, queue.current(host)), false);
+  queue.choose(item, { text: 'Cancel', style: 'cancel' });
+  assert.equal(panelAllowsNativeMaterial(true, queue.current(host)), true);
+  detach();
 });

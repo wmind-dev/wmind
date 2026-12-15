@@ -7,7 +7,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { layoutFor, languageFor, palette, savedLanguage, saveLanguage, type Language, type LanguageMode } from './appearance';
 import { strings } from './strings';
 
-import { GlassAlert, panelScrolls } from './dialogs';
+import { ModalMaterial, nativeModalMaterial } from './ModalMaterial';
+import { GlassAlert, panelAllowsNativeMaterial, panelScrolls } from './dialogs';
 import { initialSheet, sheetFrames, sheetStep } from './sheetMotion';
 export { GlassAlert };
 export const useResponsive = () => layoutFor(useWindowDimensions());
@@ -189,6 +190,8 @@ export function Panel({ title, close, children, visible = true, onDismiss, compa
       translateY: progress.interpolate({ inputRange: [0, 1], outputRange: ranges.panel.translateY }),
     };
   }, [progress, height, windowHeight, bottom]);
+  const obstruction = useSyncExternalStore(GlassAlert.subscribe, () => GlassAlert.current(host));
+  const glass = nativeModalMaterial(panelAllowsNativeMaterial(nativeShown, obstruction), colors.glass === colors.card);
   if (phase === 'hidden') return null;
   return <Modal transparent visible={phase !== 'detaching'} animationType="none" onShow={() => shown(true)}
     onDismiss={detached} onRequestClose={dismiss}>
@@ -204,9 +207,11 @@ export function Panel({ title, close, children, visible = true, onDismiss, compa
           <Animated.View testID="panel-sheet" accessibilityViewIsModal onAccessibilityEscape={dismiss}
             onLayout={event => setHeight(event.nativeEvent.layout.height)}
             style={[s.glass, { alignSelf: 'center', width: '100%', maxWidth: 660, maxHeight: '90%',
+              backgroundColor: glass ? 'transparent' : colors.glass,
               borderRadius: 28, paddingHorizontal: 18, paddingBottom: 10,
               transform: [{ translateY: frames.translateY }],
             }]}>
+            <ModalMaterial native={glass} />
             <View style={[s.row, { marginVertical: compact ? 4 : 8 }]}>
               <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
               {headerAction}
@@ -272,6 +277,7 @@ function DialogHost({ id, children }: { id?: symbol; children: ReactNode }) {
   useEffect(() => { if (id) return GlassAlert.attach(id); }, [id]);
   const item = useSyncExternalStore(GlassAlert.subscribe, () => GlassAlert.current(id));
   const blocking = !!item && !item.toast;
+  const glass = nativeModalMaterial(blocking, colors.glass === colors.card);
   useEffect(() => {
     if (!item) return;
     if (item.toast) {
@@ -291,14 +297,16 @@ function DialogHost({ id, children }: { id?: symbol; children: ReactNode }) {
       importantForAccessibility={blocking ? 'no-hide-descendants' : 'auto'}>{children}</View>
     {item && (item.toast
       ? <View pointerEvents="none" style={[s.glass, { position: 'absolute', bottom: inset.bottom + 24,
-          alignSelf: 'center', maxWidth: '90%', paddingVertical: 12, paddingHorizontal: 20 }]}>
+          alignSelf: 'center', maxWidth: '90%', backgroundColor: colors.card, paddingVertical: 12, paddingHorizontal: 20 }]}>
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.body}>{item.title}</Text>
         </View>
       : <View accessibilityViewIsModal onAccessibilityEscape={dismiss}
           style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.veil,
             paddingTop: inset.top + 10, paddingBottom: inset.bottom + 10, paddingLeft: inset.left + 16, paddingRight: inset.right + 16 }]}>
           <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
-          <View style={[s.glass, { width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28, backgroundColor: colors.card }]}>
+          <View style={[s.glass, { width: '100%', maxWidth: 420, maxHeight: '100%', borderRadius: 28,
+              backgroundColor: glass ? 'transparent' : colors.glass }]}>
+            <ModalMaterial native={glass} />
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 10 }}>
               <Text ref={title} accessibilityRole="header" style={[s.h2, { textAlign: 'center' }]}>{item.title}</Text>
               {item.message ? <Text style={[s.body, { textAlign: 'center', marginBottom: 8 }]}>{item.message}</Text> : null}
