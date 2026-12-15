@@ -12,6 +12,8 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 try {
   const page = await browser.newPage({ locale: 'en-US' });
   page.setDefaultTimeout(10000);
+  const desktop = process.env.WMIND_HISTORY_DESKTOP === '1';
+  if (desktop) await page.addInitScript(() => { window.__WMIND__ = { mode: 'local', apiBase: '/api/v1', authToken: 'fixture' }; });
   const uid = 'history-fixture';
   let liveVersion = 8, rejected = true, restored = 0, writes = 0;
   const doc = title => ({ format: 'wmind', formatVersion: '1.0', id: uid, title,
@@ -25,6 +27,7 @@ try {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin !== base) return route.abort();
+    if (desktop && url.pathname.startsWith("/desktop/")) return route.fulfill({status: 503, json:{error:"offline fixture"}});
     if (!url.pathname.startsWith('/api/v1/')) return route.continue();
     const p = url.pathname.slice('/api/v1/'.length);
     let data = p === 'auth/refresh' ? { accessToken: 'fixture', expiresIn: 900, user }
@@ -50,6 +53,10 @@ try {
   await page.goto(base + '/maps/' + uid);
   await topic('Current topic').waitFor();
   await button(/Version history|版本历史/).click();
+  if (desktop) {
+    await page.getByText(/Local history works offline|本地历史可离线使用/).waitFor();
+    assert.equal(await button(/Show cloud history|查看云端历史/).count(), 0);
+  }
   await button(/View|查看/).click();
   await page.locator('dialog g.wmind-topic').filter({ hasText: term.title }).waitFor();
   assert.equal(restored, 0);

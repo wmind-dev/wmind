@@ -41,8 +41,8 @@ function previewDocument(source: WmindDocument, desktop: boolean) {
 }
 
 class HistoryUnavailable extends Error {}
-async function target(uid: string) {
-  if (!isDesktop()) {
+async function target(uid: string, cloudCopy: boolean) {
+  if (!cloudCopy) {
     const account = getAccessToken();
     if (!account) throw new HistoryUnavailable();
     return { uid, account, options: {}, writable: true };
@@ -60,8 +60,22 @@ export function canRestoreRevision(state: { version: number; revision: number; s
   return state.save.status === 'saved' && state.version === version && state.revision === revision;
 }
 
-export function MapHistory({ uid, close, reload, draftPending }: {
-  uid: string; close: () => void; reload: (guard: () => boolean) => Promise<boolean>; draftPending: boolean;
+type Props = { uid: string; close: () => void; reload: (guard: () => boolean) => Promise<boolean>; draftPending: boolean };
+export function MapHistory(props: Props) {
+  const [cloudCopy, setCloudCopy] = useState(false);
+  const [hasCloud, setHasCloud] = useState(false);
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let live = true;
+    void target(props.uid, true).then(() => { if (live) setHasCloud(true); }, () => {});
+    return () => { live = false; };
+  }, [props.uid]);
+  return <HistoryBody key={cloudCopy ? 'cloud' : 'local'} {...props} cloudCopy={cloudCopy}
+    switchCopy={hasCloud ? () => setCloudCopy(copy => !copy) : undefined} />;
+}
+
+function HistoryBody({ uid, close, reload, draftPending, cloudCopy, switchCopy }: Props & {
+  cloudCopy: boolean; switchCopy?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const texts = (key: string) => { const full = 'mapHistory.' + key; return t(full); };
@@ -92,12 +106,12 @@ export function MapHistory({ uid, close, reload, draftPending }: {
   const base = (id: string) => '/maps/' + encodeURIComponent(id) + '/revisions';
   function load(next: number) {
     return run(async signal => {
-      const current = await target(uid);
+      const current = await target(uid, cloudCopy);
       const result = await apiRequest<RevisionPage>(base(current.uid) + '?page=' + next + '&page_size=' + size,
         { ...current.options, signal });
       if (signal.aborted) return;
       if (!Array.isArray(result.items) || !Number.isSafeInteger(result.currentVersion)) throw new HistoryUnavailable();
-      const after = await target(uid);
+      const after = await target(uid, cloudCopy);
       if (signal.aborted) return;
       if (after.account !== current.account || after.uid !== current.uid) throw new HistoryUnavailable();
       loaded.current = current; setItems(result); setPage(next);
@@ -110,20 +124,20 @@ export function MapHistory({ uid, close, reload, draftPending }: {
   }, [uid]);
   function view(item: Revision) {
     void run(async signal => {
-      const a = await target(uid);
+      const a = await target(uid, cloudCopy);
       if (a.account !== loaded.current?.account || a.uid !== loaded.current?.uid) throw new HistoryUnavailable();
       const result = await apiRequest<Snapshot>(base(a.uid) + '/' + item.version, { ...a.options, signal });
-      const after = await target(uid);
+      const after = await target(uid, cloudCopy);
       if (signal.aborted) return;
       if (result.version !== item.version || after.account !== a.account || after.uid !== a.uid || !Array.isArray(result.document?.sheets))
         throw new HistoryUnavailable();
-      setPreview({ ...result, document: previewDocument(result.document, isDesktop()) });
+      setPreview({ ...result, document: previewDocument(result.document, cloudCopy) });
     });
   }
   function requestRestore(item: Revision) {
     const state = store.getState();
     if (!items || draftPending || !canRestoreRevision(state, state.version, state.revision)) { setNotice('saveFirst'); return; }
-    if (!isDesktop() && state.version !== items.currentVersion) { setNotice('conflict'); return; }
+    if (!cloudCopy && state.version !== items.currentVersion) { setNotice('conflict'); return; }
     setConfirm({ item, version: items.currentVersion, localVersion: state.version, revision: state.revision });
   }
   function restore() {
@@ -132,7 +146,7 @@ export function MapHistory({ uid, close, reload, draftPending }: {
     const clean = () => !draftPending && canRestoreRevision(store.getState(), localVersion, revision);
     void run(async signal => {
       if (!clean()) { setNotice('saveFirst'); setConfirm(undefined); return; }
-      const a = await target(uid);
+      const a = await target(uid, cloudCopy);
       if (a.account !== loaded.current?.account || a.uid !== loaded.current?.uid || !a.writable) throw new HistoryUnavailable();
       if (!clean() || signal.aborted) { setNotice('saveFirst'); return; }
       const restored = await apiRequest<{ version: number }>(base(a.uid) + '/' + item.version + '/restore', {
@@ -141,7 +155,7 @@ export function MapHistory({ uid, close, reload, draftPending }: {
       setConfirm(undefined);
       if (!Number.isSafeInteger(restored.version) || restored.version <= version) throw Error('Invalid restore response');
       void cache.invalidateQueries({ queryKey: ['maps'] });
-      if (isDesktop()) {
+      if (cloudCopy) {
         void cache.invalidateQueries({ queryKey: ['desktop','map-sources'] });
         setItems(undefined);
         setNotice('desktopDone'); return;
@@ -153,18 +167,21 @@ export function MapHistory({ uid, close, reload, draftPending }: {
   const dismiss = () => { if (!busy) close(); };
   const more = items?.hasMore ?? (items?.total != null ? page * size < items.total : (items?.items.length ?? 0) === size);
   return <>
-    <Modal open title={t('mapHistory.title')} description={isDesktop() ? t('mapHistory.desktop') : undefined}
+    <Modal open title={t('mapHistory.title')} description={cloudCopy ? t('mapHistory.desktop') : isDesktop() ? t('mapHistory.localHint') : undefined}
       onClose={dismiss} dismissible={!busy} size="lg">
       <div className="space-y-3 p-5">
+        {switchCopy && <Button type="button" variant="outline" disabled={busy || !!confirm} onClick={switchCopy}>
+          {t(cloudCopy ? 'mapHistory.showLocal' : 'mapHistory.showCloud')}
+        </Button>}
         {notice && <p role="status">{texts(notice)}</p>}
         {busy && <p role="status">{t('common.loading')}</p>}
         {items && !confirm && <>
-          <p className="text-sm text-muted-foreground">{t('mapHistory.current')} v{items.currentVersion}</p>
+          <p className="text-sm text-muted-foreground">{t(isDesktop() && !cloudCopy ? 'mapHistory.localCurrent' : 'mapHistory.current')} v{items.currentVersion}</p>
           {!items.items.length && <p>{t('mapHistory.empty')}</p>}
           <ul className="space-y-2">
             {items.items.map(entry => <li key={entry.version} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2">
               <div className="min-w-0 break-words"><p>{entry.title} · v{entry.version}</p>
-                <p className="text-xs text-muted-foreground">{Number.isFinite(Date.parse(entry.createdAt)) ? date.format(new Date(entry.createdAt)) : '—'} · {t('mapHistory.cloud')}</p>
+                <p className="text-xs text-muted-foreground">{Number.isFinite(Date.parse(entry.createdAt)) ? date.format(new Date(entry.createdAt)) : '—'} · {t(isDesktop() && !cloudCopy ? 'mapHistory.local' : 'mapHistory.cloud')}</p>
               </div>
               <div className="flex gap-1">
                 <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => view(entry)}>{t('mapHistory.preview')}</Button>

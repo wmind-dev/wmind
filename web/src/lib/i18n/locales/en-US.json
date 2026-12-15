@@ -63,6 +63,11 @@
     "factorIfEnabled": "Two-factor code (if enabled)"
   },
   "mapHistory": {
+    "local": "Local snapshot",
+    "localCurrent": "Current local version",
+    "localHint": "Local history works offline. Restore only changes the local copy.",
+    "showLocal": "Show local history",
+    "showCloud": "Show cloud history",
     "title": "Version history",
     "current": "Current cloud version",
     "cloud": "Cloud snapshot",
