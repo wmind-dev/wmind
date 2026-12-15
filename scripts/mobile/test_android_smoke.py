@@ -78,12 +78,52 @@ class AndroidSmokeTests(unittest.TestCase):
         settings.assert_called_once_with("44")
 
     def test_capture_mode_rejects_flat_and_non_refractive_renderers(self):
-        live = "I/GlassLab(1): effect=liquid mode=CAPTURE applied=true sdk=3500000 error=null"
+        live = "I/GlassLab( 123): effect=liquid mode=CAPTURE applied=true sdk=35.0 error=null"
         blur = live.replace("effect=liquid", "effect=blur")
         flat = live.replace("mode=CAPTURE", "mode=FLAT")
-        broken = live.replace("applied=true", "applied=false")
-        self.assertEqual(smoke.capture_mode_lines("\n".join([blur, flat, broken, live])),
-                         ["effect=liquid mode=CAPTURE applied=true sdk=3500000 error=null"])
+        broken = live.replace("applied=true", "applied=false").replace("error=null", "error=IllegalStateException: private context")
+        wrong_sdk = live.replace("35.0", "3500000")
+        logs = "\n".join([blur, flat, broken, wrong_sdk, live])
+        self.assertEqual(smoke.capture_mode_lines(logs),
+                         ["effect=liquid mode=CAPTURE applied=true sdk=35.0 error=null"])
+        states = smoke.vendor_statuses(logs)
+        self.assertEqual(len(states), 4)
+        self.assertIn("effect=liquid mode=CAPTURE applied=false sdk=35.0 error=IllegalStateException", states)
+        self.assertNotIn("private context", str(states))
+
+    @patch("android_smoke.library_gestures")
+    @patch("android_smoke.shell")
+    def test_library_motion_uses_both_settings_and_cleans_up_on_error(self, shell, actions):
+        actions.side_effect = RuntimeError("Synthetic gesture failure")
+        with self.assertRaisesRegex(RuntimeError, "Synthetic gesture failure"):
+            smoke.with_library_motion("44")
+        self.assertEqual([c.args for c in shell.call_args_list], [
+            ("settings", "put", "global", "transition_animation_scale", "1"),
+            ("settings", "put", "global", "animator_duration_scale", "1"),
+            ("settings", "put", "global", "animator_duration_scale", "0"),
+            ("settings", "put", "global", "transition_animation_scale", "0"),
+        ])
+        actions.assert_called_once_with("44")
+
+    @patch("android_smoke.time.sleep")
+    @patch("android_smoke.screenshot")
+    @patch("android_smoke.compare_roi")
+    @patch("android_smoke.wait_for")
+    @patch("android_smoke.view_bounds")
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.subprocess.Popen")
+    def test_fab_motion_compares_held_frame_and_verifies_return(self, popen, _xml, bounds, wait, roi, shot, _sleep):
+        bounds.return_value = (915, 2030, 1085, 2200)
+        finger = popen.return_value.__enter__.return_value
+        finger.poll.side_effect = [None, None]
+        finger.returncode = 0
+        roi.side_effect = [{"fraction": 0.08, "meanDelta": 5}, {"fraction": 0.006, "meanDelta": 1}]
+        with tempfile.TemporaryDirectory() as out, patch("android_smoke.OUT", Path(out)):
+            self.assertIsNone(smoke.drag_with_snapshot("44", 1000, 2115))
+            self.assertIn("Held FAB changed pixels", (Path(out) / "diagnostics.txt").read_text())
+        shot.assert_called_once_with("11c-held-fab-drag")
+        wait.assert_called_once_with("44", "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
+        self.assertEqual(roi.call_count, 2)
 
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])

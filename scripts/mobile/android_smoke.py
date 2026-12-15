@@ -381,8 +381,17 @@ def compact_search(pid):
 
 
 def capture_mode_lines(log):
-    pattern = r"(?:^|:\s+)(effect=liquid(?:-blur)? mode=CAPTURE applied=true sdk=\d+ error=null)$"
+    # BackdropApi.sdkFull in vendor 2.2.1 is rendered as major.minor ("35.0").
+    pattern = r"(?:^|:\s+)(effect=liquid(?:-blur)? mode=CAPTURE applied=true sdk=\d+\.\d+ error=null)$"
     return [match[1] for line in log.splitlines() if (match := re.search(pattern, line.strip()))]
+
+
+def vendor_statuses(log):
+    # Preserve only the public backend/mode/error type, not free-form log content.
+    pattern = (r"(?:^|:\s+)(effect=[a-z-]+ mode=(?:CAPTURE|FLAT|PLATFORM|MEMBER) "
+               r"applied=(?:true|false) sdk=\d+\.\d+ error=)"
+               r"(null|[A-Za-z]+(?:Error|Exception))(?:$|:)")
+    return [match[1] + match[2] for line in log.splitlines() if (match := re.search(pattern, line.strip()))]
 
 
 def require_vendor_capture(pid):
@@ -390,10 +399,58 @@ def require_vendor_capture(pid):
         *ADB, "logcat", "-d", "-v", "brief", f"--pid={pid}", "GlassLab:I", "*:S",
     ], text=True, errors="replace", timeout=10)
     lines = capture_mode_lines(app_records)
+    with (OUT / "diagnostics.txt").open("a") as stream:
+        print("Filtered vendor renderer states:", json.dumps(vendor_statuses(app_records)[-16:]), file=stream)
+        if lines:
+            print("Vendor glass shader:", lines[-1], file=stream)
     if not lines:
         raise RuntimeError("Missing successful vendor AGSL capture; a flat or blur-only fallback is not optical evidence")
+
+
+def compare_roi(previous, following, bounds):
+    raw = subprocess.check_output(["node", "scripts/mobile/compare_glass.mjs",
+                                   str(previous), str(following), *map(str, bounds)], text=True, timeout=12)
+    return json.loads(raw)
+
+
+def drag_with_snapshot(pid, x, y):
+    # Run one ordinary continuous input event. Screenshots taken after releasing
+    # the pointer cannot demonstrate movement/stretching while it is held.
+    dock = view_bounds(xml_dump(), "home-fab")
+    args = [*ADB, "shell", "input", "swipe", str(x), str(y), str(x - 360), str(y - 490), "2400"]
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as finger:
+        time.sleep(1.04)
+        in_motion = finger.poll() is None
+        if in_motion:
+            screenshot("11c-held-fab-drag")
+            in_motion = finger.poll() is None
+        try:
+            finger.communicate(timeout=8)
+        except subprocess.TimeoutExpired:
+            finger.kill()
+            finger.communicate()
+            raise
+        if finger.returncode != 0:
+            raise RuntimeError("Android could not finish the synthetic swipe")
+    wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
+    if view_bounds(xml_dump(), "home-fab") != dock:
+        raise RuntimeError("FAB did not return to its original dock")
+    if not in_motion:
+        return "No screenshot was captured while the FAB pointer was still held"
+    size = max(6, (dock[2] - dock[0]) // 10)
+    origin = [x - size, y - size, x + size, y + size]
+    # The list is idle and held at the same scroll offset; measure both the
+    # original red + and the region where the displaced button should show up.
+    corridor = [max(0, x - 285), max(0, y - 375), x - 55, y - 115]
+    baseline = OUT / "11-frosted-scrolled-library.png"
+    held = OUT / "11c-held-fab-drag.png"
+    original = compare_roi(baseline, held, origin)
+    moved = compare_roi(baseline, held, corridor)
     with (OUT / "diagnostics.txt").open("a") as stream:
-        print("Vendor glass shader:", lines[-1], file=stream)
+        print("Held FAB changed pixels:", json.dumps({"dock": original, "drag path": moved}), file=stream)
+    if original["fraction"] < 0.06 or original["meanDelta"] < 0.6 or moved["fraction"] < 0.004:
+        return "The live screenshot did not show the FAB leave its dock and appear in the drag path"
+    return None
 
 
 def glass_pixels(pid):
@@ -408,7 +465,6 @@ def glass_pixels(pid):
         shell("input", "swipe", "490", "1740", "490", "920", "650")
         wait_for(pid, "#home-fab", "#home-search-quick")
         fixed = check_header_geometry(pid, quick=True)
-        require_vendor_capture(pid)
         x0, y0, x1, y1 = fixed
         # Leave the translucent antialias/shadow fringe outside the ROI; changes
         # outside the fixed pill therefore cannot pass this assertion.
@@ -427,27 +483,34 @@ def glass_pixels(pid):
             if n == 0:
                 # A stationary pair measures render noise; not evidence of motion.
                 screenshot("11b-glass-static")
-        def compare(previous, following):
-            raw = subprocess.check_output(["node", "scripts/mobile/compare_glass.mjs",
-                                           str(previous), str(following), *roi], text=True, timeout=12)
-            return json.loads(raw)
         # Exercise more than a first reactive frame before accepting the lens.
         for _ in range(5):
             shell("input", "swipe", "490", "1420", "490", "920", "760")
         wait_for(pid, "#home-fab", "#home-search-quick")
-        static = compare(probes[0], OUT / "11b-glass-static.png")
-        evidence = [compare(a, b) for a, b in zip(probes, probes[1:])]
+        static = compare_roi(probes[0], OUT / "11b-glass-static.png", roi)
+        evidence = [compare_roi(a, b, roi) for a, b in zip(probes, probes[1:])]
+        # The dark theme stays active while white synthetic previews cross the
+        # stationary two-icon capsule. Measure both rendered foreground icons.
+        contrasts = [json.loads(subprocess.check_output([
+            "node", "scripts/mobile/compare_glass.mjs", "--icon-contrast", str(probe), *map(str, fixed),
+        ], text=True, timeout=12)) for probe in probes]
         with (OUT / "diagnostics.txt").open("a") as stream:
             print("Stationary glass ROI:", json.dumps(static), file=stream)
             print("Real moving glass ROI (adjacent frames):", json.dumps(evidence), file=stream)
+            print("Dark fixed-capsule icon contrast:", json.dumps(contrasts), file=stream)
             # Emulator gfxinfo is diagnostic only, not a hardware frame-time gate.
             stats = shell("dumpsys", "gfxinfo", APP)
             pattern = r"^(?:Total frames rendered|Janky frames(?: \([^)]+\))?|(?:50|90|95|99)th percentile): [0-9.]+[^\r\n]*$"
             for line in re.findall(pattern, stats, re.MULTILINE):
                 print(line, file=stream)
+        # Preserve the independent motion PNGs and metrics even if status parsing
+        # fails. Both successful native capture and the pixel test remain required.
+        require_vendor_capture(pid)
         if not any(frame["fraction"] >= 0.04 and frame["meanDelta"] >= max(0.5, static["meanDelta"] + 0.25)
                    for frame in evidence):
             raise RuntimeError(f"Scrolled map pixels did not measurably affect the fixed glass interior: {evidence}")
+        if any(sample["contrast"] < 3 for pair in contrasts for sample in pair):
+            raise RuntimeError(f"Dark capsule icons below 3:1: {contrasts}")
     except Exception:
         failure = True
         raise
@@ -481,8 +544,7 @@ def library_gestures(pid):
     screenshot("11-frosted-scrolled-library", dark=False)
     # Drag and release. A native tap at the original dock then expands the two
     # actions. If the swipe itself generated a tap the absence check fails.
-    shell("input", "swipe", str(x), str(y), str(x - 360), str(y - 490), "480")
-    wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
+    drag_error = drag_with_snapshot(pid, x, y)
     tap(pid, "#home-fab")
     wait_for(pid, "#home-fab-import", "#home-fab-new")
     screenshot("12-floating-library-actions", dark=False)
@@ -495,6 +557,29 @@ def library_gestures(pid):
     wait_for(pid, "#home-import", "#home-new", "#home-search", "#home-view", absent=("#home-fab",))
     check_header_geometry(pid, quick=False)
     glass_pixels(pid)
+    if drag_error:
+        raise RuntimeError(drag_error)
+
+
+def with_library_motion(pid):
+    # RN reads transition_animation_scale for Reduce Motion, while Reanimated
+    # follows Android animator preferences. Turn on both for this bounded test.
+    keys = ("transition_animation_scale", "animator_duration_scale")
+    for key in keys:
+        shell("settings", "put", "global", key, "1")
+    failed = False
+    try:
+        library_gestures(pid)
+    except Exception:
+        failed = True
+        raise
+    finally:
+        try:
+            for key in reversed(keys):
+                shell("settings", "put", "global", key, "0")
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if not failed:
+                raise
 
 
 def exercise(reopen):
@@ -549,9 +634,7 @@ def exercise(reopen):
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")
         if reopen:
-            shell("settings", "put", "global", "animator_duration_scale", "1")
-            library_gestures(pid)
-            shell("settings", "put", "global", "animator_duration_scale", "0")
+            with_library_motion(pid)
     except Exception as err:
         failed = True
         with (OUT / "diagnostics.txt").open("a") as stream:

@@ -99,6 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-fund --no-audit
+          node --test ../scripts/mobile/compare_glass.test.mjs
           ./node_modules/.bin/expo prebuild --clean --platform android --no-install
           cd android
           grep -Fxq 'hermesEnabled=true' gradle.properties
