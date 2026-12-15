@@ -82,8 +82,8 @@
       <aside>Choose just one method for a fresh installation. Check that the example ports, paths, network and service names are free. The bundled Compose files use project <code>wmind</code> by default: run <code>docker compose ls -a</code> first to avoid reusing another instance. For an existing installation, go to <a href="#upgrade">upgrades</a>.</aside>
       <section id="package">
         <h2>Downloads and checksums</h2>
-        <p>These instructions apply to <a href="https://github.com/getwmind/wmind/releases/tag/v1.3.7">server v1.3.7</a>. The archive includes the Linux binary, Web assets and deployment configuration. GitHub Pages can host this website, not the server.</p>
-        <div class="packages"><a href="https://github.com/getwmind/wmind/releases/download/v1.3.7/wmind-v1.3.7-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.7/wmind-v1.3.7-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.7/SHA256SUMS">SHA256SUMS</a></div>
+        <p>These instructions apply to <a href="https://github.com/getwmind/wmind/releases/tag/v1.3.8">server v1.3.8</a>. The archive includes the Linux binary, Web assets and deployment configuration. GitHub Pages can host this website, not the server.</p>
+        <div class="packages"><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/wmind-v1.3.8-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/wmind-v1.3.8-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/SHA256SUMS">SHA256SUMS</a></div>
         <p>Put the selected archive and checksum file in the same empty directory. The script chooses an archive for the host architecture and does not unpack it if verification fails.</p>
         <pre><code>(
   set -eu
@@ -92,7 +92,7 @@
     aarch64|arm64) arch=arm64 ;;
     *) printf '%s\n' 'Unsupported architecture' &gt;&amp;2; exit 1 ;;
   esac
-  pkg="wmind-v1.3.7-linux-$arch"
+  pkg="wmind-v1.3.8-linux-$arch"
   grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
   tar -xzf "$pkg.tar.gz"
 )</code></pre>
@@ -104,12 +104,12 @@
       </section>
       <section id="start">
         <h2>Docker Compose</h2>
-        <p>Install Docker Engine with Compose v2. Run these commands in the extracted <code>wmind-v1.3.7-linux-…/deploy</code> directory. Copy the example only on a new installation.</p>
+        <p>Install Docker Engine with Compose v2. Run these commands in the extracted <code>wmind-v1.3.8-linux-…/deploy</code> directory. Copy the example only on a new installation.</p>
         <pre><code>umask 077
 [ -e .env ] || cp .env.example .env
 chmod 600 .env
 ${EDITOR:-vi} .env</code></pre>
-        <p>Set your secrets and administrator values. Keep the archive’s <code>WMIND_VERSION=v1.3.7</code> and <code>WMIND_IMAGE_OWNER=getwmind</code>. Set <code>HTTP_PORT=127.0.0.1:8080</code> so only the local HTTPS proxy can reach the Web port. The default SQLite setup uses two containers and stores the database and uploads in the <code>data</code> volume. After editing the configuration, run:</p>
+        <p>Set your secrets and administrator values. Keep the archive’s <code>WMIND_VERSION=v1.3.8</code> and <code>WMIND_IMAGE_OWNER=getwmind</code>. Set <code>HTTP_PORT=127.0.0.1:8080</code> so only the local HTTPS proxy can reach the Web port. The default SQLite setup uses two containers and stores the database and uploads in the <code>data</code> volume. After editing the configuration, run:</p>
         <pre><code>docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
@@ -138,11 +138,11 @@ docker compose -f docker-compose.postgres.yml ps</code></pre></details>
   } &gt; api.env
 )
 ${EDITOR:-vi} api.env</code></pre>
-        <p>The v1.3.7 API and Web images are under <code>ghcr.io/getwmind/</code>. The <a href="https://github.com/getwmind/wmind/releases/tag/v1.3.3">previous v1.3.3 release</a> still uses <code>ghcr.io/woliubang256/</code>; keep those addresses if staying on that version.</p>
+        <p>The v1.3.8 API and Web images are under <code>ghcr.io/getwmind/</code>. The <a href="https://github.com/getwmind/wmind/releases/tag/v1.3.3">previous v1.3.3 release</a> still uses <code>ghcr.io/woliubang256/</code>; keep those addresses if staying on that version.</p>
         <pre><code>(
   set -eu
-  api=ghcr.io/getwmind/wmind-api:v1.3.7
-  web=ghcr.io/getwmind/wmind-web:v1.3.7
+  api=ghcr.io/getwmind/wmind-api:v1.3.8
+  web=ghcr.io/getwmind/wmind-web:v1.3.8
   docker pull "$api"
   docker pull "$web"
   if docker volume inspect wmind-run-data &gt;/dev/null 2&gt;&amp;1; then
@@ -251,7 +251,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 sudo systemctl reload caddy
 curl -fsS http://127.0.0.1:8080/api/v1/health/ready
 curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
-        <p>The local readiness check should succeed and the HTTPS endpoint should report <code>v1.3.7</code> in <code>version</code>. Use your own hostname in the HTTPS request. Sign in on HTTPS, change the initial password, review registration settings, and test saving a non-sensitive map before <a href="./guide.html#sync">connecting desktop or Android</a>.</p>
+        <p>The local readiness check should succeed and the HTTPS endpoint should report <code>v1.3.8</code> in <code>version</code>. Use your own hostname in the HTTPS request. Sign in on HTTPS, change the initial password, review registration settings, and test saving a non-sensitive map before <a href="./guide.html#sync">connecting desktop or Android</a>.</p>
         <p>In Site settings → Session lifetimes, configure access and refresh lifetimes for web, desktop and mobile separately. Defaults are 15 minutes / 7 days, 30 minutes / 30 days, and 15 minutes / 30 days respectively (existing environment settings may override unset fields). Changes apply at sign-in or refresh without restarting; removing a signed-in device still revokes its session immediately.</p>
       </section>
       <section id="storage">
@@ -263,8 +263,8 @@ curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
       </section>
       <section id="upgrade">
         <h2>Upgrades and troubleshooting</h2>
-        <p>Pause writes and verify a pre-upgrade backup. Keep the original environment, project name, storage, database type, and encryption keys. When upgrading an older installation, automatic migration applies <code>0007_login_sessions</code> (login devices), <code>0008_ai_sessions</code> (AI sessions), <code>0009_oauth_identities</code> (OAuth identities), <code>0010_map_history</code> (map history), and <code>0011_oauth_native_relays</code> (native-client OAuth relays) if they are still pending. Completed migrations do not run again. Upgrade Web and API together and do not mix old and new API instances. If an upgrade fails, rehearse restoring the old version from a pre-upgrade backup before switching back. Do not point an old binary at the migrated database.</p>
-        <ul><li>Compose: use the matching Compose file from the v1.3.7 archive with the same project name and existing <code>.env</code>. Set <code>WMIND_VERSION=v1.3.7</code> and <code>WMIND_IMAGE_OWNER=getwmind</code>. Verify both resolved images with <code>docker compose config --images</code>, then run <code>pull</code> and <code>up -d --no-build</code>.</li><li>Docker CLI: pull both new images, stop and remove the old containers without removing the network or data volume, then recreate them with their existing settings and storage.</li><li>Binary: stop the service, replace the binary and complete Web directory without overwriting <code>/var/lib/wmind</code> or <code>/etc/wmind</code>, restart, and verify readiness and version.</li></ul>
+        <p>Pause writes and verify a pre-upgrade backup. Keep the original environment, project name, storage, database type, and encryption keys. When upgrading an older installation, automatic migration applies <code>0007_login_sessions</code> (login devices), <code>0008_ai_sessions</code> (AI sessions), <code>0009_oauth_identities</code> (OAuth identities), <code>0010_map_history</code> (map history), and <code>0011_oauth_native_relays</code> (native-client OAuth relays) if they are still pending. Completed migrations do not run again. Upgrading from 1.3.7 to 1.3.8 adds no database migrations. Upgrade Web and API together and do not mix old and new API instances. If an upgrade fails, rehearse restoring the old version from a pre-upgrade backup before switching back. Do not point an old binary at the migrated database.</p>
+        <ul><li>Compose: use the matching Compose file from the v1.3.8 archive with the same project name and existing <code>.env</code>. Set <code>WMIND_VERSION=v1.3.8</code> and <code>WMIND_IMAGE_OWNER=getwmind</code>. Verify both resolved images with <code>docker compose config --images</code>, then run <code>pull</code> and <code>up -d --no-build</code>.</li><li>Docker CLI: pull both new images, stop and remove the old containers without removing the network or data volume, then recreate them with their existing settings and storage.</li><li>Binary: stop the service, replace the binary and complete Web directory without overwriting <code>/var/lib/wmind</code> or <code>/etc/wmind</code>, restart, and verify readiness and version.</li></ul>
         <p>If a pull fails, check access to <code>ghcr.io</code> and use <code>docker login ghcr.io</code> if the registry requires authentication. If sign-in or uploads fail, verify HTTPS, path forwarding, the Web and API versions, and proxy upload size limits. Redact sensitive information before sharing logs.</p>
       </section>
     </article>

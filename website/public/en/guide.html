@@ -109,11 +109,11 @@
 
       <section id="android">
         <h2>Edit on Android</h2>
-        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.7 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
+        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.8 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
         <p>If Android 1.3.3 does not show an update after the repository move, download and verify the matching APK above, then install it over the existing app. Do not uninstall first.</p>
         <details>
-          <summary>Verify the Android 1.3.7 installer</summary>
-          <p>The <a href="https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.7">1.3.7 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/getwmind/wmind/releases/download/mobile-v1.3.7/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
+          <summary>Verify the Android 1.3.8 installer</summary>
+          <p>The <a href="https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.8">1.3.8 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/getwmind/wmind/releases/download/mobile-v1.3.8/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
           <p>For your first test, create a map, exit, reopen it, and try exporting. Input, touch, and upgrade behavior still need verification on individual devices.</p>
         </details>
         <ol>
@@ -143,9 +143,9 @@
         <p>There is no official iOS installer. The iOS source uses Expo SDK 58 and React Native, and the app configuration enables iPad support. Expo SDK 58 requires iOS or iPadOS 16.4 or later. These steps install a development-signed build on your own device; they are not App Store publishing instructions or a claim of device certification.</p>
         <ol>
           <li>Use a Mac that can run Xcode 26.4 or newer. Install Xcode, its iOS platform support, and CocoaPods. Open Xcode once to accept the license and install required components. In Xcode → Settings → Locations, select its Command Line Tools. Install Node.js 24 (the repository requires 22.18 or newer) and Git.</li>
-          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.7 mobile source:</li>
+          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.8 mobile source:</li>
         </ol>
-        <pre><code>git clone --branch mobile-v1.3.7 https://github.com/getwmind/wmind.git
+        <pre><code>git clone --branch mobile-v1.3.8 https://github.com/getwmind/wmind.git
 cd wmind/mobile
 npm ci
 npx expo prebuild --platform ios --no-install
