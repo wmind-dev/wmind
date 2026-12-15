@@ -12,6 +12,10 @@ test('regional recorder is explicitly scoped, hardware-only and never captures S
     assert.ok(source.includes(invariant), invariant);
   }
   assert.doesNotMatch(source, /PixelCopy|Bitmap\.createBitmap|source\.draw\(|takeScreenshot/);
+  const header = readFileSync('src/LibraryHeader.tsx', 'utf8');
+  assert.match(header, /\{active && <LibraryBackdrop mode="header"/);
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /<LibraryScreen active=\{page === 'home'\}/);
   const lib = readFileSync('src/Library.tsx', 'utf8');
-  assert.match(lib, /nativeID="wmind-library-native-scene"[\s\S]*?<Animated\.FlatList[\s\S]*?<\/View>\s*\{floating/);
+  assert.match(lib, /nativeID="wmind-library-native-scene"[\s\S]*?<Animated\.FlatList[\s\S]*?<\/View>\s*\{active && floating/);
 });
