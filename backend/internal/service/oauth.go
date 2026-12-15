@@ -236,15 +236,21 @@ func (s *GoogleOAuth) Unbind(ctx context.Context, clientID, uid, sid, password, 
 			if !valid {
 				return s.auth.factorFailure("manage-2fa:" + uid)
 			}
-			if err := s.auth.saveTwoFactor(ctx, u, state); err != nil {
-				return err
-			}
 		}
 		sub, err := s.repo.Subject(ctx, "google", clientID, u.ID)
 		if err != nil {
 			return err
 		}
-		return s.repo.Unbind(ctx, "google", clientID, sub, u.ID)
+		if err := s.repo.Unbind(ctx, "google", clientID, sub, u.ID); err != nil {
+			return err
+		}
+		if state.Enabled {
+			// An OAuth callback may already have issued an unfinished 2FA
+			// challenge. Clear pending challenges, not active sessions.
+			state.Challenges = nil
+			return s.auth.saveTwoFactor(ctx, u, state)
+		}
+		return nil
 	})
 }
 

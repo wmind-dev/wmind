@@ -203,12 +203,24 @@ func TestGoogleWebOAuthRoute(t *testing.T) {
 		t.Fatal("MFA did not start ordinary session")
 	}
 	want(do("POST", prefix+"/verify", map[string]any{"code": recovery[0]}, "", origin, proof), 422)
+	start, cookie = step(do("POST", prefix+"/start", struct{}{}, "", origin))
+	pending := do("GET", start, nil, "", "", cookie)
+	var pendingProof *http.Cookie
+	for _, c := range pending.Result().Cookies() {
+		if c.Name == "__Host-wmind_google_factor" {
+			pendingProof = c
+		}
+	}
+	if pendingProof == nil {
+		t.Fatal("expected pending OAuth challenge")
+	}
 	payload = s.encryptedLogin(testAdminEmail, testAdminPassword)
 	encoded, _ := json.Marshal(payload)
 	var req map[string]any
 	_ = json.Unmarshal(encoded, &req)
 	req["code"] = recovery[1]
 	want(do("POST", prefix+"/unbind", req, token, origin), 200)
+	want(do("POST", prefix+"/verify", map[string]any{"code": recovery[2]}, "", origin, pendingProof), 422)
 	if data(do("GET", prefix+"/binding", nil, token, ""))["bound"] != false {
 		t.Fatal("unlink not reflected")
 	}
