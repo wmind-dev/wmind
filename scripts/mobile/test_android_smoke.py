@@ -49,9 +49,13 @@ class AndroidSmokeTests(unittest.TestCase):
             return "44"
 
         shell.side_effect = respond
-        frames = iter([home, menu, details, details, modes, login, menu, menu, modes, local_settings, menu, menu, home])
+        selector = screen("选择 AI 服务", resource="ai-mode-select")
+        dropdown = "<root>" + selector + "</root>"
+        signed_out = login.replace("</root>", selector + "</root>")
+        frames = iter([home, menu, details, details, dropdown, modes, signed_out, signed_out, modes,
+                       local_settings, menu, menu, home])
         smoke.settings("44")
-        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "keyevent", "tap", "tap", "keyevent", "tap"])
+        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "tap", "tap", "tap", "keyevent", "tap"])
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
         screenshot.assert_called_once()
         unavailable = details.replace("</root>", screen("此构建不支持应用内安装。", resource="update-unavailable") + "</root>")

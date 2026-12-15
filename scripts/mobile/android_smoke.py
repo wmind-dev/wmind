@@ -244,17 +244,13 @@ def appearance(pid):
     home(pid, "06-zh-light-phone", "zh", dark=False)
 
 
-def signed_out_ai(pid, from_settings=False):
+def signed_out_ai(pid):
     # This clean offline AVD has no account. Do not enter a URL, request a model,
     # expose credentials or take screenshots of the authentication form.
     tap(pid, "#ai-mode-server", "#ai-mode-local", "选择 AI 服务")
     wait_for(pid, "连接自托管服务", "只连接你信任的 Wmind 服务器。")
     shell("input", "keyevent", "KEYCODE_BACK")
-    if from_settings:
-        wait_for(pid, "#settings-page-back", "#settings-ai", absent=("连接自托管服务",))
-    else:
-        wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
-
+    wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
 
 def settings(pid):
     version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
@@ -266,8 +262,10 @@ def settings(pid):
              absent=("#update-unavailable", "此构建不支持应用内安装", "#update-install"))
     screenshot("06a-zh-settings")
     tap(pid, "#settings-ai")
-    signed_out_ai(pid, from_settings=True)
-    tap(pid, "#settings-ai", "#settings-update", "AI 设置")
+    tap(pid, "#ai-mode-select", "选择 AI 服务")
+    tap(pid, "#ai-mode-server", "#ai-mode-local")
+    wait_for(pid, "#ai-mode-select", "连接自托管服务", "只连接你信任的 Wmind 服务器。")
+    tap(pid, "#ai-mode-select", "连接自托管服务")
     tap(pid, "#ai-mode-local", "#ai-mode-server", "选择 AI 服务")
     wait_for(pid, "#ai-local-baseUrl", "#ai-local-model", "#ai-local-apiKey", "API 地址（仅 HTTPS）",
              absent=("连接自托管服务",))

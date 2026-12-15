@@ -1,3 +1,4 @@
+import type { InlineGuard } from './settingsInline';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import type { WmindDocument } from '@/editor/model/types';
@@ -23,8 +24,8 @@ function localError(lang: 'zh' | 'en', code: Problem) {
   }
 }
 
-export function LocalPanel({ close, save, isNew }: {
-  close: () => void; isNew: boolean; save: (doc: WmindDocument) => boolean;
+export function LocalPanel({ close, save, isNew, inlineGuard }: {
+  inlineGuard?: InlineGuard; close: () => void; isNew: boolean; save: (doc: WmindDocument) => boolean;
 }) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
@@ -36,6 +37,11 @@ export function LocalPanel({ close, save, isNew }: {
   const [note, setNote] = useState('');
   const [reload, setReload] = useState(0);
   const saving = useRef(false);
+  useEffect(() => {
+    if (!inlineGuard) return;
+    inlineGuard.current = () => !saving.current;
+    return () => { inlineGuard.current = null; };
+  }, [inlineGuard]);
   useEffect(() => {
     let active = true;
     void localAI.profile().then(p => { if (active) setProfile(p); }).catch(e => {
@@ -54,7 +60,7 @@ export function LocalPanel({ close, save, isNew }: {
   }
   const generating = !!profile && tab === 'generate';
   const edit = () => { setError(undefined); setNote(''); setTab('settings'); };
-  return <Panel title={generating ? t.ai : t.aiSettings + ' · ' + a.phone} close={close} canClose={() => !saving.current}>
+  const body = <>
     {note && <Text accessibilityLiveRegion="polite" style={s.body}>{note}</Text>}
     {error && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{localError(lang, error)}</Text>}
     {profile === undefined ? error
@@ -66,7 +72,9 @@ export function LocalPanel({ close, save, isNew }: {
             save={draft => change(() => localAI.save(profile, draft))}
             remove={() => { if (profile) change(async () => { await localAI.remove(profile); return null; }); }}
             generate={() => { setError(undefined); setNote(''); setTab('generate'); }} />}
-  </Panel>;
+  </>;
+  if (inlineGuard) return body;
+  return <Panel title={generating ? t.ai : t.aiSettings + ' · ' + a.phone} close={close} canClose={() => !saving.current}>{body}</Panel>;
 }
 
 function LocalForm({ profile, busy, save, remove, generate }: {
