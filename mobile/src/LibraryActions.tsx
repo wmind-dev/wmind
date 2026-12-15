@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { LibraryBackdrop } from './LibraryBackdrop';
 import { LibrarySurface } from './LibraryGlass';
 import { ACTION_DRAG, ACTION_TAP, FAB_SIZE, dragLens } from './libraryMotion';
 import { strings } from './strings';
 import { useUI } from './ui';
 
-export function LibraryActions({ inset, top, bottom, load, create }: {
-  inset: number; top: number; bottom: number; load: () => void; create: () => void;
+export function LibraryActions({ scroll, inset, top, bottom, load, create }: {
+  scroll: SharedValue<number>; inset: number; top: number; bottom: number; load: () => void; create: () => void;
 }) {
   const { s, lang, colors, reducedMotion } = useUI();
   const [open, setOpen] = useState(false);
@@ -55,8 +56,9 @@ export function LibraryActions({ inset, top, bottom, load, create }: {
       strain.value = reducedMotion ? 0 : withSpring(0, spring);
     });
   const tap = Gesture.Tap().maxDistance(ACTION_TAP).maxDuration(450).maxDelay(250).numberOfTaps(1)
-    .onTouchesDown(event => { if (event.numberOfTouches > 1) multiple.value = true; })
+    .onTouchesDown(event => { multiple.value = event.numberOfTouches > 1; })
     .onEnd((_e, success) => { if (success && !multiple.value) scheduleOnRN(toggle); });
+  const sample = useDerivedValue(() => x.value * 65536 + y.value * 128 + scroll.value);
   const position = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
   const lens = useAnimatedStyle(() => ({ transform: [
     { rotate: angle.value + 'rad' }, { scaleX: 1 + 0.23 * strain.value }, { scaleY: 1 - 0.14 * strain.value },
@@ -80,7 +82,12 @@ export function LibraryActions({ inset, top, bottom, load, create }: {
             if (e.nativeEvent.actionName === 'activate') toggle();
           }} onAccessibilityEscape={close} style={[styles.trigger, position]}>
           <Animated.View style={[StyleSheet.absoluteFill, lens]} pointerEvents="none">
-            <LibrarySurface style={{ flex: 1 }} radius={FAB_SIZE / 2}>{null}</LibrarySurface>
+            {Platform.OS === 'android' ? <>
+              <View style={[s.glass, StyleSheet.absoluteFill, { borderRadius: FAB_SIZE / 2 }]} />
+              <LibraryBackdrop mode="lens" signal={sample} />
+              <View style={[StyleSheet.absoluteFill, { borderRadius: FAB_SIZE / 2, borderWidth: StyleSheet.hairlineWidth,
+                borderColor: colors.hairline, backgroundColor: colors.card + '91' }]} />
+            </> : <LibrarySurface style={{ flex: 1 }} radius={FAB_SIZE / 2}>{null}</LibrarySurface>}
           </Animated.View>
           <Animated.View style={icon} pointerEvents="none"><Feather name="plus" size={25} color={colors.accent} /></Animated.View>
         </Animated.View>

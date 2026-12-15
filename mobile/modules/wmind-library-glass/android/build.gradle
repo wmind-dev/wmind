@@ -1,0 +1,8 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'app.wmind.libraryglass'
+version = '1.0.0'
+android { namespace 'app.wmind.libraryglass' }
+dependencies { implementation 'com.facebook.react:react-android' }

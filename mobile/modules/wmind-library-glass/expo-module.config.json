@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["WmindLibraryGlassModule"] },
+  "android": { "modules": ["app.wmind.libraryglass.WmindLibraryGlassModule"] }
+}

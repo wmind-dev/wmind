@@ -254,6 +254,7 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
   }
   return <LibraryGlassProvider><View style={s.page}>
     <View style={{ flex: 1, alignSelf: 'center', maxWidth: widthLimit, width: '100%' }}>
+      <View nativeID="wmind-library-native-scene" collapsable={false} style={{ flex: 1 }}>
       <Animated.FlatList data={rows} keyExtractor={row => row[0].key}
         contentContainerStyle={{ paddingTop: headerHeight || (safe.top + 57), paddingHorizontal: inset, paddingBottom: 90, gap: 10 }}
         contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled"
@@ -287,8 +288,9 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
           {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
         </View>} />
+      </View>
       {floating && !searchFocused && !picker && !menu && !request &&
-        <LibraryActions inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
+        <LibraryActions scroll={offset} inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
     </View>
     <LibraryHeader offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit} onSize={setHeaderHeight}>
       {update}
