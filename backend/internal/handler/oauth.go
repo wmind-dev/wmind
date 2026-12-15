@@ -26,6 +26,7 @@ func (g *GoogleHandler) attemptCookie() string { return "__Host-wmind_" + g.name
 func (g *GoogleHandler) factorCookie() string  { return "__Host-wmind_" + g.name + "_factor" }
 
 type GoogleHandler struct {
+	native   *NativeOAuthHandler
 	h        *AuthHandler
 	svc      *service.GoogleOAuth
 	settings domain.SettingsRepo
@@ -102,7 +103,7 @@ func (g *GoogleHandler) availability(c *gin.Context) {
 	cfg, err := g.read(c.Request.Context())
 	_, providerErr := g.provider(cfg)
 	c.Header("Cache-Control", "no-store")
-	response.OK(c, gin.H{"nativeAvailable": false, "available": err == nil && providerErr == nil && cfg.Enabled && g.sameHost(c)})
+	response.OK(c, gin.H{"nativeAvailable": g.native != nil && err == nil && providerErr == nil && cfg.Enabled && g.sameHost(c), "available": err == nil && providerErr == nil && cfg.Enabled && g.sameHost(c)})
 }
 func (g *GoogleHandler) sameHost(c *gin.Context) bool {
 	u, err := url.Parse(g.origin())
@@ -272,14 +273,22 @@ func (g *GoogleHandler) callback(c *gin.Context) {
 		googleFailure(c)
 		return
 	}
-	browser, err := c.Cookie(g.attemptCookie())
-	putGoogleCookie(c, g.attemptCookie(), "", -1)
 	query := c.Request.URL.Query()
-	if err != nil || len(query["state"]) != 1 || len(query["code"]) != 1 || query.Get("error") != "" {
+	if len(query["state"]) != 1 || len(query["code"]) != 1 || query.Get("error") != "" {
 		fail()
 		return
 	}
 	state, code := query.Get("state"), query.Get("code")
+	if g.native != nil && g.native.callback(c, g.name, state, code) {
+		return
+	}
+	browser, err := c.Cookie(g.attemptCookie())
+	putGoogleCookie(c, g.attemptCookie(), "", -1)
+	if err != nil {
+		fail()
+		return
+	}
+
 	parts := strings.Split(browser, ".")
 	if len(parts) == 3 && parts[1] != "" && parts[2] != "" {
 		if err := g.svc.FinishBinding(c.Request.Context(), state, parts[0], code, parts[1], parts[2]); err != nil {

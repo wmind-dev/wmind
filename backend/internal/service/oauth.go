@@ -147,6 +147,9 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 	if err != nil {
 		return nil, err
 	}
+	return s.issueLinked(ctx, g, cfg, sub, SessionMeta{Platform: "web"})
+}
+func (s *GoogleOAuth) issueLinked(ctx context.Context, g oauth.Google, cfg, sub string, meta SessionMeta) (*AuthResult, error) {
 	id, err := s.repo.Owner(ctx, s.name, g.ClientID, sub)
 	if err != nil {
 		return nil, oauth.ErrIdentity
@@ -176,7 +179,7 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 			return err
 		}
 		u.LastLoginAt = &now
-		result, err = s.auth.issueSession(ctx, u, SessionMeta{Platform: "web"})
+		result, err = s.auth.issueSession(ctx, u, meta)
 		return err
 	})
 	return result, err

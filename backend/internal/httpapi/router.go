@@ -33,9 +33,10 @@ type ReadyCheck struct {
 //
 // 后续里程碑会往这里加 service（Map / Share / Admin…）。
 type Deps struct {
-	Config *config.Config
-	Logger *slog.Logger
-	Ready  []ReadyCheck
+	NativeOAuth *handler.NativeOAuthHandler
+	Config      *config.Config
+	Logger      *slog.Logger
+	Ready       []ReadyCheck
 	// Auth 处理认证接口；Sessions 提供 RequireAuth 需要的令牌校验。
 	Auth     *handler.AuthHandler
 	Google   *handler.GoogleHandler
@@ -362,6 +363,9 @@ func registerAuth(v1 *gin.RouterGroup, deps Deps, limiters authLimiters) {
 		return
 	}
 	g := v1.Group("/auth")
+	if deps.NativeOAuth != nil {
+		deps.NativeOAuth.Register(g)
+	}
 	if deps.Google != nil {
 		deps.Google.RegisterPublic(g)
 	}

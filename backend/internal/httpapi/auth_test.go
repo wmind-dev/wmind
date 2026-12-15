@@ -203,6 +203,7 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 	aiHandler.History = aiHistory
 	authHandler := handler.NewAuthHandler(svc, cookie, nil, loginEncryption)
 	var google, linuxdo *handler.GoogleHandler
+	var nativeOAuth *handler.NativeOAuthHandler
 	if origin != "" {
 		google, err = handler.NewGoogleHandler(authHandler, svc, sqlite.NewOAuthRepository(db), sqlite.NewSettingsRepository(db), txManager, "http-test-encryption-key-long-enough", func() string { return origin })
 		if err != nil {
@@ -212,6 +213,7 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 		if err != nil {
 			t.Fatal(err)
 		}
+		nativeOAuth = handler.NewNativeOAuthHandler(google, linuxdo, sqlite.NewOAuthRepository(db), txManager)
 	}
 	router := httpapi.NewRouter(httpapi.Deps{
 		Config: &config.Config{
@@ -222,7 +224,7 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 			Storage: config.Storage{Dir: uploads},
 		},
 		Logger: logger,
-		Auth:   authHandler, Google: google, LinuxDO: linuxdo,
+		Auth:   authHandler, Google: google, LinuxDO: linuxdo, NativeOAuth: nativeOAuth,
 		Sessions:         svc,
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
 		Users:            handler.NewUserHandler(userSvc, svc, cookie, service.DefaultMaxAvatarBytes),

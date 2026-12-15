@@ -186,16 +186,19 @@ func (a *App) assemble(ctx context.Context) error {
 		statsRepo            domain.AdminStatsRepo
 		userRepo             domain.UserRepo
 		tokenRepo            domain.RefreshTokenRepo
-		oauthRepo            domain.OAuthRepository
-		settingsRepo         domain.SettingsRepo
-		auditRepo            domain.AuditRepo
-		mapRepo              domain.MapRepo
-		trashRepo            domain.TrashRepo
-		uploadReferences     domain.UploadReferencesRepo
-		themeRepo            domain.ThemeRepo
-		templateRepo         domain.TemplateRepo
-		shareRepo            domain.ShareRepo
-		txManager            domain.TxManager
+		oauthRepo            interface {
+			domain.OAuthRepository
+			domain.OAuthRelayRepo
+		}
+		settingsRepo     domain.SettingsRepo
+		auditRepo        domain.AuditRepo
+		mapRepo          domain.MapRepo
+		trashRepo        domain.TrashRepo
+		uploadReferences domain.UploadReferencesRepo
+		themeRepo        domain.ThemeRepo
+		templateRepo     domain.TemplateRepo
+		shareRepo        domain.ShareRepo
+		txManager        domain.TxManager
 	)
 
 	// This is the only server-assembly switch allowed to select a dialect.
@@ -481,7 +484,7 @@ func (a *App) assemble(ctx context.Context) error {
 
 	a.Handler = httpapi.NewRouter(httpapi.Deps{
 		Config: cfg, Logger: log, Ready: ready,
-		Auth: authHandler, Sessions: authSvc, Google: google, LinuxDO: linuxdo,
+		Auth: authHandler, Sessions: authSvc, Google: google, LinuxDO: linuxdo, NativeOAuth: handler.NewNativeOAuthHandler(google, linuxdo, oauthRepo, txManager),
 		// 关闭注册时让 /auth/register 在限流器之前就返回 403：关站期间的
 		// 探测不该消耗 IP 的注册配额，也不该报成「请求太频繁」。
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
