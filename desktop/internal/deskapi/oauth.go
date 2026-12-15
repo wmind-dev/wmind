@@ -87,6 +87,7 @@ func (a *api) oauth(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			a.deps.Engine.Connect(session.ServerURL, client)
+			a.resetHistoryLimit(r.Context())
 			a.saveLastConnection(session.ServerURL, session.UserEmail)
 		}
 		writeJSON(w, 200, envelope{Data: map[string]string{"status": status}})

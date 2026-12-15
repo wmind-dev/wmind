@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -380,6 +381,8 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 	// 开发构建里 Enabled() 为 false，接口会明确返回「不支持」，界面据此隐藏入口。
 	updates := newUpdaterAdapter()
 
+	syncContext, stopSync := context.WithCancel(ctx)
+	var policyWorkers sync.WaitGroup
 	handler, err := localserver.New(localserver.Config{
 		API:                app.Handler,
 		Static:             frontendDist(),
@@ -397,17 +400,20 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 			RevealInFolder:     func(path string) error { mygo.Shell.ShowItemInFolder(path); return nil },
 			Logger:             logger,
 			Settings:           app.Settings,
+			HistoryContext:     syncContext,
+			HistoryWorkers:     &policyWorkers,
 			MCP:                mcpManager,
 			LastConnectionPath: filepath.Join(paths.Root, "last-connection.json"),
 			Eval:               debugEval,
 		}),
 	})
 	if err != nil {
+		stopSync()
+		policyWorkers.Wait()
 		app.Close()
 		return nil, err
 	}
 
-	syncContext, stopSync := context.WithCancel(ctx)
 	syncDone := make(chan struct{})
 	go func() {
 		defer close(syncDone)
@@ -424,6 +430,7 @@ func assembleLocal(ctx context.Context, paths localmode.Paths, logger *slog.Logg
 			mcpManager.Stop()
 			stopSync()
 			<-syncDone
+			policyWorkers.Wait()
 			closeCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
 			if err := app.Auth.Logout(closeCtx, session.RefreshToken); err != nil {

@@ -123,7 +123,9 @@ type Deps struct {
 	// WMIND_DEBUG_EVAL）。用于在真实 WebView 里量性能，别在生产里开放。
 	Eval func(code string) (any, error)
 	// Settings 是本地站点设置：MCP 的开关、端口与令牌都存在这里。
-	Settings SettingsStore
+	Settings       SettingsStore
+	HistoryContext context.Context
+	HistoryWorkers *sync.WaitGroup
 	// MCP 管理本地 MCP 服务的启停。
 	MCP MCPManager
 	// OpenFiles 是「用户让应用打开的文件」队列，由桌面入口在 Run 之前注册
@@ -142,6 +144,12 @@ func New(deps Deps) http.Handler {
 		deps.OpenExternal = func(string) error { return errors.New("deskapi: OpenExternal is not configured") }
 	}
 	a := &api{deps: deps}
+	if deps.Settings != nil && deps.HistoryContext != nil && deps.HistoryWorkers != nil {
+		a.historyWake = make(chan struct{}, 1)
+		a.resetHistoryLimit(deps.HistoryContext)
+		deps.HistoryWorkers.Add(1)
+		go func() { defer deps.HistoryWorkers.Done(); a.runHistoryPolicy(deps.HistoryContext) }()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /desktop/status", a.status)
 	mux.HandleFunc("POST /desktop/cloud/connect", a.connect)
@@ -237,6 +245,7 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 type api struct {
 	deps         Deps
 	connectionMu sync.Mutex
+	historyWake  chan struct{}
 	pairing      *cloud.OAuthAttempt
 	pairingTimer *time.Timer
 	// pending 是等待两步验证码的登录（内存里，5 分钟后作废）。
@@ -420,6 +429,7 @@ func (a *api) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.deps.Engine.Connect(session.ServerURL, client)
+	a.resetHistoryLimit(r.Context())
 	a.saveLastConnection(session.ServerURL, req.Identifier)
 
 	a.log().Info("cloud: connected", "server", session.ServerURL, "email", session.UserEmail, "role", session.Role)
@@ -451,6 +461,7 @@ func (a *api) disconnect(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 	client := a.deps.Engine.Client()
 	a.deps.Engine.Disconnect()
+	a.resetHistoryLimit(r.Context())
 	if err := a.deps.Creds.Clear(); err != nil {
 		fail(w, http.StatusInternalServerError, "清除连接信息失败")
 		return
@@ -706,6 +717,7 @@ func (a *api) verifyTwoFactor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.deps.Engine.Connect(session.ServerURL, pending.client)
+	a.resetHistoryLimit(r.Context())
 	a.saveLastConnection(session.ServerURL, pending.identifier)
 	// 同步交给前端异步触发，别让它拖慢验证响应。
 	writeJSON(w, http.StatusOK, envelope{Data: map[string]any{
