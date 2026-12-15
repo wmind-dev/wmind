@@ -41,6 +41,7 @@ const SUITE = [
   ['import-mindmaps', '第三方导图导入 / 桌面只读与转换'],
   ['desktop-ai', '桌面 AI 来源、远端设置与本机保存'],
   ['ai-generation', 'AI配置 / 多格式素材 / 生成保存 / 取消与重试'],
+  ['editor-assistant', '编辑助手 / 默认只问答 / 显式编辑 / 删除审批'],
   ['ai-text-attachments', 'AI文本附件 / 编码 / 原文与预算 / 点击与拖放'],
   ['user-menu', '用户导航 / 权限 / 键盘与窄屏'],
   ['account-menu-layout', '账户菜单 / 正常与矮视口 / 紧凑顶栏与触控'],
