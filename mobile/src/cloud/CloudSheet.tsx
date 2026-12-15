@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Keyboard, Linking, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { BackHandler, Keyboard, Linking, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
 import { AIPreview } from '../ai/Preview';
@@ -13,6 +13,7 @@ import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from '../ui'
 import { CloudClient, CloudError, ensure, type ErrorCode } from './client';
 import type { AutoState } from './auto';
 import { syncSummary } from './syncSummary';
+import { CloudPageFrame } from './CloudPageFrame';
 import { type CloudMap, type Conflict, type Decision, type Outcome, pageSize, type Sync } from './sync';
 import {
   createLink, devices, generate, links, restoreMap, revokeDevice, revokeLink, security, trash,
@@ -24,6 +25,7 @@ export type AIEntry = { aiEntry: 'ai' | 'aiSettings'; create?: (doc: WmindDocume
 type Props = Partial<AIEntry> & {
   client: CloudClient; sync: Sync; library: Library; initial?: Entry; refresh: () => void; close: () => void;
   automatic: AutoState; syncNow: () => void;
+  openSharePage?: (entry: Entry) => void; standalone?: 'share';
 };
 type TextKey = keyof typeof cloudStrings.en;
 
@@ -43,7 +45,7 @@ function Line({ icon, label, detail, action, danger, disabled, testID }: {
   </Pressable>;
 }
 
-export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow }: Props) {
+export function CloudSheet({ library, client, sync, initial, refresh, close, aiEntry, create, automatic, syncNow, openSharePage, standalone }: Props) {
   const { s, colors, lang } = useUI();
   const t = cloudStrings[lang];
   const hint = client.loginHint();
@@ -54,7 +56,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const saved = useSaved && rememberPassword && hint?.hasPassword && hint.server === server && hint.identifier === name;
   const [pass, setPass] = useState('');
   const [code, setCode] = useState('');
-  const [page, setPage] = useState<Page>(aiEntry ?? (initial ? 'sync' : 'account'));
+  const [page, setPage] = useState<Page>(standalone === 'share' ? 'links' : aiEntry ?? (initial ? 'sync' : 'account'));
   const [entry, setEntry] = useState(initial);
   const [conflict, setConflict] = useState<Conflict>();
   const [items, setItems] = useState<CloudMap[]>([]);
@@ -62,6 +64,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   const [sessions, setSessions] = useState<Awaited<ReturnType<typeof devices>>>([]);
   const [factor, setFactor] = useState<Awaited<ReturnType<typeof security>>>();
   const [shares, setShares] = useState<ShareLink[]>([]);
+  const [sharesLoaded, setSharesLoaded] = useState(false);
+  const [leavingFor, setLeavingFor] = useState<Entry>();
   const [settings, setSettings] = useState<ShareSettings>({ password: '', expiresInDays: 7, allowDownload: false, showNotes: false });
   const [aiRevision, setAIRevision] = useState(0);
   const [prompt, setPrompt] = useState('');
@@ -354,7 +358,21 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     </>;
   }
   function loadShares(key: string) {
-    run(async () => { setShares(await links(client, sync, key)); navigate('links'); });
+    run(async () => {
+      setShares(await links(client, sync, key));
+      setSharesLoaded(true);
+      navigate('links');
+    });
+  }
+  const loadInitialShares = useEffectEvent((key: string) => loadShares(key));
+  const initialShareKey = standalone === 'share' ? initial?.key : undefined;
+  useEffect(() => {
+    if (initialShareKey) loadInitialShares(initialShareKey);
+  }, [initialShareKey]);
+  function showSharePage(item: Entry) {
+    if (!openSharePage) return;
+    Keyboard.dismiss();
+    setLeavingFor(item);
   }
   function mapPanel(snapshot: Entry) {
     const item = library.list().find(row => row.key === snapshot.key);
@@ -400,7 +418,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
           else doSync();
         }} />
       </>}
-      {summary.canOpenShares && <Line testID="cloud-map-shares" icon="link" label={t.links} action={() => loadShares(item.key)} />}
+      {summary.canOpenShares && <Line testID="cloud-map-shares" icon="link" label={t.links} action={() => showSharePage(item)} />}
     </>;
   }
 
@@ -409,7 +427,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     return <>
       <Text style={s.body}>{item.title}</Text>
       {!ready && <Text style={s.small}>{t.notSynced}</Text>}
-      <BrandButton icon="plus" label={t.newLink} disabled={!ready} action={() => navigate('newLink')} />
+      <BrandButton icon="plus" label={t.newLink} disabled={!ready || !sharesLoaded} action={() => navigate('newLink')} />
+      {sharesLoaded && !shares.length && <Text style={s.small}>{t.empty}</Text>}
       {shares.map(link => {
         const expired = link.expires !== null && !(Date.parse(link.expires) > Date.now());
         return card(<>
@@ -488,7 +507,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     catch { return <Text style={[s.body, { color: colors.red }]}>{t.saveFailed}</Text>; }
   }
   function contents() {
-    if (!user) return signIn();
+    if (!user) return standalone === 'share' ? <Text style={s.body}>{t.reauth}</Text> : signIn();
     switch (page) {
       case 'maps': return mapList();
       case 'recent': return sync.recent().map(item => <Line key={item.local} label={item.title}
@@ -497,8 +516,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       case 'trash': return binList();
       case 'devices': return deviceList();
       case 'sync': return entry ? mapPanel(entry) : account();
-      case 'links': return entry ? shareList(entry) : account();
-      case 'newLink': return entry ? shareEditor(entry) : account();
+      case 'links': return entry ? shareList(entry) : <Text style={s.body}>{t.missing}</Text>;
+      case 'newLink': return entry ? shareEditor(entry) : <Text style={s.body}>{t.missing}</Text>;
       case 'aiSettings': return <ServerSettings key={aiRevision} client={client} generate={() => navigate('ai')}
         save={(initial, draft) => run(async () => {
           // A fast save can skip the busy frame. Always discard the submitted key and reload.
@@ -511,8 +530,25 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     }
   }
   const back = page === 'ai' && aiEntry === 'aiSettings' ? 'aiSettings' : page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
-  return <Panel compact={!!user && (page === 'account' || page === 'recent' || page === 'sync' && !conflict)} title={!user ? t.connect : t[page]} close={leave} canClose={() => !lock.current}>
-    {user && <View style={[s.row, { gap: 8 }]}>
+  function screenBack() {
+    const confirmation = GlassAlert.current();
+    if (confirmation && !confirmation.toast) {
+      GlassAlert.choose(confirmation);
+      return true;
+    }
+    if (lock.current) return true;
+    if (page === 'newLink') navigate('links');
+    else leave();
+    return true;
+  }
+  const onScreenBack = useEffectEvent(screenBack);
+  useEffect(() => {
+    if (!standalone) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', onScreenBack);
+    return () => listener.remove();
+  }, [standalone]);
+  const body = <>
+    {user && !standalone && <View style={[s.row, { gap: 8 }]}>
       {page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>
         {page === 'sync' ? <Text numberOfLines={1} ellipsizeMode="middle"
@@ -534,5 +570,12 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       </View>
       {busy === 'request' && <Line label={t.stop} icon="x-circle" action={() => client.cancelRequests()} />}
     </> : renderPanel()}
+  </>;
+  if (standalone === 'share') return <CloudPageFrame id="cloud-share-page" back={screenBack}
+    title={page === 'newLink' ? t.newLink : t.links}>{body}</CloudPageFrame>;
+  return <Panel compact={!!user && (page === 'account' || page === 'recent' || page === 'sync' && !conflict)}
+    title={!user ? t.connect : t[page]} close={leave} canClose={() => !lock.current}
+    visible={!leavingFor} onDismiss={() => { if (leavingFor) openSharePage?.(leavingFor); }}>
+    {body}
   </Panel>;
 }

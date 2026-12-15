@@ -11,15 +11,16 @@ import { cloudStrings } from './cloudStrings';
 import { MyShares } from './cloud/MyShares';
 import { shareText } from './cloud/shareText';
 import { CloudSheet, type AIEntry } from './cloud/CloudSheet';
+import { shareRouteCurrent, type ShareRoute } from './cloud/route';
 
 type Sheet = Pick<Props, 'library' | 'refresh'> & {
   client: ReturnType<typeof nativeClient>; sync: Sync; automatic: AutoState; syncNow: () => void;
 };
 type Context = { saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
-type Props = { library: Library; refresh: () => void; children: ReactNode };
+type Props = { library: Library; refresh: () => void; children: ReactNode; openShare: (route: ShareRoute) => void };
 
-export function CloudProvider({ library, refresh, children }: Props) {
+export function CloudProvider({ library, refresh, children, openShare }: Props) {
   const [, redraw] = useReducer(n => n + 1, 0);
   const [client] = useState(() => nativeClient(redraw));
   const [sync, setSync] = useState<Sync>();
@@ -88,8 +89,27 @@ export function CloudProvider({ library, refresh, children }: Props) {
   };
   return <Context.Provider value={{ open, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
-    {request && sheet && <CloudSheet key={client.generation} {...sheet} initial={request.entry} close={() => setRequest(undefined)} />}
+    {request && sheet && <CloudSheet key={client.generation} {...sheet} initial={request.entry}
+      openSharePage={entry => {
+        if (generation === undefined || !client.isCurrent(generation)) return;
+        setRequest(undefined);
+        openShare({ kind: 'share', entry, generation });
+      }} close={() => setRequest(undefined)} />}
   </Context.Provider>;
+}
+
+export function CloudShareScreen({ route, close }: { route: ShareRoute; close: () => void }) {
+  const { sheet, open } = useContext(Context);
+  const generation = sheet?.client.identity() ? sheet.client.generation : undefined;
+  const valid = shareRouteCurrent(route, generation);
+  const stale = useEffectEvent(close);
+  useEffect(() => { if (!valid) stale(); }, [valid]);
+  if (!sheet || !valid) return null;
+  return <CloudSheet key={route.generation + ':' + route.entry.key} {...sheet} standalone="share" initial={route.entry}
+    close={() => {
+      close();
+      if (sheet.client.isCurrent(route.generation)) open(route.entry);
+    }} />;
 }
 
 export function useSaveAIDocument() { return useContext(Context).saveAI; }
