@@ -1,4 +1,7 @@
 import { changeTitleCommand } from '@/editor/commands/document';
+import { defineCommand } from '@/editor/commands/types';
+import { parseViewState } from '@/editor/model/view-state';
+import { installLocalVersions } from './localVersions';
 import { ulid } from '@/editor/model/ids';
 import type { WmindDocument } from '@/editor/model/types';
 import { createEditorStore } from '@/editor/store/editor-store';
@@ -26,6 +29,7 @@ export function openLibrary(db: Storage) {
   db.execSync('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS maps (' +
     'key TEXT PRIMARY KEY, rev INTEGER NOT NULL, title TEXT NOT NULL, updated INTEGER NOT NULL,' +
     'nodes INTEGER NOT NULL, sheets INTEGER NOT NULL, body TEXT NOT NULL);');
+  const history = installLocalVersions(db);
   const opened = new Map<string, number>();
   const listeners = new Set<(key: string) => void>();
   const changed = (key: string) => listeners.forEach(listener => {
@@ -81,6 +85,7 @@ export function openLibrary(db: Storage) {
     if (!row) throw Error('missingMap');
     let rev = row.rev;
     let closed = false;
+    let rollbackInMemory = false;
     const store = createEditorStore({ doc: decodeMap(row.body).document, historyLimit: 64, coalesceWindowMs: 0 });
     function save() {
       const state = store.getState();
@@ -98,7 +103,7 @@ export function openLibrary(db: Storage) {
       }
     }
     const unsubscribe = store.subscribe((state, prev) => {
-      if (state.doc !== prev.doc) save();
+      if (!rollbackInMemory && state.doc !== prev.doc) save();
     });
     opened.set(key, (opened.get(key) ?? 0) + 1);
     function close() {
@@ -110,9 +115,43 @@ export function openLibrary(db: Storage) {
       unsubscribe();
       changed(key);
     }
-    return { key, store, save, close };
+    function restoreLocalVersion(source: number, editorRevision: number, expectedRev: number) {
+      const before = store.getState();
+      const savedRev = rev;
+      if (closed || before.save.status === 'error' || before.revision !== editorRevision || rev !== expectedRev)
+        throw Error(conflict);
+      const previous = history.read(key, source);
+      const ids = previous.sheets.map(sheet => sheet.id);
+      const active = ids.includes(before.sheetId) ? before.sheetId : ids[0];
+      const viewState = parseViewState({
+        activeSheetId: active,
+        sheets: { ...previous.viewState?.sheets, ...before.doc.viewState?.sheets },
+      }, ids);
+      try {
+        before.dispatch(defineCommand({
+          type: 'mobile.localVersion.restore', label: '恢复本机版本',
+          apply(draft) {
+            Object.assign(draft, previous, { id: before.doc.id, viewState });
+            return { select: [] };
+          },
+        }));
+        // The ordinary writer above uses WHERE rev=expected. On conflict no DB
+        // row or history changed; also restore the open draft and undo stacks.
+        if (store.getState().save.status === 'error') throw Error(conflict);
+        if (active !== before.sheetId) store.getState().setSheet(active);
+      } catch (error) {
+        if (rev === savedRev) {
+          rollbackInMemory = true;
+          try { store.setState(before, true); } finally { rollbackInMemory = false; }
+        }
+        throw error;
+      }
+    }
+    return { key, store, save, close, restoreLocalVersion,
+      localVersions: (page = 1) => history.list(key, page), readLocalVersion: (rev: number) => history.read(key, rev),
+    };
   }
-  return { list, insert, remove, edit, db, snapshot, preview, rename, observe, isEditing: (key: string) => opened.has(key) };
+  return { list, insert, remove, edit, db, snapshot, preview, rename, observe, historySite: history.useSite, updateHistorySite: history.updateSite, isEditing: (key: string) => opened.has(key) };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;

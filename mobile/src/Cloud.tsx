@@ -3,7 +3,7 @@ import type { WmindDocument } from '@/editor/model/types';
 import { AppState, Text } from 'react-native';
 import { Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import type { Entry, Library } from './library';
-import { CloudError } from './cloud/client';
+import { CloudError, object } from './cloud/client';
 import { nativeClient } from './cloud/native';
 import { openSync, type Status, type Sync } from './cloud/sync';
 import { automaticSync, type AutoState } from './cloud/auto';
@@ -60,6 +60,19 @@ export function CloudProvider({ library, refresh, children }: Props) {
     return () => { state.remove(); unsubscribe(); active.dispose(); runner.current = null; };
   }, [sync, library]);
   useEffect(() => { runner.current?.account(generation); }, [generation]);
+
+  useEffect(() => {
+    const identity = client.identity();
+    try { library.historySite(identity); } catch { return; }
+    if (!identity || generation == null) return;
+    const request = new AbortController();
+    void client.request('/api/v1/site/config', 'GET', undefined, false, request.signal).then(config => {
+      if (client.isCurrent(generation) && !request.signal.aborted && object(config)) {
+        library.updateHistorySite(identity, config.mapHistoryRetention);
+      }
+    }).catch(() => { /* Keep a previously validated value for this exact account and server. */ });
+    return () => request.abort();
+  }, [client, library, generation]);
 
   function open(entry?: Entry) {
     if (pending) return;
