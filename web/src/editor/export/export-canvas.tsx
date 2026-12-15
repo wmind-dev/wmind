@@ -1,3 +1,4 @@
+import { useId } from 'react';
 /**
  * 导出用的 SVG 画布。
  *
@@ -40,7 +41,9 @@ function SheetGroup({ sheet }: { sheet: ExportSheet }) {
 }
 
 export function ExportCanvas({ ctx }: { ctx: ExportContext }) {
-  const { width, height, scale } = ctx;
+  const { width, height, scale, watermark } = ctx;
+  const tile = useId();
+  const ink = '#696969';
 
   return (
     <svg
@@ -68,6 +71,21 @@ export function ExportCanvas({ ctx }: { ctx: ExportContext }) {
       {ctx.sheets.map((sheet) => (
         <SheetGroup key={sheet.id} sheet={sheet} />
       ))}
+
+      {watermark && <>
+        <defs>
+          <pattern id={tile} width={watermark.x} height={watermark.y} patternUnits="userSpaceOnUse"
+            patternTransform={`translate(${width / 2} ${height / 2}) rotate(${watermark.angle})`}
+            x={-watermark.x / 2} y={-watermark.y / 2}>
+            <text x={watermark.x / 2} y={watermark.y / 2 + 6} textAnchor="middle"
+              fill={ink} fontSize={18} fontWeight={600}
+              {...(watermark.text.length * 18 > watermark.x - 12 ? { textLength: watermark.x - 12, lengthAdjust: 'spacingAndGlyphs' } : {})}>
+              {watermark.text}
+            </text>
+          </pattern>
+        </defs>
+        <rect width={width} height={height} fill={`url(#${tile})`} opacity={watermark.opacity / 100} />
+      </>}
 
       {ctx.border.stroke === null ? null : (
         <rect

@@ -313,3 +313,28 @@ describe('数据 URL 与文件名', () => {
     expect(exportFileName('a'.repeat(200), 'svg').length).toBeLessThanOrEqual(84);
   });
 });
+
+describe('铺满水印', () => {
+  it('默认不渲染；透明画布保留原品牌底脚，铺排视图随倍率缩放', () => {
+    const doc = docWith({ sheets: 3 });
+    const original = buildExportContext(doc, 'sheet-0', opts({ scope: 'all', format: 'png', transparent: true }));
+    expect(buildExportSvg(original)).not.toContain('patternUnits=');
+    const tiled = buildExportContext(doc, 'sheet-0', opts({ scope: 'all', format: 'png', transparent: true,
+      watermark: { angle: -35, x: 170, y: 120, opacity: 25 }, brandText: '甲&乙', scale: 3 }));
+    const svg = buildExportSvg(tiled);
+    expect(tiled.background).toBeNull();
+    expect(tiled.height).toBe(original.height);
+    expect(svg).toContain('rotate(-35)');
+    expect(svg).toContain('width="170" height="120" patternUnits="userSpaceOnUse"');
+    expect(svg).toContain('opacity="0.25"');
+    expect(svg.match(/甲&amp;乙/g)).toHaveLength(2);
+    expect(svg).toContain(`width="${Math.round(tiled.width * 3)}"`);
+  });
+
+  it('保护异常值并在关闭品牌底脚时仍可单独铺满', () => {
+    const ctx = buildExportContext(docWith(), 'sheet-0', opts({ brand: false, brandText: '',
+      watermark: { angle: Infinity, x: -100, y: 10000, opacity: NaN } }));
+    expect(ctx.brand).toBe(false);
+    expect(ctx.watermark).toEqual({ angle: -30, x: 72, y: 280, opacity: 18, text: 'wmind' });
+  });
+});

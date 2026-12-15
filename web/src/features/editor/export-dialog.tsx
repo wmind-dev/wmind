@@ -1,3 +1,4 @@
+import { DEFAULT_WATERMARK, WATERMARK_LIMITS } from '@/editor/export/watermark';
 /**
  * 导出对话框。
  *
@@ -702,7 +703,7 @@ export function ExportDialog({ open, document: doc, sheetId, brandLocked = false
                 {/* 品牌文字：默认套用站点设置，但允许当场改——同一份图可能要发给
                     两个客户，各自落款不同。只勾了「品牌标识」才出现，否则屏幕上
                     会多一个永远用不到的输入框。 */}
-                {!brandLocked && options.brand ? (
+                {!brandLocked && (options.brand || options.watermark) ? (
                   <label className="flex flex-col gap-1 pl-6 text-[11px] font-normal text-muted-foreground">
                     {t('editor.export.brandText')}
                     <input
@@ -720,6 +721,22 @@ export function ExportDialog({ open, document: doc, sheetId, brandLocked = false
                     />
                   </label>
                 ) : null}
+                {!brandLocked && <>
+                  <Checkbox label={t('editor.export.watermark')} checked={!!options.watermark}
+                    onCheckedChange={(checked) => patch({ watermark: checked ? DEFAULT_WATERMARK : undefined })} />
+                  {options.watermark && <fieldset className="grid grid-cols-2 gap-2 pl-6">
+                    {(['angle', 'x', 'y', 'opacity'] as const).map((key) => (
+                      <label key={key} className="flex flex-col gap-1 text-xs">
+                        {t(`editor.export.watermark_${key}`)}: {options.watermark?.[key]}
+                        <input type="range" min={WATERMARK_LIMITS[key][0]} max={WATERMARK_LIMITS[key][1]}
+                          value={options.watermark?.[key]}
+                          onChange={(event) => patch({ watermark: {
+                            ...(options.watermark ?? DEFAULT_WATERMARK), [key]: event.target.valueAsNumber,
+                          } })} />
+                      </label>
+                    ))}
+                  </fieldset>}
+                </>}
                 {options.format === 'jpeg' && options.transparent ? (
                   // 勾着「透明背景」却导 JPEG，预览里是白底——不解释一句，用户会以为
                   // 透明选项失效了。

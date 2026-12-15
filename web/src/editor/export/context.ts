@@ -1,3 +1,4 @@
+import { normalizeWatermark, type Watermark } from './watermark';
 /**
  * 导出选项与导出上下文。
  *
@@ -189,6 +190,7 @@ export interface ExportOptions {
    * 勾着开关却写空，页脚那一行就不该占位，见 `buildExportContext`。
    */
   brandText: string;
+  watermark?: Watermark;
 }
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
@@ -208,7 +210,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 export function resolveExportOptions(options: ExportOptions, lockedBrand?: string): ExportOptions {
   // 文本与 XMind 不是图片，不增加水印节点或改变它们的内容。
   if (lockedBrand === undefined || isDocumentFormat(options.format)) return options;
-  return { ...options, brand: true, brandText: lockedBrand.trim() || DEFAULT_EXPORT_OPTIONS.brandText };
+  return { ...options, watermark: undefined, brand: true, brandText: lockedBrand.trim() || DEFAULT_EXPORT_OPTIONS.brandText };
 }
 
 /** 多画布纵向排列时的间距。 */
@@ -250,6 +252,7 @@ export interface ExportContext {
   brand: boolean;
   /** 品牌标识的文字（已 trim）。`brand` 为 false 时无意义。 */
   brandText: string;
+  watermark?: Watermark & { text: string };
   scale: number;
   /**
    * 内嵌字体的 `@font-face` 规则，写进 SVG 的 `<defs><style>`。
@@ -404,6 +407,8 @@ export function buildExportContext(
     date: options.date ? today(now) : null,
     brand,
     brandText,
+    watermark: options.watermark ? { ...normalizeWatermark(options.watermark),
+      text: Array.from(brandText || DEFAULT_EXPORT_OPTIONS.brandText).slice(0, 64).join('') } : undefined,
     scale: options.scale,
     fontCss: '',
   };

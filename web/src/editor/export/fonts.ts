@@ -76,6 +76,7 @@ export function paintedRuns(ctx: ExportContext): PaintedRun[] {
 
   if (ctx.date !== null) addDecoration(ctx.date);
   if (ctx.brand) addDecoration(ctx.brandText);
+  if (ctx.watermark) addDecoration(ctx.watermark.text, 600);
 
   return runs;
 }
