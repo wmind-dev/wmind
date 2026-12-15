@@ -5,7 +5,7 @@ import { nativeApplicationVersion } from 'expo-application';
 import Feather from '@expo/vector-icons/Feather';
 import { AISettings } from './ai/AISettings';
 import { BrandingLoader } from './BrandingLoader';
-import { BrandButton, Button, GlassAlert, useUI, type Icon } from './ui';
+import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import { strings } from './strings';
 import { languageOptions } from './appearance';
 import { updateChecker, type Update } from './updates';
@@ -114,8 +114,16 @@ export function SettingsScreen({ update, show, back, about }: {
   const [language, showLanguage] = useState(false);
   const [ai, showAI] = useState(false);
   const t = strings[lang];
-  const [expanded, expand] = useState(!!update);
-  const ready = useMemo(() => expanded && updaterReady(), [expanded]);
+  const [expanded, expand] = useState(false);
+  const [release, presentRelease] = useState<Update | null>(null);
+  const [releaseVisible, showRelease] = useState(false);
+  function openRelease(result: Update) {
+    presentRelease(result);
+    showRelease(true);
+  }
+  const closeRelease = () => showRelease(false);
+  const finishRelease = () => { presentRelease(null); showRelease(false); };
+  const ready = useMemo(() => (expanded || !!release) && updaterReady(), [expanded, release]);
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
   const changed = update ? t.available + ' ' + update.version : '';
   async function manual() {
@@ -124,6 +132,7 @@ export function SettingsScreen({ update, show, back, about }: {
     try {
       const result = await check(true);
       show(result);
+      if (result) openRelease(result);
       setStatus(result ? 'idle' : 'current');
     } catch { setStatus('failed'); }
   }
@@ -144,7 +153,11 @@ export function SettingsScreen({ update, show, back, about }: {
       <Row testID="settings-ai" title={t.aiSettings} icon="zap"
         action={() => showAI(true)} />
       <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
-        expanded={expanded} action={() => { showLanguage(false); expand(!expanded); }} />
+        expanded={expanded} action={() => {
+          showLanguage(false);
+          if (update) openRelease(update);
+          else expand(!expanded);
+        }} />
       {expanded && <View style={[s.card, { gap: 12 }]}>
         <View style={[s.row, { gap: 8 }]}>
           <Text testID="update-version" style={[s.small, { flex: 1 }]}>{t.installed} · Wmind {version ?? '—'}</Text>
@@ -158,16 +171,19 @@ export function SettingsScreen({ update, show, back, about }: {
         {(!check || !ready) && <Text testID="update-unavailable" style={s.small}>{Platform.OS === 'ios' ? t.iosUpdate : t.noUpdater}</Text>}
         {status === 'failed' && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{t.checkFailed}</Text>}
         {!update && status === 'current' && <Text accessibilityLiveRegion="polite" style={s.body}>{t.current}</Text>}
-        {update && <Release key={[update.url, update.digest, update.size].join(':')} update={update} ready={ready} />}
       </View>}
       <Row testID="settings-about" title={t.about} icon="info" action={about} />
+      {release && <Panel title={t.available + ' · ' + release.version}
+        visible={releaseVisible} close={finishRelease} onDismiss={finishRelease}>
+        <Release key={[release.url, release.digest, release.size].join(':')} update={release} ready={ready} close={closeRelease} />
+      </Panel>}
       {ai && <AISettings close={() => showAI(false)} />}
   </SettingsPage>;
 }
 
 type Notice = 'failedDownload' | 'failedCheck' | 'invalidPackage' | 'cannotInstall' | 'installPermission' | 'resumeInstall';
 
-function Release({ update, ready }: { update: Update; ready: boolean }) {
+function Release({ update, ready, close }: { update: Update; ready: boolean; close: () => void }) {
   const { lang, s, colors } = useUI();
   const t = strings[lang];
   const [notice, explain] = useState<Notice>();
@@ -221,7 +237,6 @@ function Release({ update, ready }: { update: Update; ready: boolean }) {
   const label = notice === 'installPermission' ? t.allowInstall : digest ? t.install :
     t.downloadInstall + ' · ' + (update.size / 1048576).toFixed(1) + ' MB';
   return <>
-    <Text style={s.body}>{t.whatsNew} · {update.version}</Text>
     <Text style={s.small}>{update.notes.replace(/^#{1,6} +/gm, '').replace(/^[-*] +/gm, '• ') || t.noNotes}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={[s.small, error && { color: colors.red }]}>{t[notice]}</Text>}
     {!ready ? null : !update.manifest
@@ -237,5 +252,9 @@ function Release({ update, ready }: { update: Update; ready: boolean }) {
         <Button testID="update-cancel" icon="x-circle" label={t.cancel} action={() => active.current?.abort()} />
       </View> : busy ? <BrandingLoader size="small" label={t.verifying} /> :
         <BrandButton testID="update-install" label={label} icon={digest ? 'package' : 'download'} action={run} />}
+    {!busy && <Pressable testID="update-dismiss" accessibilityRole="button" accessibilityLabel={t.cancel} onPress={close}
+      style={[s.row, { justifyContent: 'center', minHeight: 44 }]}>
+      <Text style={s.body}>{t.cancel}</Text>
+    </Pressable>}
   </>;
 }
