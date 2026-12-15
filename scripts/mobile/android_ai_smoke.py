@@ -225,11 +225,33 @@ def clear_fixture(pid):
     tap(pid, "#settings-page-back")
 
 
-def main():
-    if (os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1"
-            or shell("settings", "get", "global", "airplane_mode_on") != "1"
-            or shell("settings", "get", "global", "wifi_on") != "0"):
+def enforce_offline_fixture():
+    # Android's system UI (e.g. the share chooser) can change service state.
+    # Reassert isolation at the boundary of the AI test, not on a physical phone.
+    if (os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("ANDROID_SERIAL") != "emulator-5554"
+            or shell("getprop", "ro.kernel.qemu") != "1"):
         raise RuntimeError("Use only the fresh offline GitHub Actions smoke AVD")
+    shell("cmd", "connectivity", "airplane-mode", "enable")
+    for _ in range(6):
+        if shell("settings", "get", "global", "airplane_mode_on") == "1":
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError("AI fixture airplane mode did not activate")
+    shell("svc", "wifi", "disable")
+    for _ in range(6):
+        airplane = shell("settings", "get", "global", "airplane_mode_on")
+        wifi = shell("settings", "get", "global", "wifi_on")
+        if airplane == "1" and wifi == "0":
+            print("AI fixture isolation verified: virtual device, airplane=1, Wi-Fi=0", flush=True)
+            return
+        time.sleep(0.5)
+    print(f"AI fixture isolation failed: airplane_enabled={airplane == '1'}, Wi-Fi_disabled={wifi == '0'}", flush=True)
+    raise RuntimeError("Use only the fresh offline GitHub Actions smoke AVD")
+
+
+def main():
+    enforce_offline_fixture()
     pid = shell(f"pidof {APP} || true")
     if not pid.isdigit():
         raise RuntimeError("Run after android_smoke.py, with its synthetic maps open in the library")

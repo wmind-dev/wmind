@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Dedicated unsigned/debug-signed AVD build. Never invoked by the signed release job.
+# For AVD and unsigned ARM compilation only. Never invoked by the credential/signing job.
 set -euo pipefail
-log="${RUNNER_TEMP:?Run from the isolated AVD workflow}/wmind-gradle-smoke.log"
+log="${RUNNER_TEMP:?Run from an isolated Android build job}/wmind-gradle-smoke.log"
 plugin=org.gradle.toolchains.foojay-resolver-convention
 marker="$plugin:$plugin.gradle.plugin:1.0.0"
 portal="https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/$plugin.gradle.plugin/1.0.0/$plugin.gradle.plugin-1.0.0.pom"

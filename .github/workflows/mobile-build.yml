@@ -89,7 +89,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           assemble() {
-            NODE_ENV=production ./gradlew --no-daemon --max-workers=2 \
+            NODE_ENV=production bash ../../scripts/mobile/build_smoke_apk.sh --no-daemon --max-workers=2 \
               '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m' \
               -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "$@" :app:assembleRelease
           }

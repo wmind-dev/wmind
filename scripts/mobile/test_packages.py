@@ -122,6 +122,9 @@ else
 fi
 """)
         wrapper.chmod(0o755)
+        helper = self.root / "scripts/mobile/build_smoke_apk.sh"
+        helper.parent.mkdir(parents=True)
+        helper.write_bytes(Path("scripts/mobile/build_smoke_apk.sh").read_bytes())
         subprocess.run(["bash", "-e", "-c", script], cwd=self.root, check=True,
                        env={"JAVA_HOME_17_X64": "/usr", "RUNNER_TEMP": str(self.root), "PATH": "/usr/bin:/bin"})
         self.assertEqual((self.root / "wmind-universal/app-release-unsigned.apk").read_text(), "both\n")
@@ -246,6 +249,10 @@ class SigningTests(unittest.TestCase):
     def test_secrets_never_passed_to_build_or_checkout(self):
         self.assertNotIn("pull_request", self.workflow)
         self.assertNotIn("checkout@", self.signing_job)
+        self.assertNotIn("build_smoke_apk.sh", self.signing_job)
+        android = self.workflow.split("\n  android:\n")[1].split("\n  sign:\n")[0]
+        self.assertIn("bash ../../scripts/mobile/build_smoke_apk.sh", android)
+        self.assertNotIn("secrets.", android)
         self.assertIn("github.actor == 'woliubang256'", self.workflow)
         self.assertIn("github.triggering_actor == 'woliubang256'", self.workflow)
         self.assertEqual(self.workflow.count("secrets."), 4)

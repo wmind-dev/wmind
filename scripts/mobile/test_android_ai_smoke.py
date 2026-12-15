@@ -43,13 +43,40 @@ class AIAndroidSmokeTests(unittest.TestCase):
         self.assertEqual(len(commands), 2)
         self.assertTrue(all(400 < int(c[3]) < int(c[5]) < 2210 for c in commands))
 
-    def test_refuse_even_a_github_actions_avd_when_online(self):
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), patch.object(
-            smoke, "shell", side_effect=["1", "1", "1"]
-        ), patch.object(smoke, "configure") as change:
+    def test_refuse_even_a_github_actions_avd_when_wifi_does_not_turn_off(self):
+        def stubborn(*args):
+            if args[-1] == "wifi_on":
+                return "1"
+            return "1" if args[0] in ("getprop", "settings") else ""
+
+        with (patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "ANDROID_SERIAL": "emulator-5554"}),
+              patch.object(smoke, "shell", side_effect=stubborn) as shell,
+              patch.object(smoke.time, "sleep"),
+              patch.object(smoke, "configure") as change):
             with self.assertRaisesRegex(RuntimeError, "fresh offline"):
                 smoke.main()
+            shell.assert_any_call("svc", "wifi", "disable")
             change.assert_not_called()
+
+    def test_reassert_offline_and_check_both_states_before_ai(self):
+        with (patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "ANDROID_SERIAL": "emulator-5554"}),
+              patch.object(smoke, "shell", side_effect=["1", "", "1", "", "1", "0"]) as shell):
+            smoke.enforce_offline_fixture()
+            self.assertEqual([call.args for call in shell.call_args_list], [
+                ("getprop", "ro.kernel.qemu"),
+                ("cmd", "connectivity", "airplane-mode", "enable"),
+                ("settings", "get", "global", "airplane_mode_on"),
+                ("svc", "wifi", "disable"),
+                ("settings", "get", "global", "airplane_mode_on"),
+                ("settings", "get", "global", "wifi_on"),
+            ])
+
+    def test_a_physical_device_is_not_reconfigured(self):
+        with (patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "ANDROID_SERIAL": "emulator-5554"}),
+              patch.object(smoke, "shell", return_value="0") as shell):
+            with self.assertRaisesRegex(RuntimeError, "fresh offline"):
+                smoke.enforce_offline_fixture()
+            shell.assert_called_once_with("getprop", "ro.kernel.qemu")
 
 
 if __name__ == "__main__":
