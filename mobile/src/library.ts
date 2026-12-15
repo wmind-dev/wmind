@@ -2,6 +2,7 @@ import { changeTitleCommand } from '@/editor/commands/document';
 import { defineCommand } from '@/editor/commands/types';
 import { parseViewState } from '@/editor/model/view-state';
 import { installLocalVersions } from './localVersions';
+import { createLibrarySearch, LIBRARY_SEARCH_FIELDS, type SearchField } from './librarySearch';
 import { ulid } from '@/editor/model/ids';
 import type { WmindDocument } from '@/editor/model/types';
 import { createEditorStore } from '@/editor/store/editor-store';
@@ -13,6 +14,7 @@ export interface Storage {
   runSync(sql: string, ...values: Value[]): { changes: number };
   getAllSync<T>(sql: string, ...values: Value[]): T[];
   getFirstSync<T>(sql: string, ...values: Value[]): T | null;
+  getAllAsync?<T>(sql: string, ...values: Value[]): Promise<T[]>;
 }
 export type Entry = { key: string; title: string; updated: number; nodes: number; rev: number; sheets: number };
 const conflict = 'conflict';
@@ -30,6 +32,9 @@ export function openLibrary(db: Storage) {
     'key TEXT PRIMARY KEY, rev INTEGER NOT NULL, title TEXT NOT NULL, updated INTEGER NOT NULL,' +
     'nodes INTEGER NOT NULL, sheets INTEGER NOT NULL, body TEXT NOT NULL);');
   const history = installLocalVersions(db);
+  const searchContent = createLibrarySearch(async (key, rev) => db.getAllAsync
+    ? db.getAllAsync<SearchField>(LIBRARY_SEARCH_FIELDS, key, rev)
+    : db.getAllSync<SearchField>(LIBRARY_SEARCH_FIELDS, key, rev));
   const opened = new Map<string, number>();
   const listeners = new Set<(key: string) => void>();
   const changed = (key: string) => listeners.forEach(listener => {
@@ -151,7 +156,7 @@ export function openLibrary(db: Storage) {
       localVersions: (page = 1) => history.list(key, page), readLocalVersion: (rev: number) => history.read(key, rev),
     };
   }
-  return { list, insert, remove, edit, db, snapshot, preview, rename, observe, historySite: history.useSite, updateHistorySite: history.updateSite, isEditing: (key: string) => opened.has(key) };
+  return { list, insert, remove, edit, db, snapshot, preview, searchContent, rename, observe, historySite: history.useSite, updateHistorySite: history.updateSite, isEditing: (key: string) => opened.has(key) };
 }
 export type Library = ReturnType<typeof openLibrary>;
 export type Session = ReturnType<Library['edit']>;
