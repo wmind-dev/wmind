@@ -318,6 +318,35 @@ def inspect_export_preview(pid):
     wait_for(pid, "#export-preview", selected=("export-jpeg", "export-scale-1", "export-pad-24"))
 
 
+def library_gestures(pid):
+    # Add enough synthetic local list items after restart assertions to scroll
+    # the toolbar right out. Never open cloud, provider, or external links.
+    tap(pid, "#panel-close", "查找与大纲")
+    tap(pid, "#editor-back")
+    for _ in range(12):
+        tap(pid, "#home-new")
+        tap(pid, "#new-blank")
+        tap(pid, "#prompt-done")
+        tap(pid, "#editor-back", "已保存到本机")
+    wait_for(pid, "#home-count", "最近导图 (13)", "#home-search")
+    shell("input", "swipe", "490", "1900", "490", "640", "520")
+    x, y = wait_for(pid, "#home-fab", "#home-header", absent=("#home-fab-import", "#home-fab-new"))
+    screenshot("11-frosted-scrolled-library", dark=False)
+    # Drag and release. A native tap at the original dock then expands the two
+    # actions. If the swipe itself generated a tap the absence check fails.
+    shell("input", "swipe", str(x), str(y), str(x - 360), str(y - 490), "480")
+    wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new", "#editor-back"))
+    tap(pid, "#home-fab")
+    wait_for(pid, "#home-fab-import", "#home-fab-new")
+    screenshot("12-floating-library-actions", dark=False)
+    shell("input", "keyevent", "KEYCODE_BACK")
+    wait_for(pid, "#home-fab", absent=("#home-fab-import", "#home-fab-new"))
+    # Two scroll distances guarantee return from the fling tail even at large fonts.
+    for _ in range(3):
+        shell("input", "swipe", "490", "600", "490", "2080", "320")
+    wait_for(pid, "#home-import", "#home-new", "#home-search", "#home-view", absent=("#home-fab",))
+
+
 def exercise(reopen):
     stage = "reopen" if reopen else "first-run"
     print(f"Checking {stage}", flush=True)
@@ -367,6 +396,8 @@ def exercise(reopen):
         tap(pid, "#editor-outline")
         wait_for(pid, CHILD, "查找与大纲")
         screenshot(f"{stage}-outline")
+        if reopen:
+            library_gestures(pid)
     except Exception as err:
         with (OUT / "diagnostics.txt").open("a") as stream:
             print(f"{stage}: {scrub(str(err))}", file=stream)

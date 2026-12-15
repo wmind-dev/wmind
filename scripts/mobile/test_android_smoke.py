@@ -111,12 +111,13 @@ class AndroidSmokeTests(unittest.TestCase):
                 smoke.home("44", "reopen", "zh", dark=False)
         screenshot.assert_called_once()
 
+    @patch("android_smoke.library_gestures")
     @patch("android_smoke.inspect_export_preview")
     @patch("android_smoke.diagnostics")
     @patch("android_smoke.screenshot")
     @patch("android_smoke.home")
     @patch("android_smoke.shell")
-    def test_reopen_taps_local_row_not_sync_with_same_title(self, shell, _home, _shot, _log, preview):
+    def test_reopen_taps_local_row_not_sync_with_same_title(self, shell, _home, _shot, _log, preview, library_gestures):
         # Both controls expose the title; the sync button appears last in the UI tree.
         library = ("<root>" + screen("未命名导图 2 主题", attr="content-desc",
                                     resource=smoke.APP + ":id/home-open-0")
