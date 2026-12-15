@@ -275,6 +275,10 @@ func (s *AuthService) beginTwoFactorLogin(ctx context.Context, user *domain.User
 	return &AuthResult{ChallengeToken: token, ExpiresIn: 300}, nil
 }
 func (s *AuthService) VerifyTwoFactorLogin(ctx context.Context, token, code string, meta SessionMeta) (*AuthResult, error) {
+	return s.verifyTwoFactorLogin(ctx, token, code, meta, nil)
+}
+
+func (s *AuthService) verifyTwoFactorLogin(ctx context.Context, token, code string, meta SessionMeta, allowed func(context.Context) error) (*AuthResult, error) {
 	uid, _, ok := strings.Cut(token, ".")
 	if !ok || len(token) > 150 || s.twoFactor == nil {
 		return nil, apperr.New(apperr.CodeAuthTwoFactorExpired, "")
@@ -293,6 +297,11 @@ func (s *AuthService) VerifyTwoFactorLogin(ctx context.Context, token, code stri
 	var result *AuthResult
 	var rejected error
 	err = s.withTwoFactor(ctx, user, func(ctx context.Context, state *domain.TwoFactorState) error {
+		if allowed != nil {
+			if err := allowed(ctx); err != nil {
+				return err
+			}
+		}
 		if !user.IsActive() {
 			return apperr.New(apperr.CodeAuthAccountDisabled, "")
 		}

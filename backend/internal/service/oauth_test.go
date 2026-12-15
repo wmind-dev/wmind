@@ -32,7 +32,7 @@ func TestGoogleOAuthLinkedAccountUsesOriginalAuthentication(t *testing.T) {
 	}
 	store := sqlite.NewOAuthRepository(db)
 	enabled := true
-	g := NewGoogleOAuth(f.svc, store, func() (oauth.Google, bool) {
+	g := NewGoogleOAuth(f.svc, store, func(context.Context) (oauth.Google, bool) {
 		return oauth.Google{ClientID: "test-client", ClientSecret: "fixture-secret", Origin: "https://wmind.example"}, enabled
 	})
 	exchanges := 0

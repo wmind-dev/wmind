@@ -13,6 +13,7 @@ type OAuthRepository interface {
 	Create(context.Context, OAuthAttempt, int64) error
 	Consume(context.Context, OAuthAttempt, int64) (*OAuthAttempt, error)
 	Bind(context.Context, string, string, string, int64) error
+	Subject(context.Context, string, string, int64) (string, error)
 	Owner(context.Context, string, string, string) (int64, error)
 	Unbind(context.Context, string, string, string, int64) error
 }

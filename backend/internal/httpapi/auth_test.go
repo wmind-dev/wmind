@@ -52,6 +52,10 @@ type authTestServer struct {
 
 func newAuthTestServer(t *testing.T) *authTestServer {
 	t.Helper()
+	return newAuthTestServerWithOAuth(t, "")
+}
+func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
+	t.Helper()
 
 	db, err := sqlite.Open(filepath.Join(t.TempDir(), "auth.db"))
 	if err != nil {
@@ -197,6 +201,14 @@ func newAuthTestServer(t *testing.T) *authTestServer {
 	aiHistory := handler.NewAISessionHandler(aisessions.New(db), sqlite.NewMapRepository(db), aiSvc, adminSvc)
 	aiHandler := handler.NewAIHandler(aiSvc, adminSvc)
 	aiHandler.History = aiHistory
+	authHandler := handler.NewAuthHandler(svc, cookie, nil, loginEncryption)
+	var google *handler.GoogleHandler
+	if origin != "" {
+		google, err = handler.NewGoogleHandler(authHandler, svc, sqlite.NewOAuthRepository(db), sqlite.NewSettingsRepository(db), txManager, "http-test-encryption-key-long-enough", func() string { return origin })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	router := httpapi.NewRouter(httpapi.Deps{
 		Config: &config.Config{
 			Env:  config.EnvDevelopment,
@@ -205,8 +217,8 @@ func newAuthTestServer(t *testing.T) *authTestServer {
 			// 目录是同一个，否则上传成功但取不到文件。
 			Storage: config.Storage{Dir: uploads},
 		},
-		Logger:           logger,
-		Auth:             handler.NewAuthHandler(svc, cookie, nil, loginEncryption),
+		Logger: logger,
+		Auth:   authHandler, Google: google,
 		Sessions:         svc,
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
 		Users:            handler.NewUserHandler(userSvc, svc, cookie, service.DefaultMaxAvatarBytes),

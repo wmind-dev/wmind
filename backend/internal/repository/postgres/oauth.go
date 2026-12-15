@@ -56,3 +56,9 @@ func (r *OAuthRepository) Unbind(ctx context.Context, provider, clientID, subjec
 }
 
 var _ domain.OAuthRepository = (*OAuthRepository)(nil)
+
+func (r *OAuthRepository) Subject(ctx context.Context, provider, clientID string, userID int64) (string, error) {
+	var sub string
+	err := r.conn(ctx).QueryRow(ctx, "SELECT subject FROM oauth_identities WHERE provider=$1 AND client_id=$2 AND user_id=$3", provider, clientID, userID).Scan(&sub)
+	return sub, mapPGError(err)
+}

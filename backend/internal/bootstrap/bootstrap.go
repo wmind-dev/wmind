@@ -185,6 +185,7 @@ func (a *App) assemble(ctx context.Context) error {
 		statsRepo            domain.AdminStatsRepo
 		userRepo             domain.UserRepo
 		tokenRepo            domain.RefreshTokenRepo
+		oauthRepo            domain.OAuthRepository
 		settingsRepo         domain.SettingsRepo
 		auditRepo            domain.AuditRepo
 		mapRepo              domain.MapRepo
@@ -224,6 +225,7 @@ func (a *App) assemble(ctx context.Context) error {
 		userRepo = sqliterepo.NewUserRepository(db)
 		tokenRepo = sqliterepo.NewRefreshTokenRepository(db)
 		settingsRepo = sqliterepo.NewSettingsRepository(db)
+		oauthRepo = sqliterepo.NewOAuthRepository(db)
 		auditRepo = sqliterepo.NewAuditRepository(db)
 		mapRepo = sqliterepo.NewMapRepository(db)
 		trashRepo = sqliterepo.NewTrashRepository(db)
@@ -262,6 +264,7 @@ func (a *App) assemble(ctx context.Context) error {
 		userRepo = postgresrepo.NewUserRepository(pool)
 		tokenRepo = postgresrepo.NewRefreshTokenRepository(pool)
 		settingsRepo = postgresrepo.NewSettingsRepository(pool)
+		oauthRepo = postgresrepo.NewOAuthRepository(pool)
 		auditRepo = postgresrepo.NewAuditRepository(pool)
 		mapRepo = postgresrepo.NewMapRepository(pool)
 		trashRepo = postgresrepo.NewTrashRepository(pool)
@@ -464,9 +467,13 @@ func (a *App) assemble(ctx context.Context) error {
 	aiHistoryHandler := handler.NewAISessionHandler(aiHistory, mapRepo, aiSvc, adminSvc)
 	aiHandler := handler.NewAIHandler(aiSvc, adminSvc)
 	aiHandler.History = aiHistoryHandler
+	google, err := handler.NewGoogleHandler(authHandler, authSvc, oauthRepo, settingsRepo, txManager, factorKey, settingsSvc.SiteBaseURL)
+	if err != nil {
+		return fmt.Errorf("initialize Google OAuth: %w", err)
+	}
 	a.Handler = httpapi.NewRouter(httpapi.Deps{
 		Config: cfg, Logger: log, Ready: ready,
-		Auth: authHandler, Sessions: authSvc,
+		Auth: authHandler, Sessions: authSvc, Google: google,
 		// 关闭注册时让 /auth/register 在限流器之前就返回 403：关站期间的
 		// 探测不该消耗 IP 的注册配额，也不该报成「请求太频繁」。
 		RegistrationOpen: settingsSvc.RegistrationEnabled,

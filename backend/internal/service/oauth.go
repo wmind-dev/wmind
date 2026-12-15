@@ -15,18 +15,18 @@ import (
 type GoogleOAuth struct {
 	auth     *AuthService
 	repo     domain.OAuthRepository
-	config   func() (oauth.Google, bool)
+	config   func(context.Context) (oauth.Google, bool)
 	exchange func(context.Context, oauth.Google, string, string, string) (string, error)
 }
 
-func NewGoogleOAuth(auth *AuthService, repo domain.OAuthRepository, config func() (oauth.Google, bool)) *GoogleOAuth {
+func NewGoogleOAuth(auth *AuthService, repo domain.OAuthRepository, config func(context.Context) (oauth.Google, bool)) *GoogleOAuth {
 	return &GoogleOAuth{auth: auth, repo: repo, config: config, exchange: func(ctx context.Context, g oauth.Google, code, nonce, verifier string) (string, error) {
 		return g.Exchange(ctx, code, nonce, verifier)
 	}}
 }
 
-func (s *GoogleOAuth) current() (oauth.Google, string, error) {
-	g, enabled := s.config()
+func (s *GoogleOAuth) current(ctx context.Context) (oauth.Google, string, error) {
+	g, enabled := s.config(ctx)
 	if !enabled {
 		return g, "", oauth.ErrUnavailable
 	}
@@ -76,7 +76,7 @@ func (s *GoogleOAuth) StartBinding(ctx context.Context, uid, sid, password, fact
 }
 
 func (s *GoogleOAuth) start(ctx context.Context, sid string, userID int64) (GoogleStart, error) {
-	g, cfg, err := s.current()
+	g, cfg, err := s.current(ctx)
 	if err != nil {
 		return GoogleStart{}, err
 	}
@@ -106,7 +106,7 @@ func (s *GoogleOAuth) checkSession(ctx context.Context, userID int64, sid string
 }
 
 func (s *GoogleOAuth) redeem(ctx context.Context, state, browser, code, sid string, userID int64) (oauth.Google, string, string, error) {
-	g, cfg, err := s.current()
+	g, cfg, err := s.current(ctx)
 	if err != nil {
 		return g, "", "", err
 	}
@@ -122,14 +122,14 @@ func (s *GoogleOAuth) redeem(ctx context.Context, state, browser, code, sid stri
 	if err != nil {
 		return g, "", "", err
 	}
-	if err := s.stillEnabled(cfg); err != nil {
+	if err := s.stillEnabled(ctx, cfg); err != nil {
 		return g, "", "", err
 	}
 	return g, cfg, sub, nil
 }
 
-func (s *GoogleOAuth) stillEnabled(want string) error {
-	_, cfg, err := s.current()
+func (s *GoogleOAuth) stillEnabled(ctx context.Context, want string) error {
+	_, cfg, err := s.current(ctx)
 	if err != nil || cfg != want {
 		return oauth.ErrUnavailable
 	}
@@ -153,7 +153,7 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 	}
 	var result *AuthResult
 	err = s.auth.withTwoFactor(ctx, u, func(ctx context.Context, sec *domain.TwoFactorState) error {
-		if err := s.stillEnabled(cfg); err != nil {
+		if err := s.stillEnabled(ctx, cfg); err != nil {
 			return err
 		}
 		owner, err := s.repo.Owner(ctx, "google", g.ClientID, sub)
@@ -162,6 +162,9 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 		}
 		if sec.Enabled {
 			result, err = s.auth.beginTwoFactorLogin(ctx, u, sec)
+			if err == nil {
+				result.GoogleConfigID = cfg
+			}
 			return err
 		}
 		now := s.auth.now()
@@ -190,7 +193,7 @@ func (s *GoogleOAuth) FinishBinding(ctx context.Context, state, browser, code, u
 		return err
 	}
 	return s.auth.withTwoFactor(ctx, u, func(ctx context.Context, _ *domain.TwoFactorState) error {
-		if err := s.stillEnabled(cfg); err != nil {
+		if err := s.stillEnabled(ctx, cfg); err != nil {
 			return err
 		}
 		if err := s.checkSession(ctx, u.ID, sid); err != nil {
@@ -202,4 +205,49 @@ func (s *GoogleOAuth) FinishBinding(ctx context.Context, state, browser, code, u
 		}
 		return nil
 	})
+}
+
+func (s *GoogleOAuth) Bound(ctx context.Context, clientID, uid string) (bool, error) {
+	u, err := s.auth.users.GetByUID(ctx, uid)
+	if err != nil {
+		return false, err
+	}
+	_, err = s.repo.Subject(ctx, "google", clientID, u.ID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (s *GoogleOAuth) Unbind(ctx context.Context, clientID, uid, sid, password, factor string) error {
+	u, err := s.auth.twoFactorUser(ctx, uid, password)
+	if err != nil {
+		return err
+	}
+	return s.auth.withTwoFactor(ctx, u, func(ctx context.Context, state *domain.TwoFactorState) error {
+		if err := s.checkSession(ctx, u.ID, sid); err != nil {
+			return err
+		}
+		if state.Enabled {
+			valid, err := s.auth.verifyFactor(u, state, factor)
+			if err != nil {
+				return err
+			}
+			if !valid {
+				return s.auth.factorFailure("manage-2fa:" + uid)
+			}
+			if err := s.auth.saveTwoFactor(ctx, u, state); err != nil {
+				return err
+			}
+		}
+		sub, err := s.repo.Subject(ctx, "google", clientID, u.ID)
+		if err != nil {
+			return err
+		}
+		return s.repo.Unbind(ctx, "google", clientID, sub, u.ID)
+	})
+}
+
+func (s *GoogleOAuth) VerifyFactor(ctx context.Context, token, code, configID string) (*AuthResult, error) {
+	return s.auth.verifyTwoFactorLogin(ctx, token, code, SessionMeta{Platform: "web"}, func(ctx context.Context) error { return s.stillEnabled(ctx, configID) })
 }

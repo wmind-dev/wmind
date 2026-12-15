@@ -30,6 +30,7 @@ const callbackPath = "/api/v1/auth/oauth/google/callback"
 type Google struct {
 	ClientID     string
 	ClientSecret string
+	Revision     string
 	// Origin is a configured, exact public HTTPS origin; never derive it from
 	// Host, X-Forwarded-Host, or any redirect supplied by the browser.
 	Origin    string
@@ -184,7 +185,7 @@ func (g Google) ConfigIdentity() (string, error) {
 	if _, err := g.redirect(); err != nil {
 		return "", err
 	}
-	encoded, _ := json.Marshal([]string{g.ClientID, g.ClientSecret, g.Origin})
+	encoded, _ := json.Marshal([]string{g.ClientID, g.ClientSecret, g.Origin, g.Revision})
 	digest := sha256.Sum256(encoded)
 	return base64.RawURLEncoding.EncodeToString(digest[:]), nil
 }

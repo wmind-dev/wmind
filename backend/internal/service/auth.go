@@ -37,6 +37,7 @@ type SessionMeta struct {
 // RefreshToken 是明文，只在签发这一刻存在；调用方必须立刻写进 Cookie
 // 或返回给客户端，不得落库、不得写日志。
 type AuthResult struct {
+	GoogleConfigID   string `json:"-"`
 	ChallengeToken   string
 	User             *domain.User
 	AccessToken      string

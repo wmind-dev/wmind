@@ -18,7 +18,10 @@ func Logger(log *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
 		path := c.Request.URL.Path
-		query := redactedQuery(c.Request.URL.RawQuery)
+		query := ""
+		if path != "/api/v1/auth/oauth/google/callback" {
+			query = redactedQuery(c.Request.URL.RawQuery)
+		}
 
 		c.Next()
 
