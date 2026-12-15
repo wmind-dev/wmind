@@ -75,3 +75,5 @@ Android 每块玻璃只采样同尺寸的红橙装饰，不包住导图列表、
 Android 31+ 读取当前文件库局部的原生卡片背景和文字绘制命令，最多 65,536 像素、128 个可见树节点、32ms 一次。只在本机 GPU RenderNode 内经小窗口模糊；33+ FAB 的 AGSL 对其后的真实内容实行边缘位移。显式跳过 Skia、Surface/TextureView、WebView 和输入框，不画整棵 native ViewGroup 或整屏，不转 Bitmap、不写盘、不发网。渲染不支持或 API 较旧时保持顶部渐隐与按钮主题材质；减少透明度或高对比时关闭实时层。iOS 顶部原生系统 blur 加渐隐 mask，FAB 复用系统玻璃。拔掉视图会丢弃自己的 display list；没有监听或捕获页面以外内容。
 
 兼容风险：Android 13+ 必须用有硬件合成的真实系统确认，AVD 的 renderer 可能降级。通过游戏引擎截图或 PixelCopy 取整屏虽易保真，但会读取不该采集的输入或 Surface，并增加同步和隐私风险；此处保留真实卡片文本/底色而不采集导图缩略画布。[Android RenderEffect](https://developer.android.com/reference/android/graphics/RenderEffect) 与 [UIKit UIVisualEffectView](https://developer.apple.com/documentation/uikit/uivisualeffectview) 的平台路径相互独立；iOS 不给效果视图的父层设 alpha 或 mask。若设备无法连接原生层，对照构建开关可验证 fallback，不需要拆开应用数据。
+
+Android AVD 的无障碍树在被不透明页面覆盖后仍可能包含下层 test ID。设置/关于打开时，首页保留原生实体且移出窗口，同时关闭命中与无障碍后代；返回移回原位，列表不重新测量或重建。

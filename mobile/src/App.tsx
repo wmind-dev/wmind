@@ -1,6 +1,6 @@
 import type { WmindDocument } from '@/editor/model/types';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { BackHandler, Linking, View } from 'react-native';
+import { BackHandler, Linking, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,6 +23,7 @@ function Workspace() {
   const { s, lang } = useUI();
   const t = strings[lang];
   const updates = useAppUpdate();
+  const window = useWindowDimensions();
   const [page, setPage] = useState<'home' | 'settings' | 'about'>('home');
   const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
   const [list, refresh] = useState(() => libraryStep('db-read', library.list));
@@ -121,7 +122,11 @@ function Workspace() {
   return <CloudProvider library={library} refresh={() => refresh(library.list())}>
     <SafeAreaView style={s.page} edges={session ? undefined : ['left', 'right', 'bottom']}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
-        : <View style={s.page} pointerEvents={page === 'home' ? 'auto' : 'none'}
+        : <View collapsable={false} style={[s.page, page !== 'home' && {
+          // Android automation/highlight can still expose clipped descendants beneath an opaque
+          // overlay. Move this retained page off-window without relaying out its FlatList.
+          opacity: 0, transform: [{ translateX: -2 * window.width }],
+        }]} pointerEvents={page === 'home' ? 'auto' : 'none'}
           accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
           <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
             update={<SettingsButton update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview}
