@@ -53,9 +53,9 @@ export function AdminSettingsPage({ base, title }: { base?: string; title?: stri
         {tabs.map((key, index) => <button key={key} type="button" role="tab" id={`settings-tab-${key}`} aria-controls={`settings-panel-${key}`} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onKeyDown={(event) => {
           const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : event.key === 'ArrowRight' || event.key === 'ArrowLeft' ? tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length] : undefined;
           if (next) { event.preventDefault(); setTab(next); document.getElementById(`settings-tab-${next}`)?.focus(); }
-        }} onClick={() => setTab(key)} className={`border-b-2 px-4 py-2.5 text-sm transition-colors ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key === 'general' ? 'backup.generalTab' : key === 'backup' ? 'backup.tab' : key === 'ai' ? 'ai.settingsTab' : key === 'oauth' ? 'googleOAuth.title' : 'admin.mcp.title')}</button>)}
+        }} onClick={() => setTab(key)} className={`border-b-2 px-4 py-2.5 text-sm transition-colors ${tab === key ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key === 'general' ? 'backup.generalTab' : key === 'backup' ? 'backup.tab' : key === 'ai' ? 'ai.settingsTab' : key === 'oauth' ? 'linuxdoOAuth.tab' : 'admin.mcp.title')}</button>)}
       </div>
-      {tab === 'oauth' && <div role="tabpanel" id="settings-panel-oauth" aria-labelledby="settings-tab-oauth"><GoogleOAuthPanel /></div>}
+      {tab === 'oauth' && <div role="tabpanel" id="settings-panel-oauth" aria-labelledby="settings-tab-oauth"><GoogleOAuthPanel provider="google" /><GoogleOAuthPanel provider="linuxdo" /></div>}
       <div role="tabpanel" id="settings-panel-backup" aria-labelledby="settings-tab-backup" hidden={tab !== 'backup'}><BackupPanel base={base} /></div>
       {showMcp ? (
         <div role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" hidden={tab !== 'mcp'}>

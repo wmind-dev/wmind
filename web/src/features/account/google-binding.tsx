@@ -5,15 +5,16 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { api, getAccessToken } from '@/lib/api/client';
-import { googleAuthorizationURL, googlePath } from '@/lib/api/google-oauth';
+import { loginOAuthPath, oauthCopy, type OAuthProvider, oauthAuthorizationURL } from '@/lib/api/google-oauth';
 import { encryptLoginPassword } from '@/lib/api/login';
 
-export function GoogleBinding({ userUID, identifier }: { userUID: string; identifier: string }) {
+export function GoogleBinding({ userUID, identifier, provider = 'google' }: { userUID: string; identifier: string; provider?: OAuthProvider }) {
   const { t } = useTranslation();
+  const copy = oauthCopy(provider);
   const client = useQueryClient();
-  const key = ['google-oauth-binding', userUID];
+  const key = [provider + '-oauth-binding', userUID];
   const status = useQuery({ queryKey: key,
-    queryFn: () => api.get<{ bound: boolean; available: boolean }>(googlePath + '/binding'), retry: false });
+    queryFn: () => api.get<{ bound: boolean; available: boolean }>(loginOAuthPath(provider) + '/binding'), retry: false });
   const [action, setAction] = useState<'bind' | 'unbind'>();
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -24,9 +25,9 @@ export function GoogleBinding({ userUID, identifier }: { userUID: string; identi
       if (!generation) throw Error("Not signed in");
       const sealed = await encryptLoginPassword(identifier, password);
       if (getAccessToken() !== generation) throw Error('Account changed');
-      const result = await api.post<{ location?: string }>(googlePath + '/' + action, { ...sealed, code: code.trim() }, { retryAuth: false });
+      const result = await api.post<{ location?: string }>(loginOAuthPath(provider) + '/' + action, { ...sealed, code: code.trim() }, { retryAuth: false });
       if (getAccessToken() !== generation) throw Error('Account changed');
-      if (action === 'bind') window.location.assign(googleAuthorizationURL(result.location));
+      if (action === 'bind') window.location.assign(oauthAuthorizationURL(provider, result.location));
     },
     onSuccess: () => {
       close();
@@ -38,21 +39,21 @@ export function GoogleBinding({ userUID, identifier }: { userUID: string; identi
   if (!status.data?.available && !status.data?.bound) return null;
   const bound = !!status.data?.bound;
   return <section className="rounded-2xl border bg-card p-5 space-y-3">
-    <h2 className="font-semibold">{t('googleOAuth.title')}</h2>
-    <p className="text-sm">{t(bound ? 'googleOAuth.bound' : 'googleOAuth.unbound')}</p>
+    <h2 className="font-semibold">{t(`${copy}.title`)}</h2>
+    <p className="text-sm">{t(bound ? `${copy}.bound` : `${copy}.unbound`)}</p>
     <Button variant="outline" onClick={() => setAction(bound ? 'unbind' : 'bind')}>
-      {t(bound ? 'googleOAuth.unbind' : 'googleOAuth.bind')}
+      {t(bound ? `${copy}.unbind` : `${copy}.bind`)}
     </Button>
-    {action && <Modal open title={t(action === 'bind' ? 'googleOAuth.bind' : 'googleOAuth.unbind')}
-      description={t('googleOAuth.reauth')} dismissible={!request.isPending} onClose={close}>
+    {action && <Modal open title={t(action === 'bind' ? `${copy}.bind` : `${copy}.unbind`)}
+      description={t(`${copy}.reauth`)} dismissible={!request.isPending} onClose={close}>
       <form className="space-y-3 px-5 py-4" onSubmit={e => { e.preventDefault(); request.mutate(); }}>
         <TextField autoFocus label={t('common.password')} type="password" value={password} autoComplete="current-password"
           disabled={request.isPending} onChange={e => setPassword(e.target.value)} />
-        <TextField label={t('googleOAuth.factorIfEnabled')} value={code} autoComplete="one-time-code" maxLength={30}
+        <TextField label={t(`${copy}.factorIfEnabled`)} value={code} autoComplete="one-time-code" maxLength={30}
           disabled={request.isPending} onChange={e => setCode(e.target.value)} />
-        {request.isError && <p role="alert">{t('googleOAuth.failed')}</p>}
+        {request.isError && <p role="alert">{t(`${copy}.failed`)}</p>}
         <Button type="submit" loading={request.isPending} disabled={!password}>
-          {t(action === 'bind' ? 'googleOAuth.bind' : 'googleOAuth.unbind')}
+          {t(action === 'bind' ? `${copy}.bind` : `${copy}.unbind`)}
         </Button>
       </form>
     </Modal>}

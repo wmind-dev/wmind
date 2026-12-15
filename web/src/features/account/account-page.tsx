@@ -47,7 +47,8 @@ export function AccountPage() {
           <PasswordCard />
           <TwoFactorCard userUID={user.uid} />
           <SessionDevices key={user.uid} />
-          <GoogleBinding key={user.uid} userUID={user.uid} identifier={user.email || user.username} />
+          <GoogleBinding key={user.uid + ':google'} userUID={user.uid} identifier={user.email || user.username} />
+          <GoogleBinding key={user.uid + ':linuxdo'} provider="linuxdo" userUID={user.uid} identifier={user.email || user.username} />
         </>
       )}
     </div>

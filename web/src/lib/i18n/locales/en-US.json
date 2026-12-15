@@ -41,6 +41,27 @@
     "reauth": "Confirm your current Wmind password. If two-factor authentication is on, also enter a code.",
     "factorIfEnabled": "Two-factor code (if enabled)"
   },
+  "linuxdoOAuth": {
+    "tab": "Third-party login",
+    "title": "Linux DO sign-in",
+    "enable": "Enable Linux DO sign-in",
+    "clientId": "Linux DO Client ID",
+    "secret": "Linux DO Client Secret",
+    "secretStored": "Configured · leave blank to keep",
+    "callback": "Authorized redirect URI",
+    "callbackHint": "Copy this exact HTTPS URI into Linux DO Connect. The server site URL controls the origin.",
+    "copied": "Copied",
+    "copy": "Copy URI",
+    "failed": "Linux DO sign-in could not be completed. Check setup or use your password.",
+    "saved": "Linux DO settings saved.",
+    "signIn": "Continue with Linux DO",
+    "bound": "Linux DO is linked to this account.",
+    "unbound": "Link Linux DO to sign into this existing account.",
+    "unbind": "Unlink Linux DO",
+    "bind": "Link Linux DO",
+    "reauth": "Confirm your current Wmind password. If two-factor authentication is on, also enter a code.",
+    "factorIfEnabled": "Two-factor code (if enabled)"
+  },
   "ai": {
     "title": "Generate with AI",
     "settingsTab": "AI",

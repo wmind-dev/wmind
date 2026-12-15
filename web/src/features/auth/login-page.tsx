@@ -1,9 +1,9 @@
-import { beginGoogleLogin, googleCallbackState, googlePath } from '@/lib/api/google-oauth';
+import { beginOAuthLogin, oauthCallbackState, oauthProviders, loginOAuthPath, oauthCopy } from '@/lib/api/google-oauth';
 import { isDesktop } from '@/lib/desktop';
 import { publicAssetUrl } from 'virtual:wmind-public-assets';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -31,25 +31,29 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const location = useLocation();
   const navigate = useNavigate();
-  const [googleState, setGoogleState] = useState(() => !isDesktop() ? googleCallbackState(location.search) : undefined);
-  const verifyGoogle = googleState === 'mfa';
-  const verifyFactor = verifyGoogle || !!challenge;
+  const [oauthState, setOAuthState] = useState(() => !isDesktop() ? oauthCallbackState(location.search) : undefined);
+  const verifyOAuth = oauthState?.status === 'mfa' ? oauthState.provider : undefined;
+  const verifyFactor = !!verifyOAuth || !!challenge;
   useEffect(() => {
     const search = new URLSearchParams(location.search);
-    if (!search.has('google') || isDesktop()) return;
-    search.delete('google');
+    if (!oauthProviders.some(provider => search.has(provider)) || isDesktop()) return;
+    oauthProviders.forEach(provider => search.delete(provider));
     const tail = search.toString();
     navigate(location.pathname + (tail ? '?' + tail : ''), { replace: true, state: location.state });
   }, [location, navigate]);
-  const google = useQuery({ queryKey: ['google-oauth-availability'], enabled: !isDesktop(),
-    queryFn: () => api.get<{available:boolean}>(googlePath, { auth: false, retryAuth: false }), retry: false, staleTime: 0 });
-  const googleStart = useMutation({ mutationFn: beginGoogleLogin, onError: () => toast.error(t('googleOAuth.failed')) });
+  const availability = useQueries({ queries: oauthProviders.map(provider => ({
+    queryKey: [provider + '-oauth-availability'], enabled: !isDesktop(),
+    queryFn: () => api.get<{ available: boolean }>(loginOAuthPath(provider), { auth: false, retryAuth: false }),
+    retry: false, staleTime: 0,
+  })) });
+  const oauthStart = useMutation({ mutationFn: beginOAuthLogin,
+    onError: (_error, provider) => toast.error(t(`${oauthCopy(provider)}.failed`)) });
   const queryClient = useQueryClient();
   const { data: currentUser, isLoading } = useCurrentUser();
 
   const login = useMutation({
-    mutationFn: () => verifyGoogle
-      ? api.post<AuthSession>(googlePath + '/verify', { code: code.trim() }, { auth: false, retryAuth: false })
+    mutationFn: () => verifyOAuth
+      ? api.post<AuthSession>(loginOAuthPath(verifyOAuth) + '/verify', { code: code.trim() }, { auth: false, retryAuth: false })
       : challenge
       ? api.post<AuthSession>('/auth/2fa/verify', { challengeToken: challenge.challengeToken, code }, { auth: false })
       : loginWithPassword(identifier, password),
@@ -65,7 +69,7 @@ export function LoginPage() {
     onError: (error) => {
       if (error instanceof ApiError) {
         if (verifyFactor) {
-          if (error.code === 'AUTH_2FA_EXPIRED') { setChallenge(null); setGoogleState(undefined); setCode(''); setErrors({ identifier: error.message }); }
+          if (error.code === 'AUTH_2FA_EXPIRED') { setChallenge(null); setOAuthState(undefined); setCode(''); setErrors({ identifier: error.message }); }
           else setErrors({ code: error.message });
           return;
         }
@@ -135,18 +139,22 @@ export function LoginPage() {
           <TextField label={t('common.password')} name="password" type="password" autoComplete="current-password" value={password}
             onChange={(event) => setPassword(event.target.value)} error={errors.password} />
         </>}
-        <Button type="submit" loading={login.isPending} className="w-full">
+        <Button type="submit" loading={login.isPending} disabled={oauthStart.isPending} className="w-full">
           {t(verifyFactor ? 'twoFactor.verify' : 'common.login')}
           <Icon name="arrow-right" className="size-4" />
         </Button>
         {verifyFactor ? <Button type="button" variant="outline" className="w-full" disabled={login.isPending}
-          onClick={() => { setChallenge(null); setGoogleState(undefined); setCode(''); setPassword(''); setErrors({}); login.reset(); }}>{t('twoFactor.backToPassword')}</Button> : null}
+          onClick={() => { setChallenge(null); setOAuthState(undefined); setCode(''); setPassword(''); setErrors({}); login.reset(); }}>{t('twoFactor.backToPassword')}</Button> : null}
       </form>
 
-      {googleState === 'failed' && <p role="alert" className="mt-3 text-sm text-destructive">{t('googleOAuth.failed')}</p>}
-      {!verifyFactor && !google.isFetching && google.data?.available === true && !isDesktop() &&
-        <Button type="button" variant="outline" className="mt-3 w-full" loading={googleStart.isPending}
-          disabled={login.isPending} onClick={() => googleStart.mutate()}>{t('googleOAuth.signIn')}</Button>}
+      {oauthState?.status === 'failed' && <p role="alert" className="mt-3 text-sm text-destructive">
+        {t(`${oauthCopy(oauthState.provider)}.failed`)}</p>}
+      {!verifyFactor && !isDesktop() && oauthProviders.map((provider, index) =>
+        !availability[index]?.isFetching && availability[index]?.data?.available === true &&
+        <Button key={provider} type="button" variant="outline" className="mt-3 w-full"
+          loading={oauthStart.isPending && oauthStart.variables === provider}
+          disabled={login.isPending || oauthStart.isPending}
+          onClick={() => oauthStart.mutate(provider)}>{t(`${oauthCopy(provider)}.signIn`)}</Button>)}
       {/* 一期没有自助找回：必须把人工路径说清楚，不能留到以后。 */}
       <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">{t('auth.forgotPassword')}</p>
 
