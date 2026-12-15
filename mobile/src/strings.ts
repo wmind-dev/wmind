@@ -2,6 +2,7 @@ import type { Language } from './appearance';
 
 const zh = {
   newMap: '新建', importFile: '导入', templates: '从模板开始', blankMap: '空白导图', generateMap: 'AI 生成导图',
+  searchShort: '搜索', searchScope: '搜索范围', searchName: '名称', searchContent: '内容', closeSearch: '收起搜索', searchingMaps: '正在搜索…',
   mapName: '导图名称', untitled: '未命名导图', search: '搜索本地导图', clearSearch: '清空搜索', results: '搜索结果', recent: '最近导图',
   open: '打开', rename: '重命名', more: '更多操作', shareCopy: '分享 .wmind 文件', hold: '长按查看更多操作',
   toGrid: '切换到宫格视图', toList: '切换到列表视图', temporaryView: '视图偏好无法保存，本次使用仍有效。',
@@ -34,6 +35,7 @@ const zh = {
 };
 const en: Record<keyof typeof zh, string> = {
   newMap: 'New', importFile: 'Import', templates: 'From a template', blankMap: 'Blank map', generateMap: 'Generate with AI',
+  searchShort: 'Search', searchScope: 'Search in', searchName: 'Name', searchContent: 'Content', closeSearch: 'Close search', searchingMaps: 'Searching…',
   mapName: 'Map name', untitled: 'Untitled map', search: 'Search local maps', clearSearch: 'Clear search', results: 'Search results', recent: 'Recent maps',
   open: 'Open', rename: 'Rename', more: 'More actions', shareCopy: 'Share .wmind file', hold: 'Long press for more actions',
   toGrid: 'Switch to grid view', toList: 'Switch to list view', temporaryView: 'Could not save your layout. This choice applies for now.',

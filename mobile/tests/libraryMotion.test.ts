@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTION_DRAG, ACTION_TAP, dragLens, headerMorph } from '../src/libraryMotion';
+import { ACTION_DRAG, ACTION_TAP, HOME_HEADER_SIZE, HOME_HEADER_GAP, dragLens, headerLogoRadius, headerMorph, quickSearchWidth } from '../src/libraryMotion';
 
 test('hero follows scroll in both directions, clamps overscroll and respects Reduce Motion', () => {
-  assert.deepEqual([-30, 0, 12, 24, 48, 72, 12, 0].map(y => headerMorph(y, false)),
-    [0, 0, .25, .5, 1, 1, .25, 0]);
-  assert.deepEqual([0, 24, 48, 12].map(y => headerMorph(y, true)), [0, 0, 1, 0]);
+  const up = [-30, 0, 15, 30, 45, 60, 72];
+  const states = up.map(y => headerMorph(y, false));
+  assert.deepEqual(states, [0, 0, .15625, .5, .84375, 1, 1]);
+  assert.deepEqual([...up].reverse().map(y => headerMorph(y, false)), [...states].reverse());
+  assert.deepEqual([0, 24, 48, 60, 12].map(y => headerMorph(y, true)), [0, 0, 0, 1, 0]);
+  assert.equal(headerLogoRadius(1), HOME_HEADER_SIZE / 2);
+  assert.equal(HOME_HEADER_SIZE, 46);
+  for (const [width, inset] of [[244, 12], [320, 12], [390, 16], [1024, 24]]) {
+    assert.equal(inset + HOME_HEADER_SIZE + HOME_HEADER_GAP + quickSearchWidth(width, inset), width - inset);
+  }
 });
 
 test('floating control stretches toward the finger without escaping safe space', () => {
