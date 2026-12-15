@@ -1,5 +1,7 @@
 import { CloudError, ensure, object } from '../cloud/client';
 import { documentFromAI, systemPrompt, validPrompt } from './document';
+import { assistantMessages, decodeEditResult, type ChatText, type Message } from './editReply';
+import type { AIEditContext } from '@/editor/commands/ai-edit';
 import { efforts } from './server';
 
 export type LocalAIErrorCode = 'replace' | 'providerAuth';
@@ -62,7 +64,7 @@ async function boundedText(response: Awaited<ReturnType<Transport>>, signal: Abo
 function parsedJSON(text: string): unknown {
   try { return JSON.parse(text); } catch { throw new CloudError('aiFailed'); }
 }
-function decodeReply(text: string) {
+function decodeCompletion(text: string) {
   const payload = parsedJSON(text);
   ensure(object(payload) && !payload.error && Array.isArray(payload.choices) && payload.choices.length === 1, 'aiFailed');
   const result: unknown = payload.choices[0];
@@ -72,7 +74,7 @@ function decodeReply(text: string) {
     && (result.message.tool_calls == null || (Array.isArray(result.message.tool_calls) && result.message.tool_calls.length === 0)), 'aiFailed');
   const raw = result.message.content.trim();
   const fence = /^```(?:json)?\r?\n([\s\S]+)\r?\n```$/i.exec(raw);
-  return documentFromAI(parsedJSON(fence ? fence[1] : raw));
+  return parsedJSON(fence ? fence[1] : raw);
 }
 function withoutKey({ revision, baseUrl, model, reasoningEffort }: Stored): AIProfile {
   return { revision, baseUrl, model, reasoningEffort };
@@ -124,6 +126,17 @@ export class LocalAI {
   }
   async generate(expected: AIProfile, prompt: string, signal: AbortSignal) {
     const input = validPrompt(prompt);
+    const result = await this.complete(expected, [{ role: 'user', content: '用户要求：\n' + input + '\n\n' + systemPrompt }], signal);
+    return documentFromAI(result);
+  }
+  async edit(expected: AIProfile, context: AIEditContext, history: readonly ChatText[], prompt: string,
+    allowEdits: boolean, signal: AbortSignal) {
+    const result = decodeEditResult(await this.complete(expected, assistantMessages(context, history, prompt, allowEdits), signal), allowEdits);
+    const current = await this.read();
+    ensure(!signal.aborted && !this.writing && current?.revision === expected.revision, 'changed');
+    return result;
+  }
+  private async complete(expected: AIProfile, messages: readonly Message[], signal: AbortSignal) {
     const current = await this.read();
     ensure(!this.writing && current && current.revision === expected.revision, 'changed');
     ensure(!signal.aborted, 'cancelled');
@@ -138,7 +151,7 @@ export class LocalAI {
         body: JSON.stringify({
           model: current.model, stream: false,
           ...(current.reasoningEffort ? { reasoning_effort: current.reasoningEffort } : {}),
-          messages: [{ role: 'user', content: '用户要求：\n' + input + '\n\n' + systemPrompt }],
+          messages,
         }),
       });
       if (response.redirected || response.status < 200 || response.status >= 300) {
@@ -148,7 +161,7 @@ export class LocalAI {
       }
       const text = await boundedText(response, controller.signal);
       ensure(!controller.signal.aborted, 'cancelled');
-      return decodeReply(text);
+      return decodeCompletion(text);
     } catch (e) {
       if (signal.aborted) throw new CloudError('cancelled');
       if (controller.signal.aborted) throw new CloudError('network');

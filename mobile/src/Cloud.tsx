@@ -126,3 +126,15 @@ export function SynchronizationButton({ entry }: { entry: Entry }) {
   const { label, status, ...button } = useMapSync(entry);
   return <Button label={label + ' · ' + entry.title + ' · ' + status} testID={'cloud-sync-' + entry.key} {...button} />;
 }
+
+// Expose only the established account and existing binding, not unrelated cloud maps.
+export function useAssistantCloud(key: string) {
+  const { sheet, signedIn } = useContext(Context);
+  if (!sheet || !signedIn) return;
+  const { client, sync } = sheet;
+  try {
+    const binding = sync.owned(key);
+    if (!binding.version || binding.conflict) return;
+    return { client, mapUid: binding.remote, mapVersion: binding.version, generation: client.generation };
+  } catch { return; }
+}

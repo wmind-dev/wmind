@@ -37,6 +37,9 @@ import { Button, confirmRemoval, Panel, Prompt, useUI, Tool, type Request } from
 
 const structures: StructureClass[] = ['mindmap','logic-right','logic-left','org-chart','tree-right','timeline','fishbone','brace','tree-table'];
 const shapes: FlowShape[] = ['rect','diamond','capsule','parallelogram'];
+import { Assistant } from './ai/Assistant';
+import { chatCopy } from './ai/chatCopy';
+
 const styles = StyleSheet.create({
   top: { paddingHorizontal: 4, paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth },
   overlay: { position: 'absolute', right: 14, bottom: 14, borderRadius: 20 },
@@ -59,6 +62,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
   const flow = isFlowchart(sheet);
   const bubble = isBubbleSheet(sheet);
   const scene = useMemo(() => sceneFor(sheet, doc.theme), [sheet, doc.theme]);
+  const [assistant, showAssistant] = useState(false);
   const [request, prompt] = useState<Request | null>(null);
   const [exportPreview, showExportPreview] = useState<PreviewSession | null>(null);
   const [panel, show] = useState<'sheets' | 'flow' | 'theme' | 'links' | 'outline' | 'format' | null>(null);
@@ -180,6 +184,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       </Pressable>
       <Button label={t.undo} icon="rotate-ccw" disabled={!canUndo(state)} action={() => {stopModes(); state.undo();}} />
       <Button label={t.redo} icon="rotate-cw" disabled={!canRedo(state)} action={() => {stopModes(); state.redo();}} />
+      <Button testID="editor-ai" label={chatCopy[lang].title} icon="zap" action={() => { stopModes(); showAssistant(true); }} />
       <ExportButton doc={doc} sheetId={sheetId} onPreview={showExportPreview} />
     </View>}
     {save.status === 'error' && <Pressable style={{ backgroundColor: colors.tint, padding: 12 }} onPress={session.save}>
@@ -240,6 +245,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       </View>
       </View>
     </ScrollView>}
+    {assistant && <Assistant session={session} close={() => showAssistant(false)} />}
     {insert && <InsertPanel session={session} topics={editable ? selectedTopics : []} initial={insert}
       readOnly={reading} jump={jump} close={() => openInsert(null)} actions={<Wrap>
         <Chip label={t.select} icon="check-square" onPress={() => {openInsert(null); setMulti(true);}} />
