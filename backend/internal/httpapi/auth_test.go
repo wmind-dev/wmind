@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/woliubang256/wmind/backend/internal/repository/aisessions"
 	"io"
 	"log/slog"
 	"net/http"
@@ -193,6 +194,9 @@ func newAuthTestServer(t *testing.T) *authTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	aiHistory := handler.NewAISessionHandler(aisessions.New(db), sqlite.NewMapRepository(db), aiSvc, adminSvc)
+	aiHandler := handler.NewAIHandler(aiSvc, adminSvc)
+	aiHandler.History = aiHistory
 	router := httpapi.NewRouter(httpapi.Deps{
 		Config: &config.Config{
 			Env:  config.EnvDevelopment,
@@ -207,7 +211,8 @@ func newAuthTestServer(t *testing.T) *authTestServer {
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
 		Users:            handler.NewUserHandler(userSvc, svc, cookie, service.DefaultMaxAvatarBytes),
 		Site:             handler.NewSiteHandler(settingsSvc, "test-version", aiSvc.Enabled),
-		AI:               handler.NewAIHandler(aiSvc, adminSvc),
+		AI:               aiHandler,
+		AIHistory:        aiHistory,
 		AdminSettings:    handler.NewAdminSettingsHandler(settingsSvc, adminSvc),
 		Backups:          handler.NewBackupHandler(backups),
 		Maintenance:      backups.Gate(),

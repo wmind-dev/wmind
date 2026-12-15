@@ -51,6 +51,7 @@ type Deps struct {
 	AdminSettings *handler.AdminSettingsHandler
 	Backups       *handler.BackupHandler
 	AI            *handler.AIHandler
+	AIHistory     *handler.AISessionHandler
 	Maintenance   middleware.MaintenanceGate
 	// Admin 处理管理后台的用户、统计与审计接口。
 	Admin *handler.AdminHandler
@@ -122,6 +123,16 @@ func NewRouter(deps Deps) http.Handler {
 	if deps.AI != nil && deps.Sessions != nil {
 		v1.POST("/ai/generate", middleware.RequireAuth(deps.Sessions),
 			middleware.NewRateLimiter(5, time.Minute, 5).Middleware(middleware.UserKey), deps.AI.Generate)
+	}
+
+	if deps.AIHistory != nil && deps.Sessions != nil {
+		h := v1.Group("/ai/sessions", middleware.RequireAuth(deps.Sessions))
+		h.POST("", middleware.NewRateLimiter(15, time.Minute, 5).Middleware(middleware.UserKey), deps.AIHistory.Create)
+		h.GET("", deps.AIHistory.List(false))
+		h.GET("/:uid", deps.AIHistory.Detail(false))
+		h.DELETE("/:uid", deps.AIHistory.Delete)
+		h.POST("/:uid/messages", middleware.NewRateLimiter(5, time.Minute, 5).Middleware(middleware.UserKey), deps.AIHistory.Send)
+		h.PATCH("/:uid/messages/:requestId", deps.AIHistory.Resolve)
 	}
 
 	// MCP：AI 客户端的入口，走自己的 Bearer 令牌（站点设置里开关与轮换），
@@ -293,6 +304,10 @@ func registerAdmin(v1 *gin.RouterGroup, deps Deps) {
 	if deps.AI != nil {
 		g.GET("/ai", deps.AI.Get)
 		g.PUT("/ai", deps.AI.Save)
+	}
+	if deps.AIHistory != nil {
+		g.GET("/ai/sessions", deps.AIHistory.List(true))
+		g.GET("/ai/sessions/:uid", deps.AIHistory.Detail(true))
 	}
 	if deps.Backups != nil {
 		g.GET("/backups", deps.Backups.Get)

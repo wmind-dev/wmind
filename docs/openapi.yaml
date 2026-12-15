@@ -1859,6 +1859,117 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /api/v1/ai/sessions:
+    get:
+      summary: 列出本人 AI 会话，支持 page、pageSize、q、kind
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+    post:
+      summary: 创建本人 AI 会话，编辑会话绑定自有云导图与画布
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+  /api/v1/ai/sessions/{uid}:
+    parameters:
+      - name: uid
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: 读取本人 AI 会话和消息，支持 before 游标
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+    delete:
+      summary: 删除本人 AI 会话及消息
+      security:
+        - bearerAuth: []
+      responses:
+        '204': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+  /api/v1/ai/sessions/{uid}/messages:
+    parameters:
+      - name: uid
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: 向本人 AI 会话发送幂等请求并校验当前版本
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+  /api/v1/ai/sessions/{uid}/messages/{requestId}:
+    parameters:
+      - name: uid
+        in: path
+        required: true
+        schema: { type: string }
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: 记录客户端应用或取消结果，不会改写导图
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+  /api/v1/admin/ai/sessions:
+    get:
+      summary: 管理员审计读取全局 AI 会话列表
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+  /api/v1/admin/ai/sessions/{uid}:
+    parameters:
+      - name: uid
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: 管理员审计读取 AI 会话消息
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: 操作成功 }
+        '401': { description: 未登录 }
+        '403': { description: 无权限或未启用 }
+        '404': { description: 不存在或非属主 }
+        '409': { description: 请求 ID 或版本冲突 }
+
   /api/v1/ai/generate:
     post:
       tags: [maps]

@@ -18,6 +18,7 @@ import (
 type AIHandler struct {
 	ai      *ai.Service
 	auditor service.Auditor
+	History *AISessionHandler
 	active  sync.Map
 	slots   chan struct{}
 }
@@ -105,6 +106,9 @@ func (h *AIHandler) Generate(c *gin.Context) {
 	if err != nil {
 		response.Fail(c, err)
 		return
+	}
+	if h.History != nil {
+		h.History.Archive(c.Request.Context(), owner, req, root)
 	}
 	c.Header("Cache-Control", "no-store")
 	response.OK(c, root)

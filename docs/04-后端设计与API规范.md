@@ -1408,3 +1408,16 @@ func (s *MapService) Save(ctx context.Context, in SaveInput) (*Map, error) {
 `POST /api/v1/ai/generate` 需要登录并启用 AI，接收 `prompt` 和有序 `sources[{name,text,images}]`；图片是实际 MIME 匹配的 data URL，不接受外部 URL。用户要求、附件素材、固定提示词依次放入同一 user 消息，固定提示词始终在最后。兼容端使用 `/chat/completions`，保留 Base URL 自定义前缀，拒绝重定向，100 秒超时。
 
 请求最多 12 MiB、10 万 Unicode 字符、5 份附件、12 张图片、8 MiB 图片总字节；每用户每分钟 5 次、同用户并发 1 次、每实例并发 4 次。响应最多 1 MiB，只接受 `title/children` 树，最多 500 节点、12 层。生成接口不创建导图，客户端验证并使用既有 `/maps` 接口保存；无效、失败、取消均不留下空导图。错误码为 `AI_DISABLED`（403）、`AI_CONFIG_INVALID` / `AI_INPUT_INVALID`（422）、`AI_PROVIDER_FAILED` / `AI_OUTPUT_INVALID`（502）。Provider 原始错误正文和密钥不进入响应与日志。完整请求字段以 [OpenAPI](openapi.yaml) 为准。
+
+### AI 会话历史
+
+用户需知：使用服务器 AI 时，输入提示和生成结果可被该服务器管理员审计查看；附件本身、原始录音、供应商密钥及整图快照不写入聊天表。管理员读列表和详情都会写审计。服务端不会自动执行 AI 建议；客户端提交与导图的既有保存版本控制仍独立。
+
+- `POST /api/v1/ai/sessions`：输入 `{kind,title,mapUid?,sheetId?}`，编辑会话要求已同步、自有、未删除的导图，且画布存在。
+- `GET /api/v1/ai/sessions?page=1&pageSize=20&q=&kind=`：返回数组；`GET .../:uid?before=&pageSize=30` 返回 `{session,messages,canContinue}`，消息按序号降序。独立页里使用最小 sequence 作为下一页的 before。
+- `POST .../:uid/messages`：输入 `{requestId,expectedVersion,prompt,expectedMapVersion?,selectedIds?}`。编辑模式的版本是服务器导图版本。同一个 requestId 只能重试完全相同的请求；不重复扣版本或产生第二条编辑建议。历史消息含 `requestId, sequence, prompt, status, result, mapVersion, model, createdAt`，时间戳为 Unix 秒。旧的建议不能自动执行；下一轮刷新当前画布。状态为 running/failed/cancelled/ready/pending_confirmation/applied。
+- `PATCH .../:uid/messages/:requestId`：输入 `{status:"applied"|"cancelled"}`，只是审计确认结果，不能写导图；`DELETE .../:uid` 删除本人的会话历史。
+- `GET /api/v1/admin/ai/sessions` 与 `GET .../:uid`：全局只读，分页及响应结构同用户接口，要求管理员权限。
+- 原 `POST /api/v1/ai/generate` 对成功的服务器模型调用归档提示摘要和生成结果，仍返回原来的根节点对象。
+编辑请求可选 `context: {sheetId,selectedIds,truncated,nodes:[{id,parent,title}]}`，最多 160 项且限于当前草稿所属画布；父级可为 null；此字段只用于本轮，不落库、不改服务器图。若上下文截断，模型不得移动或删除节点。客户端应用前仍须比对自己的本地文档修订。
+编辑消息的 `result` 为 `{reply?:string,operations:[...]}`。请求可传 `allowEdits:false` 表示只问答，结果必须含纯文本答复及空操作数组；不能用问答模式写入导图。

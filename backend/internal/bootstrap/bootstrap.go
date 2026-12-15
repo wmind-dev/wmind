@@ -9,6 +9,9 @@
 package bootstrap
 
 import (
+	"github.com/jackc/pgx/v5/stdlib"
+	aisessionrepo "github.com/woliubang256/wmind/backend/internal/repository/aisessions"
+
 	"context"
 	"database/sql"
 	"errors"
@@ -176,6 +179,7 @@ func (a *App) assemble(ctx context.Context) error {
 	var (
 		backupProtectedPaths []string
 		backupRepo           domain.BackupRepository
+		aiHistory            *aisessionrepo.Store
 		factorRepo           domain.TwoFactorRepo
 		loginChallengeRepo   domain.LoginChallengeRepo
 		statsRepo            domain.AdminStatsRepo
@@ -212,6 +216,7 @@ func (a *App) assemble(ctx context.Context) error {
 		}
 		ready = append(ready, httpapi.ReadyCheck{Name: "database", Ping: sqliterepo.Check(db)})
 		backupRepo = sqliterepo.NewBackupRepository(db)
+		aiHistory = aisessionrepo.New(db)
 		backupProtectedPaths = append(backupProtectedPaths, cfg.DB.SQLitePath)
 		statsRepo = sqliterepo.NewAdminStatsRepository(db)
 		factorRepo = sqliterepo.NewTwoFactorRepository(db)
@@ -233,7 +238,9 @@ func (a *App) assemble(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("connect PostgreSQL: %w", err)
 		}
-		a.closeDatabase = pool.Close
+		historyDB := stdlib.OpenDBFromPool(pool)
+		a.closeDatabase = func() { _ = historyDB.Close(); pool.Close() }
+		aiHistory = aisessionrepo.New(historyDB)
 		migrationDB, err := postgresrepo.OpenForMigration(cfg.DB.URL)
 		if err != nil {
 			return err
@@ -454,6 +461,9 @@ func (a *App) assemble(ctx context.Context) error {
 		loginEncryption,
 	)
 
+	aiHistoryHandler := handler.NewAISessionHandler(aiHistory, mapRepo, aiSvc, adminSvc)
+	aiHandler := handler.NewAIHandler(aiSvc, adminSvc)
+	aiHandler.History = aiHistoryHandler
 	a.Handler = httpapi.NewRouter(httpapi.Deps{
 		Config: cfg, Logger: log, Ready: ready,
 		Auth: authHandler, Sessions: authSvc,
@@ -462,7 +472,8 @@ func (a *App) assemble(ctx context.Context) error {
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
 		Users:            handler.NewUserHandler(userSvc, authSvc, cookie, service.DefaultMaxAvatarBytes),
 		Site:             handler.NewSiteHandler(settingsSvc, config.Version, aiSvc.Enabled),
-		AI:               handler.NewAIHandler(aiSvc, adminSvc),
+		AI:               aiHandler,
+		AIHistory:        aiHistoryHandler,
 		AdminSettings:    handler.NewAdminSettingsHandler(settingsSvc, adminSvc),
 		Backups:          handler.NewBackupHandler(backups),
 		Maintenance:      backups.Gate(),

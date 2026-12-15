@@ -144,13 +144,21 @@ func (s *Service) Generate(ctx context.Context, in GenerateInput) (*Node, error)
 		"model": cfg.Model, "stream": false,
 		"messages": []map[string]any{{"role": "user", "content": userContent}},
 	}
+	content, err := s.complete(ctx, cfg, payload)
+	if err != nil {
+		return nil, err
+	}
+	return parseTree(content)
+}
+
+func (s *Service) complete(ctx context.Context, cfg Configuration, payload map[string]any) (string, error) {
 	if cfg.ReasoningEffort != "" {
 		payload["reasoning_effort"] = cfg.ReasoningEffort
 	}
 	body, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint(cfg.BaseURL), bytes.NewReader(body))
 	if err != nil {
-		return nil, apperr.New(apperr.CodeAIConfigInvalid, "")
+		return "", apperr.New(apperr.CodeAIConfigInvalid, "")
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -158,17 +166,17 @@ func (s *Service) Generate(ctx context.Context, in GenerateInput) (*Node, error)
 	if err != nil {
 		// Do not wrap errors containing a URL; URLs may contain provider credentials.
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return "", ctx.Err()
 		}
-		return nil, apperr.New(apperr.CodeAIProviderFailed, "")
+		return "", apperr.New(apperr.CodeAIProviderFailed, "")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, apperr.New(apperr.CodeAIProviderFailed, "").WithDetail("status", resp.StatusCode)
+		return "", apperr.New(apperr.CodeAIProviderFailed, "").WithDetail("status", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxOutputBytes+1))
 	if err != nil || len(raw) > maxOutputBytes {
-		return nil, apperr.New(apperr.CodeAIOutputInvalid, "")
+		return "", apperr.New(apperr.CodeAIOutputInvalid, "")
 	}
 	var completion struct {
 		Choices []struct {
@@ -179,9 +187,9 @@ func (s *Service) Generate(ctx context.Context, in GenerateInput) (*Node, error)
 		} `json:"choices"`
 	}
 	if json.Unmarshal(raw, &completion) != nil || len(completion.Choices) != 1 || completion.Choices[0].FinishReason == "length" || completion.Choices[0].FinishReason == "content_filter" {
-		return nil, apperr.New(apperr.CodeAIOutputInvalid, "")
+		return "", apperr.New(apperr.CodeAIOutputInvalid, "")
 	}
-	return parseTree(completion.Choices[0].Message.Content)
+	return completion.Choices[0].Message.Content, nil
 }
 
 func parseTree(content string) (*Node, error) {
