@@ -177,3 +177,14 @@ func (g Google) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	}
 	return key, nil
 }
+
+// ConfigIdentity invalidates in-flight attempts when a credential or origin
+// changes; it is not exposed in the public provider listing.
+func (g Google) ConfigIdentity() (string, error) {
+	if _, err := g.redirect(); err != nil {
+		return "", err
+	}
+	encoded, _ := json.Marshal([]string{g.ClientID, g.ClientSecret, g.Origin})
+	digest := sha256.Sum256(encoded)
+	return base64.RawURLEncoding.EncodeToString(digest[:]), nil
+}
