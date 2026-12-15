@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { LibraryBackdrop } from './LibraryBackdrop';
 import { HOME_HEADER_GAP, HOME_HEADER_SIZE, headerLogoRadius, headerMorph, quickSearchWidth } from './libraryMotion';
 import { LibrarySurface } from './LibraryGlass';
@@ -10,19 +11,31 @@ import { useUI } from './ui';
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 export function LibraryHeader({ active, offset, safeTop, inset, widthLimit, contentWidth, compact, onSize, children,
-  searchButton, searching, openSearch, expandedSearch }: {
+  searchButton, searchTicket, openSearch, expandedSearch }: {
   active: boolean; offset: SharedValue<number>; safeTop: number; inset: number; widthLimit: number; contentWidth: number; compact: boolean;
-  searchButton: boolean; searching: boolean; openSearch: () => void; expandedSearch: ReactNode;
+  searchButton: boolean; searchTicket?: number; openSearch: () => void; expandedSearch: (ready: boolean) => ReactNode;
   onSize: (height: number) => void; children: ReactNode;
 }) {
   const { s, colors, reducedMotion, lang } = useUI();
   const surfaceWidth = quickSearchWidth(contentWidth, inset);
   const progress = useSharedValue(0);
+  const [focusTicket, setFocusTicket] = useState<number>();
+  const searching = searchTicket !== undefined;
+  // Focus when the editable native input is actually visible. Identifying the
+  // opening prevents a stopped/late animation from focusing a different input.
   useEffect(() => {
-    progress.value = reducedMotion ? Number(searching) : withTiming(Number(searching), {
+    if (reducedMotion) {
+      progress.value = Number(searching);
+      if (searchTicket !== undefined) setFocusTicket(searchTicket);
+      return;
+    }
+    progress.value = withTiming(Number(searching), {
       duration: searching ? 230 : 190, easing: Easing.out(Easing.cubic),
+    }, finished => {
+      if (finished && searchTicket !== undefined) scheduleOnRN(setFocusTicket, searchTicket);
     });
-  }, [progress, reducedMotion, searching]);
+    return () => { cancelAnimation(progress); };
+  }, [progress, reducedMotion, searching, searchTicket]);
   const expanding = useAnimatedStyle(() => ({
     width: HOME_HEADER_SIZE + (surfaceWidth - HOME_HEADER_SIZE) * progress.value,
     opacity: Math.min(1, progress.value * 5.5),
@@ -77,7 +90,9 @@ export function LibraryHeader({ active, offset, safeTop, inset, widthLimit, cont
         importantForAccessibility={searching ? 'auto' : 'no-hide-descendants'}
         style={[origin, { height: HOME_HEADER_SIZE, borderRadius: radius, overflow: 'hidden' }, expanding]}>
         <LibrarySurface signal={active && searching ? offset : undefined}
-          style={{ width: surfaceWidth, height: HOME_HEADER_SIZE, overflow: 'hidden' }} radius={radius}>{expandedSearch}</LibrarySurface>
+          style={{ width: surfaceWidth, height: HOME_HEADER_SIZE, overflow: 'hidden' }} radius={radius}>
+          {expandedSearch(searchTicket !== undefined && focusTicket === searchTicket)}
+        </LibrarySurface>
       </Animated.View>
     </View>
   </View>;

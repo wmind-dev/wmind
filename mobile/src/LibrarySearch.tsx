@@ -8,11 +8,11 @@ import { Button, useResponsive, useUI } from './ui';
 
 export type LibrarySearchAnchor = { x: number; y: number };
 type Props = {
-  compact?: boolean; enabled?: boolean; query: string; scope: SearchScope; onChange: (value: string) => void;
+  compact?: boolean; enabled?: boolean; autoFocus?: boolean; query: string; scope: SearchScope; onChange: (value: string) => void;
   inputRef?: Ref<ComponentRef<typeof TextInput>>; onFocus: () => void; onBlur: () => void; close?: () => void;
   scopeRef: Ref<ComponentRef<typeof View>>; showScopes: () => void; scopesOpen: boolean;
 };
-export function LibrarySearch({ compact, enabled = true, query, scope, onChange, inputRef, onFocus, onBlur, close,
+export function LibrarySearch({ compact, enabled = true, autoFocus = false, query, scope, onChange, inputRef, onFocus, onBlur, close,
   scopeRef, showScopes, scopesOpen }: Props) {
   const { s, colors, lang } = useUI();
   const { width, fontScale } = useResponsive();
@@ -33,7 +33,10 @@ export function LibrarySearch({ compact, enabled = true, query, scope, onChange,
         <Feather name="chevron-down" size={12} color={colors.dim} />
       </Pressable>
     </View>
-    <TextInput ref={inputRef} testID={compact ? 'home-search-compact-input' : 'home-search'}
+    {/* RN native autofocus runs at attachment. Keep the preview read-only
+        during expansion, then mount an editable input once it's uncovered. */}
+    <TextInput key={autoFocus ? 'focused' : 'display'} autoFocus={autoFocus}
+      ref={inputRef} testID={compact ? 'home-search-compact-input' : 'home-search'}
       accessibilityLabel={t.search} editable={enabled} value={query} placeholder={t.searchShort} onChangeText={onChange}
       selectionColor={colors.accent} placeholderTextColor={colors.dim}
       onFocus={onFocus} onBlur={onBlur} autoCapitalize="none" autoCorrect={false} returnKeyType="search"

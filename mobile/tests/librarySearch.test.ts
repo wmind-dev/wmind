@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createLibrarySearch, LIBRARY_SEARCH_FIELDS, searchableFields, type SearchField } from '../src/librarySearch';
 
 const maps = [{ key: 'local', rev: 1, title: 'File name' }];
@@ -52,4 +53,15 @@ test('local search cancels stale work and caches immutable indexes without searc
   const cancelled = new AbortController();
   const late = createLibrarySearch(async () => { cancelled.abort(); return []; });
   assert.equal(await late(maps, 'new', cancelled.signal), undefined);
+});
+
+test('compact search only attaches editable autofocus for the current revealed opening', () => {
+  const header = readFileSync('src/LibraryHeader.tsx', 'utf8');
+  const input = readFileSync('src/LibrarySearch.tsx', 'utf8');
+  const screen = readFileSync('src/Library.tsx', 'utf8');
+  assert.match(header, /finished && searchTicket !== undefined\) scheduleOnRN\(setFocusTicket, searchTicket\)/);
+  assert.match(header, /searchTicket !== undefined && focusTicket === searchTicket/);
+  assert.match(input, /key=\{autoFocus \? 'focused' : 'display'\} autoFocus=\{autoFocus\}/);
+  assert.match(screen, /quickSearch && \{ opacity: 0 \}/);
+  assert.doesNotMatch(screen, /requestAnimationFrame\(\(\) => quickInput/);
 });

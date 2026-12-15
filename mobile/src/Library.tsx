@@ -192,7 +192,9 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
   const [query, search] = useState('');
   const [scope, setScope] = useState<SearchScope>('name');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [quickSearch, setQuickSearch] = useState(false);
+  const [quickSearchTicket, setQuickSearchTicket] = useState<number>();
+  const quickSearchSequence = useRef(0);
+  const quickSearch = quickSearchTicket !== undefined;
   const [scopeMenu, setScopeMenu] = useState<LibrarySearchAnchor>();
   const searchRoot = useRef<ComponentRef<typeof View>>(null);
   const scopeInline = useRef<ComponentRef<typeof View>>(null);
@@ -207,12 +209,12 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     quickInput.current?.blur();
     Keyboard.dismiss();
     closeScopes();
-    setQuickSearch(false);
+    setQuickSearchTicket(undefined);
   }, [closeScopes, quickSearchState, searchDrag]);
   function openQuickSearch() {
     closeScopes();
     quickSearchState.value = true;
-    setQuickSearch(true);
+    setQuickSearchTicket(++quickSearchSequence.current);
   }
   function openScopes(compact: boolean) {
     const host = searchRoot.current;
@@ -223,10 +225,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     });
   }
   useEffect(() => {
-    if (!active) { if (quickSearch) closeQuickSearch(); else closeScopes(); return; }
-    if (!quickSearch) return;
-    const frame = requestAnimationFrame(() => quickInput.current?.focus());
-    return () => cancelAnimationFrame(frame);
+    if (!active) { if (quickSearch) closeQuickSearch(); else closeScopes(); }
   }, [active, closeQuickSearch, closeScopes, quickSearch]);
   useEffect(closeScopes, [width, closeScopes]);
   useEffect(() => {
@@ -349,7 +348,8 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
         ListHeaderComponent={<>
           <View onLayout={({ nativeEvent }) => { toolbar.value = nativeEvent.layout.height; }}
             style={[!stack && s.row, { gap: 8, paddingVertical: 4 }]}>
-            <View style={[{ height: HOME_HEADER_SIZE }, !stack && { flex: 1, minWidth: 0 }]}>
+            <View style={[{ height: HOME_HEADER_SIZE }, !stack && { flex: 1, minWidth: 0 },
+              quickSearch && { opacity: 0 }]}>
               <LibrarySearch {...searchProps} enabled={!quickSearch && (!floating || searchFocused)}
                 scopeRef={scopeInline} showScopes={() => openScopes(false)} />
             </View>
@@ -376,8 +376,9 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     </View>
     <LibraryHeader active={active} offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit}
       contentWidth={contentWidth} onSize={setHeaderHeight} searchButton={floating && !searchFocused}
-      searching={quickSearch} openSearch={openQuickSearch} expandedSearch={<LibrarySearch {...searchProps} compact
-        enabled={quickSearch} inputRef={quickInput} scopeRef={scopeQuick} showScopes={() => openScopes(true)} close={closeQuickSearch} />}>
+      searchTicket={active ? quickSearchTicket : undefined} openSearch={openQuickSearch}
+      expandedSearch={ready => <LibrarySearch {...searchProps} compact autoFocus={ready}
+        enabled={ready} inputRef={quickInput} scopeRef={scopeQuick} showScopes={() => openScopes(true)} close={closeQuickSearch} />}>
       {update}
       <MySharesButton openMap={open} />
       {account}
