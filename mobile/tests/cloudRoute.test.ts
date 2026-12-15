@@ -23,3 +23,10 @@ test('share navigation returns to the source only for the same live identity', (
   assert.equal(resumeAccountSync(next, 8), undefined);
   assert.deepEqual(returnFromShares(account, 8), { page: { kind: 'account', resume: undefined } });
 });
+
+test('the management page is tied to the signed-in generation without carrying private share data', () => {
+  const route = { kind: 'myShares', generation: 0 } as const;
+  assert.equal(shareRouteCurrent(route, 0), true);
+  assert.equal(shareRouteCurrent(route, undefined), false);
+  assert.equal(shareRouteCurrent(route, 1), false);
+});

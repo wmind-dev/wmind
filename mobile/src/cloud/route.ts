@@ -12,9 +12,10 @@ export type ShareRoute = {
   from: 'account' | 'sync';
 };
 
-export type CloudRoute = AccountRoute | ShareRoute;
+export type MySharesRoute = { kind: 'myShares'; generation: number };
+export type CloudRoute = AccountRoute | ShareRoute | MySharesRoute;
 
-export function shareRouteCurrent(route: ShareRoute, generation: number | undefined) {
+export function shareRouteCurrent(route: ShareRoute | MySharesRoute, generation: number | undefined) {
   return generation !== undefined && route.generation === generation;
 }
 

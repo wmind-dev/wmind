@@ -18,11 +18,12 @@ import { CloudPageFrame } from './cloud/CloudPageFrame';
 type Sheet = Pick<Props, 'library' | 'refresh'> & {
   client: ReturnType<typeof nativeClient>; sync: Sync; automatic: AutoState; syncNow: () => void;
 };
-type Context = { go?: (route: CloudRoute) => void; openAccount?: () => void; saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
+type ShareTrigger = { sharesTrigger?: Ref<ComponentRef<typeof View>> };
+type Context = ShareTrigger & { go?: (route: CloudRoute) => void; openAccount?: () => void; saveAI?: (doc: WmindDocument) => void; sheet?: Sheet; open: (entry?: Entry) => void; sync?: Sync; signedIn: boolean; ready: boolean };
 const Context = createContext<Context>({ open() {}, signedIn: false, ready: false });
-type Props = { library: Library; refresh: () => void; children: ReactNode; go: (route: CloudRoute) => void };
+type Props = ShareTrigger & { library: Library; refresh: () => void; children: ReactNode; go: (route: CloudRoute) => void };
 
-export function CloudProvider({ library, refresh, children, go }: Props) {
+export function CloudProvider({ library, refresh, children, go, sharesTrigger }: Props) {
   const [, redraw] = useReducer(n => n + 1, 0);
   const [client] = useState(() => nativeClient(redraw));
   const [sync, setSync] = useState<Sync>();
@@ -95,7 +96,7 @@ export function CloudProvider({ library, refresh, children, go }: Props) {
     library.insert(doc);
     try { refresh(); } catch { /* A successful insert must not be retried as a failed save. */ }
   };
-  return <Context.Provider value={{ open, openAccount, go, sync, sheet, saveAI, signedIn: !!client.identity(), ready: !pending }}>
+  return <Context.Provider value={{ open, openAccount, go, sync, sheet, sharesTrigger, saveAI, signedIn: !!client.identity(), ready: !pending }}>
     {children}
     {request && sheet && <CloudSheet key={client.generation} {...sheet} initial={request.entry}
       openSharePage={entry => {
@@ -106,14 +107,17 @@ export function CloudProvider({ library, refresh, children, go }: Props) {
   </Context.Provider>;
 }
 
-export function CloudScreen({ route, navigate }: { route: CloudRoute; navigate: (next: CloudRoute | 'home') => void }) {
+export function CloudScreen({ route, navigate, openMap }: {
+  route: CloudRoute; navigate: (next: CloudRoute | 'home') => void;
+  openMap: (key: string, stillAllowed?: () => boolean) => void;
+}) {
   const { sheet, open, ready } = useContext(Context);
   const { lang, s } = useUI();
   const t = cloudStrings[lang];
   const generation = sheet?.client.identity() ? sheet.client.generation : undefined;
-  const stale = route.kind === 'share' && !shareRouteCurrent(route, generation);
+  const stale = route.kind !== 'account' && !shareRouteCurrent(route, generation);
   function closeShares() {
-    if (route.kind !== 'share') return;
+    if (route.kind !== 'share') { navigate('home'); return; }
     const actual = sheet?.client.identity() ? sheet.client.generation : undefined;
     const next = returnFromShares(route, actual);
     navigate(next.page);
@@ -133,6 +137,9 @@ export function CloudScreen({ route, navigate }: { route: CloudRoute; navigate: 
       }} />;
   }
   if (!sheet) return null;
+  if (route.kind === 'myShares') return <MyShares key={'myShares:' + route.generation}
+    client={sheet.client} sync={sheet.sync} close={() => navigate('home')}
+    openMap={key => openMap(key, () => sheet.client.isCurrent(route.generation))} />;
   return <CloudSheet key={'share:' + route.generation + ':' + route.entry.key} {...sheet} standalone="share"
     initial={route.entry} close={closeShares} />;
 }
@@ -151,16 +158,15 @@ export function CloudAI(props: AIEntry & { close: () => void; inlineGuard?: Inli
   return <CloudSheet key={sheet.client.generation} {...sheet} {...props} />;
 }
 
-export function MySharesButton({ openMap }: { openMap: (key: string) => void }) {
-  const { sheet, signedIn } = useContext(Context);
+export function MySharesButton() {
+  const { sheet, signedIn, go, sharesTrigger } = useContext(Context);
   const { lang } = useUI();
-  const [ticket, show] = useState<number>();
-  if (!signedIn || !sheet) return null;
-  const { client, sync } = sheet;
-  return <>
-    <Button testID="my-shares" label={shareText[lang].title} icon="link" action={() => show(client.generation)} />
-    {ticket === client.generation && <MyShares client={client} sync={sync} close={() => show(undefined)} openMap={openMap} />}
-  </>;
+  if (!signedIn || !sheet || !go) return null;
+  const { client } = sheet;
+  const generation = client.generation;
+  return <Button buttonRef={sharesTrigger} testID="my-shares" label={shareText[lang].title} icon="link" action={() => {
+    if (client.isCurrent(generation)) go({ kind: 'myShares', generation });
+  }} />;
 }
 
 export function AccountButton({ trigger }: { trigger?: Ref<ComponentRef<typeof View>> }) {

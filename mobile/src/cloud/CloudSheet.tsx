@@ -422,7 +422,6 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         <Line icon="upload-cloud" label={t.localChoice} detail={t.localHint} action={() => resolve(conflict, 'local')} />
         <Line icon="download-cloud" label={t.cloudChoice} detail={t.cloudHint} action={() => resolve(conflict, 'cloud')} />
       </> : <>
-        {localOnly && <Text style={s.small}>{t.uploadHint}</Text>}
         {state === 'conflict' && <Text style={s.small}>{t.reviewConflict}</Text>}
         <BrandButton testID="cloud-map-sync" icon={localOnly ? 'upload-cloud' : 'refresh-cw'} label={localOnly ? t.upload : t.sync} action={() => {
           const doSync = () => run(async () => showResult(await sync.sync(item.key, localOnly)));
@@ -467,7 +466,6 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     const hint = settings.password ? t.lockedHint : t.publicHint;
     return <>
       <Text style={s.body}>{item.title}</Text>
-      <Text style={s.small}>{t.shareHint}</Text>
       {field(t.linkPass, settings.password, password => setSettings({ ...settings, password }), 'secret')}
       <Text style={s.small}>{hint}</Text>
       <Text style={s.label}>{t.validity}</Text>
@@ -498,7 +496,6 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
   }
   function ai() {
     return <>
-      <Text style={s.small}>{t.aiHint}</Text>
       {field(t.aiInput, prompt, value => { setPrompt(value); setPreview(undefined); }, 'long')}
       <BrandButton icon="zap" label={t.aiSubmit} disabled={!prompt.trim()} action={() =>
         confirm(t.aiSubmit, user?.server + '\n' + t.aiHint, () => run(async () => {

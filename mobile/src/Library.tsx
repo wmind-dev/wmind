@@ -386,7 +386,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
       expandedSearch={ready => <LibrarySearch {...searchProps} compact autoFocus={ready}
         enabled={ready} inputRef={quickInput} scopeRef={scopeQuick} showScopes={() => openScopes(true)} close={closeQuickSearch} />}>
       {update}
-      <MySharesButton openMap={open} />
+      <MySharesButton />
       {account}
     </LibraryHeader>
     {scopeMenu && <SearchScopeMenu anchor={scopeMenu} scope={scope} close={closeScopes}

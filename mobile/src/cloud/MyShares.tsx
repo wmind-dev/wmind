@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { AppState, Keyboard, Share, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { AppState, BackHandler, Keyboard, Share, Switch, Text, TextInput, View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { BrandingLoader } from '../BrandingLoader';
-import { BrandButton, Button, GlassAlert, Panel, useUI } from '../ui';
+import { CloudPageFrame } from './CloudPageFrame';
+import { BrandButton, Button, GlassAlert, useUI } from '../ui';
 import { cloudStrings } from '../cloudStrings';
 import { strings } from '../strings';
 import { CloudError, type CloudClient, type ErrorCode } from './client';
@@ -21,14 +22,14 @@ export function MyShares({ client, sync, close, openMap }: Props) {
   const [editing, edit] = useState<OwnedShareLink>();
   const [busy, setBusy] = useState<'read' | 'write'>();
   const [error, setError] = useState<ErrorCode>();
-  const [opening, setOpening] = useState<string>();
+  const [expanded, expand] = useState<string>();
   const [revealed, reveal] = useState<string>();
   const [now, setNow] = useState(Date.now);
   const [generation] = useState(client.generation);
   const mounted = useRef(true);
   const request = useRef<AbortController | null>(null);
   const current = () => mounted.current && client.isCurrent(generation);
-  const date = (stamp: string) => new Date(stamp).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
+  const date = (stamp: string) => new Date(stamp).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US');
   const page = data?.pagination.page ?? 1;
   const total = data?.pagination.totalPages ?? 0;
 
@@ -77,6 +78,27 @@ export function MyShares({ client, sync, close, openMap }: Props) {
     return () => clearTimeout(timer);
   }, [data, now]);
 
+  function back() {
+    if (busy === 'write') return;
+    if (!editing) { close(); return; }
+    Keyboard.dismiss();
+    edit(undefined);
+    setError(undefined);
+    load(page);
+  }
+  const nativeBack = useEffectEvent(() => { back(); return true; });
+  useEffect(() => {
+    const hardware = BackHandler.addEventListener('hardwareBackPress', nativeBack);
+    return () => hardware.remove();
+  }, []);
+  function openLocal(link: OwnedShareLink) {
+    if (!current() || request.current) return;
+    const key = localCopy(link);
+    if (!key) { GlassAlert.toast(t.missing); return; }
+    reveal(undefined);
+    openMap(key);
+  }
+
   function revoke(link: OwnedShareLink) {
     GlassAlert.alert(t.revoke, t.revokeLinkHint, [
       { text: t.cancel, style: 'cancel' },
@@ -104,15 +126,16 @@ export function MyShares({ client, sync, close, openMap }: Props) {
     const title = link.mapTitle || strings[lang].untitled;
     const active = status === 'active';
     const shown = revealed === link.uid;
+    const details = expanded === link.uid;
     const local = localCopy(link);
     return <View key={link.uid} style={[s.card, { gap: 7 }]}>
       <Text style={[s.body, { fontWeight: '700' }]}>{title}</Text>
       <Text style={s.small}>{[status === 'expiredLink' ? t.expiredLink : m[status],
         status !== 'revoked' && (link.expiresAt ? t.expires + ' ' + date(link.expiresAt) : m.permanent)].filter(Boolean).join(' · ')}</Text>
-      <Text style={s.small}>{m.created} {date(link.createdAt)} · {m.views} {link.viewCount}</Text>
+      <Text style={s.small}>{m.views} {link.viewCount} · {m.created} {date(link.createdAt)}</Text>
       {status !== 'revoked' && <Text style={s.small}>{[link.hasPassword ? t.locked : t.unlocked,
         link.allowDownload && t.allowDownload, link.showNotes && t.showNotes].filter(Boolean).join(' · ')}</Text>}
-      {active && <Text selectable style={s.small}>{link.url}</Text>}
+      {active && details && <Text selectable style={s.small}>{link.url}</Text>}
       {active && link.hasPassword && (link.password
         ? <View style={s.row}>
           <Text selectable={shown} style={[s.body, { flex: 1 }]}>{shown ? link.password : '••••'}</Text>
@@ -120,10 +143,12 @@ export function MyShares({ client, sync, close, openMap }: Props) {
         </View> : <Text style={s.small}>{m.legacy}</Text>)}
       <View style={[s.row, { flexWrap: 'wrap', gap: 2 }]}>
         {active && <>
+          <Button label={details ? m.hideLink : m.showLink} icon={details ? 'chevron-up' : 'link'}
+            action={() => expand(details ? undefined : link.uid)} />
           <Button label={m.copy} icon="copy" action={() => void send(link, true)} />
           <Button label={t.share} icon="share" action={() => void send(link, false)} />
         </>}
-        {local && <Button label={m.open} icon="file-text" action={() => setOpening(link.mapUid)} />}
+        {local && <Button label={m.open} icon="file-text" action={() => openLocal(link)} />}
         {status !== 'revoked' && <>
           <Button label={m.edit} icon="sliders" action={() => { reveal(undefined); setError(undefined); edit(link); }} />
           <Button label={t.revoke} icon="trash-2" color={colors.red} action={() => revoke(link)} />
@@ -132,42 +157,32 @@ export function MyShares({ client, sync, close, openMap }: Props) {
     </View>;
   }
 
-  return <Panel title={editing ? m.edit : m.title} close={close} visible={!opening} onDismiss={() => {
-    close();
-    if (!opening || !current()) return;
-    try {
-      const key = sync.find(opening);
-      if (key) openMap(key);
-      else GlassAlert.toast(t.missing);
-    } catch { GlassAlert.toast(t.missing); }
-  }}>
+  return <CloudPageFrame id="my-shares-page" title={editing ? m.edit : m.title} back={back}>
     {!!error && <Text accessibilityRole="alert" style={[s.body, { color: colors.red }]}>{t[error]}</Text>}
     {!!busy && <View style={[s.row, { gap: 10 }]}>
       <BrandingLoader label={t.working} size="small" />
       <Text style={s.small}>{t.working}</Text>
     </View>}
     {editing && data ? <Edit key={editing.uid} link={editing} busy={!!busy}
-      back={() => { edit(undefined); setError(undefined); load(page); }}
       save={patch => void run('write', async signal => {
         const next = await updateOwnedLink(client, editing.uid, patch, signal);
         return { ...data, items: data.items.map(link => link.uid === next.uid ? next : link) };
       })} /> : !busy && <>
-      <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
-        <Button label={t.prev} icon="chevron-left" disabled={page <= 1} action={() => load(page - 1)} />
-        <Text style={s.body}>{total ? page + ' / ' + total : ''}</Text>
+      <View style={[s.row, { justifyContent: 'flex-end' }]}>
+        {total > 1 && <>
+          <Button label={t.prev} icon="chevron-left" disabled={page <= 1} action={() => load(page - 1)} />
+          <Text style={[s.body, { flex: 1, textAlign: 'center' }]}>{page} / {total}</Text>
+          <Button label={t.next} icon="chevron-right" disabled={page >= total} action={() => load(page + 1)} />
+        </>}
         <Button label={m.reload} icon="refresh-cw" action={() => load(page)} />
-        <Button label={t.next} icon="chevron-right" disabled={page >= total} action={() => load(page + 1)} />
       </View>
-      {data?.items.length ? <>
-        <Text style={s.small}>{m.shareHint}</Text>
-        {data.items.map(row)}
-      </> : !error && data && <Text style={s.body}>{m.empty}</Text>}
+      {data?.items.length ? data.items.map(row) : !error && data && <Text style={s.body}>{m.empty}</Text>}
     </>}
-  </Panel>;
+  </CloudPageFrame>;
 }
 
-function Edit({ link, busy, back, save }: {
-  link: OwnedShareLink; busy: boolean; back: () => void; save: (patch: OwnedLinkUpdate) => void;
+function Edit({ link, busy, save }: {
+  link: OwnedShareLink; busy: boolean; save: (patch: OwnedLinkUpdate) => void;
 }) {
   const { lang, colors, s } = useUI();
   const t = cloudStrings[lang], m = shareText[lang];
@@ -193,7 +208,6 @@ function Edit({ link, busy, back, save }: {
   const passwordLabel = link.hasPassword ? m.keepPassword : m.newPassword;
   return <>
     <View style={s.row}>
-      <Button icon="arrow-left" label={t.back} disabled={busy} action={back} />
       <Text style={[s.body, { flex: 1 }]}>{link.mapTitle || strings[lang].untitled}</Text>
     </View>
     {toggle('protect', t.locked)}

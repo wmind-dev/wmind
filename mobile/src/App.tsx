@@ -27,12 +27,14 @@ function Workspace() {
   const [page, setPage] = useState<'home' | 'settings' | 'about' | CloudRoute>('home');
   const priorPage = useRef(page);
   const settingsTrigger = useRef<ComponentRef<typeof View>>(null);
+  const sharesTrigger = useRef<ComponentRef<typeof View>>(null);
   const accountTrigger = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const previous = priorPage.current;
     priorPage.current = page;
     if (page !== 'home' || previous === 'home') return;
-    const ref = typeof previous === 'object' ? previous.kind === 'account' ? accountTrigger : undefined : settingsTrigger;
+    const ref = typeof previous !== 'object' ? settingsTrigger
+      : previous.kind === 'account' ? accountTrigger : previous.kind === 'myShares' ? sharesTrigger : undefined;
     if (!ref) return;
     const frame = requestAnimationFrame(() => {
       if (ref.current) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
@@ -124,17 +126,17 @@ function Workspace() {
     return true;
   }
 
-  function open(key: string) {
+  function open(key: string, stillAllowed?: () => boolean) {
     if (loading.current) return;
     loading.current = true;
     setBusy('openMap');
     requestAnimationFrame(() => {
-      try { protect(() => switchTo(library.edit(key))); }
+      try { protect(() => { if (!stillAllowed || stillAllowed()) switchTo(library.edit(key)); }); }
       finally { loading.current = false; setBusy(null); }
     });
   }
 
-  return <CloudProvider library={library} refresh={() => refresh(library.list())} go={setPage}>
+  return <CloudProvider sharesTrigger={sharesTrigger} library={library} refresh={() => refresh(library.list())} go={setPage}>
     <SafeAreaView style={s.page} edges={session ? undefined : ['left', 'right', 'bottom']}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
         : <View collapsable={false} style={[s.page, page !== 'home' && {
@@ -159,7 +161,7 @@ function Workspace() {
         </View>}
       {!session && page !== 'home' && <View style={{ position: 'absolute', inset: 0 }}>
         <SafeAreaView style={s.page} edges={['top']}>
-          {typeof page === 'object' ? <CloudScreen route={page} navigate={setPage} />
+          {typeof page === 'object' ? <CloudScreen route={page} navigate={setPage} openMap={open} />
             : page === 'about' ? <AboutScreen back={() => setPage('settings')} />
             : <SettingsScreen {...updates} back={() => setPage('home')} about={() => setPage('about')} />}
         </SafeAreaView>
