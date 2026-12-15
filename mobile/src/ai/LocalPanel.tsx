@@ -10,7 +10,8 @@ import { localCopy } from './copy';
 import { promptLimit } from './document';
 import { localAI } from './native';
 import { AIPreview } from './Preview';
-import { efforts } from './server';
+import { ProtocolChoice } from './ProtocolChoice';
+import { efforts, protocolChange } from './server';
 import { LocalAIError, type LocalAIErrorCode, type AIProfile, type AIProfileDraft, profileIssue } from './standalone';
 
 type Problem = ErrorCode | LocalAIErrorCode;
@@ -84,8 +85,10 @@ function LocalForm({ profile, busy, save, remove, generate }: {
   const a = localCopy[lang];
   const t = cloudStrings[lang];
   const [draft, setDraft] = useState<AIProfileDraft>(() =>
-    ({ baseUrl: profile?.baseUrl ?? '', model: profile?.model ?? '', reasoningEffort: profile?.reasoningEffort ?? '', apiKey: '' }));
+    ({ protocol: profile?.protocol ?? 'chat', reasoningSummary: !!profile?.reasoningSummary,
+      baseUrl: profile?.baseUrl ?? '', model: profile?.model ?? '', reasoningEffort: profile?.reasoningEffort ?? '', apiKey: '' }));
   const dirty = draft.baseUrl !== (profile?.baseUrl ?? '') || draft.model !== (profile?.model ?? '')
+    || draft.protocol !== (profile?.protocol ?? 'chat') || !!draft.reasoningSummary !== !!profile?.reasoningSummary
     || !!draft.apiKey || draft.reasoningEffort !== (profile?.reasoningEffort ?? '');
   const problem = dirty ? profileIssue(profile, draft) : undefined;
   function field(name: 'baseUrl' | 'model' | 'apiKey', label: string, placeholder: string, limit: number) {
@@ -95,12 +98,14 @@ function LocalForm({ profile, busy, save, remove, generate }: {
         importantForAutofill="no" accessibilityLabel={label} autoCapitalize="none" autoCorrect={false} spellCheck={false}
         keyboardType={name === 'baseUrl' ? 'url' : 'default'} secureTextEntry={name === 'apiKey'} maxLength={limit}
         placeholder={placeholder} placeholderTextColor={colors.dim} selectionColor={colors.accent}
-        value={draft[name]} onChangeText={value => setDraft(data => ({ ...data, [name]: value }))} />
+        value={draft[name]} onChangeText={value => setDraft(data => ({ ...data, [name]: value,
+          ...(name === 'baseUrl' ? protocolChange(value, data) : {}) }))} />
     </View>;
   }
   return <>
     <Text style={s.small}>{a.secret}</Text>
     {profile && !dirty && !busy && <BrandButton label={t.ai} icon="zap" action={generate} />}
+    <ProtocolChoice value={draft} disabled={busy} change={choice => setDraft(data => ({ ...data, ...choice }))} />
     {field('baseUrl', a.endpoint, 'https://api.openai.com/v1', 700)}
     {field('model', a.model, a.model, 200)}
     {field('apiKey', a.apiKey, profile ? a.keep : a.apiKey, 1024)}
@@ -157,7 +162,6 @@ function LocalGenerate({ profile, save, edit }: {
   }
   return <>
     <Text style={s.label}>{profile.model} · {profile.baseUrl}</Text>
-    <Text style={s.small}>{a.hint}</Text>
     <TextInput style={[s.input, { minHeight: 100, maxHeight: 200, textAlignVertical: 'top' }]} testID="ai-local-prompt"
       multiline editable={!busy} maxLength={promptLimit} placeholder={t.aiInput} accessibilityLabel={t.aiInput}
       placeholderTextColor={colors.dim} selectionColor={colors.accent} autoComplete="off" importantForAutofill="no"

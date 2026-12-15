@@ -166,3 +166,26 @@ test('Go backend: admin settings and prompt-only generation with a loopback test
   await assert.rejects(generate(client, 'Disabled'), /aiUnavailable/);
   assert.equal(requests.length, 1);
 });
+
+test('admin protocol is opt-in, checked for stale writes, and omitted on legacy servers', async () => {
+  let current = { ...initial, protocol: 'chat', reasoningSummary: false };
+  const writes: unknown[] = [];
+  const { client } = await phone('admin', async (_, req) => {
+    if (req.method === 'PUT') {
+      const patch = JSON.parse(req.body!);
+      writes.push(patch);
+      current = { ...current, ...patch };
+    }
+    return Response.json({ data: current });
+  });
+  const was = await loadSiteAI(client);
+  assert.ok(was.admin);
+  const after = await saveSiteAI(client, was, { ...editSettings(was), protocol: 'responses', reasoningSummary: true });
+  assert.equal(after.protocol, 'responses');
+  assert.equal(after.reasoningSummary, true);
+  assert.deepEqual(writes, [{ enabled: true, baseUrl: initial.baseUrl, model: initial.model,
+    reasoningEffort: 'low', protocol: 'responses', reasoningSummary: true }]);
+  await assert.rejects(saveSiteAI(client, was, editSettings(was)), /changed/);
+  assert.equal(writes.length, 1);
+  assert.equal(settingsProblem(initial, { ...draft, protocol: 'responses' }), 'invalid');
+});

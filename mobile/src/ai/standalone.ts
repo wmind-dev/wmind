@@ -1,14 +1,14 @@
 import { CloudError, ensure, object } from '../cloud/client';
 import { documentFromAI, systemPrompt, validPrompt } from './document';
-import { assistantMessages, decodeEditResult, type ChatText, type Message } from './editReply';
+import { assistantMessages, decodeEditResult, publicSummary, type ChatText, type Message } from './editReply';
 import type { AIEditContext } from '@/editor/commands/ai-edit';
-import { efforts } from './server';
+import { efforts, protocolHint, type ProtocolSettings, type AIProtocol } from './server';
 
 export type LocalAIErrorCode = 'replace' | 'providerAuth';
 export class LocalAIError extends Error {
   constructor(readonly code: LocalAIErrorCode) { super(code); }
 }
-type Fields = { baseUrl: string; model: string; reasoningEffort: typeof efforts[number] };
+type Fields = ProtocolSettings & { baseUrl: string; model: string; reasoningEffort: typeof efforts[number] };
 export type AIProfile = Fields & { revision: string };
 export type AIProfileDraft = Fields & { apiKey: string };
 type Stored = AIProfile & { apiKey: string };
@@ -20,21 +20,27 @@ export type Transport = (url: string, init: {
 const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
 const maxResponse = 1 << 20;
 
-export function endpointURL(input: string) {
+export function endpointURL(input: string, protocol?: AIProtocol) {
   const base = input.trim().replace(/\/+$/, '');
   ensure(/^https:\/\/[^/]+(?:\/[a-zA-Z0-9._~/-]*)?$/i.test(base) && bytes(base) <= 700
     && !/[^\x21-\x7e]|[\\%?#@]/.test(base) && !base.split('/').some(p => p === '.' || p === '..'), 'https');
   let parsed: URL;
   try { parsed = new URL(base); } catch { throw new CloudError('https'); }
   ensure(parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password && parsed.port !== '0', 'https');
-  return base.endsWith('/chat/completions') ? base : base + '/chat/completions';
+  const hint = protocolHint(base);
+  const prefix = !hint ? base : base.slice(0, -(hint === 'responses' ? '/responses' : '/chat/completions').length);
+  return prefix + ((protocol ?? hint) === 'responses' ? '/responses' : '/chat/completions');
 }
 function normalize(draft: AIProfileDraft): AIProfileDraft {
   const { model, reasoningEffort, apiKey } = draft;
-  const baseUrl = endpointURL(draft.baseUrl);
+  ensure((draft.protocol === undefined || draft.protocol === 'chat' || draft.protocol === 'responses')
+    && (draft.reasoningSummary === undefined || typeof draft.reasoningSummary === 'boolean'), 'unsupported');
+  const protocol = draft.protocol ?? protocolHint(draft.baseUrl) ?? 'chat';
+  const baseUrl = endpointURL(draft.baseUrl, protocol);
   ensure(model.trim() && bytes(model.trim()) <= 200 && !/[\x00-\x1f\x7f]/.test(model)
     && efforts.includes(reasoningEffort) && apiKey.length <= 1024 && /^[\x21-\x7e]*$/.test(apiKey), 'unsupported');
-  return { baseUrl, model: model.trim(), reasoningEffort, apiKey };
+  return { baseUrl, model: model.trim(), reasoningEffort, apiKey, protocol,
+    reasoningSummary: protocol === 'responses' && !!draft.reasoningSummary };
 }
 export function profileIssue(current: AIProfile | null, draft: AIProfileDraft) {
   try {
@@ -72,12 +78,39 @@ function decodeCompletion(text: string) {
     && (result.finish_reason == null || result.finish_reason === 'stop')
     && result.message.function_call == null && result.message.refusal == null
     && (result.message.tool_calls == null || (Array.isArray(result.message.tool_calls) && result.message.tool_calls.length === 0)), 'aiFailed');
-  const raw = result.message.content.trim();
+  return parseStructured(result.message.content);
+}
+function parseStructured(content: string) {
+  const raw = content.trim();
   const fence = /^```(?:json)?\r?\n([\s\S]+)\r?\n```$/i.exec(raw);
   return parsedJSON(fence ? fence[1] : raw);
 }
-function withoutKey({ revision, baseUrl, model, reasoningEffort }: Stored): AIProfile {
-  return { revision, baseUrl, model, reasoningEffort };
+function decodeResponses(text: string, includeSummary: boolean) {
+  const payload = parsedJSON(text);
+  ensure(object(payload) && payload.error == null && (payload.status === undefined || payload.status === 'completed')
+    && Array.isArray(payload.output), 'aiFailed');
+  const chunks: string[] = [], summary: string[] = [];
+  for (const item of payload.output) {
+    ensure(object(item), 'aiFailed');
+    if (item.type === 'reasoning') {
+      if (includeSummary && Array.isArray(item.summary)) for (const part of item.summary) {
+        if (object(part) && part.type === 'summary_text' && typeof part.text === 'string' && part.text.trim()
+          && !part.text.includes('\0')) summary.push(part.text.trim());
+      }
+      continue;
+    }
+    ensure(item.type === 'message' && item.role === 'assistant' && (item.status === undefined || item.status === 'completed')
+      && Array.isArray(item.content), 'aiFailed');
+    for (const part of item.content) {
+      ensure(object(part) && part.type === 'output_text' && typeof part.text === 'string', 'aiFailed');
+      chunks.push(part.text);
+    }
+  }
+  ensure(chunks.length > 0, 'aiFailed');
+  return { data: parseStructured(chunks.join('')), ...publicSummary(summary.join('\n\n')) };
+}
+function withoutKey({ revision, baseUrl, model, reasoningEffort, protocol, reasoningSummary }: Stored): AIProfile {
+  return { revision, baseUrl, model, reasoningEffort, protocol, reasoningSummary };
 }
 export class LocalAI {
   private writing = false;
@@ -127,16 +160,18 @@ export class LocalAI {
   async generate(expected: AIProfile, prompt: string, signal: AbortSignal) {
     const input = validPrompt(prompt);
     const result = await this.complete(expected, [{ role: 'user', content: '用户要求：\n' + input + '\n\n' + systemPrompt }], signal);
-    return documentFromAI(result);
+    return documentFromAI(result.data);
   }
   async edit(expected: AIProfile, context: AIEditContext, history: readonly ChatText[], prompt: string,
     allowEdits: boolean, signal: AbortSignal) {
-    const result = decodeEditResult(await this.complete(expected, assistantMessages(context, history, prompt, allowEdits), signal), allowEdits);
+    const completion = await this.complete(expected, assistantMessages(context, history, prompt, allowEdits), signal, true);
+    const result = decodeEditResult(completion.data, allowEdits);
     const current = await this.read();
     ensure(!signal.aborted && !this.writing && current?.revision === expected.revision, 'changed');
-    return result;
+    return { ...result, ...publicSummary(completion.reasoningSummary) };
   }
-  private async complete(expected: AIProfile, messages: readonly Message[], signal: AbortSignal) {
+  private async complete(expected: AIProfile, messages: readonly Message[], signal: AbortSignal, conversation = false):
+    Promise<{ data: unknown; reasoningSummary?: string }> {
     const current = await this.read();
     ensure(!this.writing && current && current.revision === expected.revision, 'changed');
     ensure(!signal.aborted, 'cancelled');
@@ -145,10 +180,16 @@ export class LocalAI {
     const timer = setTimeout(stop, this.timeout);
     signal.addEventListener('abort', stop);
     try {
-      const response = await this.transport(endpointURL(current.baseUrl), {
+      const responses = current.protocol === 'responses';
+      const askSummary = responses && conversation && !!current.reasoningSummary;
+      const reasoning = { ...(askSummary ? { summary: 'auto' } : {}), ...(current.reasoningEffort ? { effort: current.reasoningEffort } : {}) };
+      const response = await this.transport(endpointURL(current.baseUrl, current.protocol), {
         method: 'POST', credentials: 'omit', redirect: 'error', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + current.apiKey },
-        body: JSON.stringify({
+        body: JSON.stringify(responses ? {
+          model: current.model, stream: false, store: false, input: messages,
+          ...(Object.keys(reasoning).length ? { reasoning } : {}),
+        } : {
           model: current.model, stream: false,
           ...(current.reasoningEffort ? { reasoning_effort: current.reasoningEffort } : {}),
           messages,
@@ -161,7 +202,7 @@ export class LocalAI {
       }
       const text = await boundedText(response, controller.signal);
       ensure(!controller.signal.aborted, 'cancelled');
-      return decodeCompletion(text);
+      return responses ? decodeResponses(text, askSummary) : { data: decodeCompletion(text) };
     } catch (e) {
       if (signal.aborted) throw new CloudError('cancelled');
       if (controller.signal.aborted) throw new CloudError('network');

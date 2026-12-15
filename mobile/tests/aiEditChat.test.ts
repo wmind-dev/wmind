@@ -70,7 +70,7 @@ test('server receipts are idempotent by request and state; historical operations
   const mapUid = '01JX0000000000000000000002';
   const session = { uid, mapUid, sheetId: 'sheet', title: 'Synthetic', kind: 'edit' as const, updatedAt: 200, version: 0 };
   const receipt = { requestId: 'fixture-request-01', sequence: 1, prompt: 'Ask', status: 'ready', mapVersion: 2,
-    result: { reply: 'Answer', operations: [] } };
+    reasoningSummary: 'Public explanation', result: { reply: 'Answer', operations: [] } };
   const signal = new AbortController().signal;
   let latest = receipt;
   const client = { request: async (path: string) => path.includes('/messages') ? latest :
@@ -79,6 +79,8 @@ test('server receipts are idempotent by request and state; historical operations
   const body = { requestId: receipt.requestId, expectedMapVersion: 2, expectedVersion: 0,
     context: { sheetId: 'sheet', selectedIds: [], nodes: [], truncated: false }, allowEdits: false, prompt: 'Ask' };
   assert.equal((await editTurn(client, session, body, signal)).result?.reply, 'Answer');
+  assert.equal((await editTurn(client, session, body, signal)).turn.reasoningSummary, 'Public explanation');
+  assert.equal((await loadEditSession(client, uid, signal)).turns[0].reasoningSummary, 'Public explanation');
   latest = { ...receipt, status: 'applied' };
   assert.equal((await editTurn(client, session, body, signal)).result, null);
   assert.equal('result' in (await loadEditSession(client, uid, signal)).turns[0], false);

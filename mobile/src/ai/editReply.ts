@@ -2,9 +2,16 @@ import { parseAIEdit, type AIEditContext, type AIEditOperation } from '@/editor/
 import { ensure, object } from '../cloud/client';
 import { validPrompt } from './document';
 
-export type EditReply = { reply: string; operations: AIEditOperation[] };
+export type EditReply = { reasoningSummary?: string; reply: string; operations: AIEditOperation[] };
 export type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 export type ChatText = Pick<Message, 'content'> & { role: 'user' | 'assistant' };
+
+// Public, provider-supplied metadata only. Never parse this from model-authored JSON.
+export function publicSummary(value: unknown) {
+  if (typeof value !== 'string' || !value.trim() || value.includes('\0')) return {};
+  const points = Array.from(value.trim().slice(0, 6002));
+  return { reasoningSummary: points.length > 3000 ? points.slice(0, 2999).join('') + '…' : points.join('') };
+}
 
 export function decodeEditResult(raw: unknown, allowEdits: boolean): EditReply {
   ensure(object(raw) && Object.keys(raw).every(k => k === 'reply' || k === 'operations')

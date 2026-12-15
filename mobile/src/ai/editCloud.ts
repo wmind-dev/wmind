@@ -1,13 +1,13 @@
 import type { AIEditContext } from '@/editor/commands/ai-edit';
 import { ensure, object, validId, type CloudClient } from '../cloud/client';
-import { decodeEditResult } from './editReply';
+import { decodeEditResult, publicSummary } from './editReply';
 
 const root = '/api/v1/ai/sessions';
 const validSession = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v);
 export type EditSession = {
   uid: string; kind: 'edit'; title: string; mapUid: string; sheetId: string; version: number; updatedAt: number;
 };
-export type EditHistory = { requestId: string; prompt: string; status: EditStatus; reply: string; sequence: number };
+export type EditHistory = { reasoningSummary?: string; requestId: string; prompt: string; status: EditStatus; reply: string; sequence: number };
 const modes = ['ready', 'pending_confirmation', 'applied', 'cancelled', 'failed', 'running'] as const;
 type EditStatus = typeof modes[number];
 
@@ -26,7 +26,7 @@ function history(input: unknown): EditHistory {
   const raw = input.result;
   const reply = object(raw) && typeof raw.reply === 'string' ? raw.reply.slice(0, 4000) : '';
   // Never return old model instructions from a history read.
-  return { requestId: input.requestId, prompt: input.prompt, status: input.status as EditStatus, reply, sequence: input.sequence as number };
+  return { ...publicSummary(input.reasoningSummary), requestId: input.requestId, prompt: input.prompt, status: input.status as EditStatus, reply, sequence: input.sequence as number };
 }
 
 export async function listEditSessions(client: CloudClient, page: number, mapUid: string, sheetId: string, signal: AbortSignal) {

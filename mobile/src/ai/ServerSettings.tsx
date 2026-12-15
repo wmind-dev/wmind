@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { BrandButton, GlassAlert, useUI } from '../ui';
 import { cloudStrings } from '../cloudStrings';
 import { CloudError, type CloudClient, type ErrorCode } from '../cloud/client';
 import { BrandingLoader } from '../BrandingLoader';
-import { editSettings, efforts, loadSiteAI, settingsProblem, type Draft, type SiteAI } from './server';
+import { ProtocolChoice, SettingSwitch } from './ProtocolChoice';
+import { editSettings, efforts, protocolChange, loadSiteAI, settingsProblem, type Draft, type SiteAI } from './server';
 
 const copy = {
   zh: {
-    status: '服务器 AI', enable: '启用 AI 生成', members: '模型由服务器管理员统一设置。',
+    status: '服务器 AI', enable: '启用 AI', members: '模型由服务器管理员统一设置。',
     scope: '管理员设置会影响此服务器上的所有用户。密钥加密保存在服务器，不保存在手机上。',
     url: '服务地址（兼容 OpenAI）', model: '模型名称', key: 'API 密钥', keep: '已设置，留空保留原密钥',
     clear: '删除服务器密钥', effort: '推理力度', auto: '模型默认',
@@ -17,10 +18,9 @@ const copy = {
     replace: '更换服务地址时，必须填写新密钥，或关闭 AI 并删除原密钥。',
     http: 'HTTP 不加密。仅在可信内网使用，否则密钥和生成内容可能泄露。',
     save: '保存全站设置', remove: '本次保存将删除服务器上的 AI 密钥。',
-    dirty: '请先保存设置，再使用新配置生成导图。',
   },
   en: {
-    status: 'Server AI', enable: 'Enable AI generation', members: 'Your server administrator configures the model.',
+    status: 'Server AI', enable: 'Enable AI', members: 'Your server administrator configures the model.',
     scope: 'Changes apply to everyone on this server. Keys are encrypted on the server, not saved on this phone.',
     url: 'Base URL (OpenAI compatible)', model: 'Model name', key: 'API key', keep: 'Configured. Leave blank to keep it.',
     clear: 'Remove key from server', effort: 'Reasoning effort', auto: 'Model default',
@@ -29,7 +29,6 @@ const copy = {
     replace: 'For a new endpoint, enter a new key or disable AI and remove the old key.',
     http: 'HTTP is unencrypted. Outside a trusted private network the key and prompts could be exposed.',
     save: 'Save for all users', remove: 'This will delete the server’s API key.',
-    dirty: 'Save your changes before generating a map with the new settings.',
   },
 };
 
@@ -85,6 +84,7 @@ function AdminForm({ initial, server, save, generate }: Omit<Props, 'client'> & 
   const [draft, setDraft] = useState(() => editSettings(initial));
   const update = (changes: Partial<Draft>) => setDraft(v => ({ ...v, ...changes }));
   const dirty = draft.model !== initial.model || draft.baseUrl !== initial.baseUrl || draft.enabled !== initial.enabled
+    || draft.protocol !== initial.protocol || !!draft.reasoningSummary !== !!initial.reasoningSummary
     || draft.reasoningEffort !== initial.reasoningEffort || !!draft.apiKey || draft.clearApiKey;
   const problem = settingsProblem(initial, draft);
   const http = /^http:\/\//i.test(draft.baseUrl.trim()) && (draft.enabled || !!draft.apiKey);
@@ -95,13 +95,8 @@ function AdminForm({ initial, server, save, generate }: Omit<Props, 'client'> & 
         accessibilityLabel={label} autoCapitalize="none" autoCorrect={false} spellCheck={false}
         keyboardType={key === 'baseUrl' ? 'url' : 'default'} secureTextEntry={key === 'apiKey'}
         placeholder={placeholder} placeholderTextColor={colors.dim} selectionColor={colors.accent}
-        value={draft[key]} onChangeText={value => update({ [key]: value })} />
-    </View>;
-  }
-  function toggle(label: string, enabled: boolean, change: (value: boolean) => void) {
-    return <View style={[s.row, { gap: 8, minHeight: 44 }]}>
-      <Text style={[s.body, { flex: 1 }]}>{label}</Text>
-      <Switch accessibilityLabel={label} value={enabled} trackColor={{ true: colors.accent }} onValueChange={change} />
+        value={draft[key]} onChangeText={value => update({ [key]: value,
+          ...(key === 'baseUrl' && draft.protocol ? protocolChange(value, draft) : {}) })} />
     </View>;
   }
   function confirmSave() {
@@ -113,13 +108,18 @@ function AdminForm({ initial, server, save, generate }: Omit<Props, 'client'> & 
   }
   return <>
     {initial.enabled && !dirty && <BrandButton label={t.ai} icon="zap" action={generate} />}
-    <Text style={s.small}>{a.scope}</Text>
-    {toggle(a.enable, draft.enabled, enabled => update({ enabled, clearApiKey: false }))}
+    <SettingSwitch label={a.enable} checked={draft.enabled} change={enabled => {
+      if (enabled) update({ enabled, clearApiKey: false });
+      else setDraft({ ...editSettings(initial), enabled: false });
+    }} />
+    {initial.apiKeySet && !draft.enabled && <SettingSwitch label={a.clear} checked={draft.clearApiKey}
+      change={clearApiKey => update({ clearApiKey, apiKey: '' })} />}
+    {draft.enabled && <>
+    {draft.protocol && <ProtocolChoice value={draft} change={update} />}
     {field('baseUrl', a.url, 'https://api.openai.com/v1')}
     {http && <Text style={[s.small, { color: colors.red }]}>{a.http}</Text>}
     {field('model', a.model, a.model)}
     {!draft.clearApiKey && field('apiKey', a.key, initial.apiKeySet ? a.keep : a.key)}
-    {initial.apiKeySet && !draft.enabled && toggle(a.clear, draft.clearApiKey, clearApiKey => update({ clearApiKey, apiKey: '' }))}
     <Text style={s.label}>{a.effort}</Text>
     <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
       {efforts.map(value => {
@@ -132,7 +132,8 @@ function AdminForm({ initial, server, save, generate }: Omit<Props, 'client'> & 
         </Pressable>;
       })}
     </View>
-    {dirty && (problem || draft.enabled) && <Text style={[s.small, problem && { color: colors.red }]}>{problem ? a[problem] : a.dirty}</Text>}
+    </>}
+    {dirty && problem && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{a[problem]}</Text>}
     <BrandButton testID="ai-save-settings" label={a.save} icon="save" disabled={!dirty || !!problem} action={confirmSave} />
   </>;
 }

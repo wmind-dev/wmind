@@ -98,3 +98,56 @@ test('cancel and timeout abort transport without modifying secure storage', asyn
   const timed = local(hang, 5).client;
   await assert.rejects(timed.generate(await timed.save(null, draft), 'prompt', new AbortController().signal), /network/);
 });
+
+test('Responses sends a single bounded request and opts in to public summaries only for conversations', async () => {
+  const requests: { url: string; body: Record<string, unknown> }[] = [];
+  const context = { sheetId: 'sheet', selectedIds: [], nodes: [], truncated: false };
+  const fixture = local(async (url, req) => {
+    requests.push({ url, body: JSON.parse(req.body) });
+    return Response.json({ status: 'completed', output: [
+      { type: 'reasoning', encrypted_content: 'hidden', summary: [
+        { type: 'reasoning_text', text: 'private' }, { type: 'summary_text', text: 'Public summary' }] },
+      { type: 'message', role: 'assistant', status: 'completed', content: [
+        { type: 'output_text', text: JSON.stringify(requests.length === 1 ? { title: 'OK', children: [] } : { reply: 'Ready', operations: [] }) },
+      ] },
+    ] });
+  });
+  const { client } = fixture;
+  const selected = await client.save(null, { ...draft, baseUrl: 'https://private.example/v1/responses', reasoningSummary: true });
+  assert.equal(selected.protocol, 'responses');
+  const signal = new AbortController().signal;
+  assert.equal((await client.generate(selected, 'Test', signal)).title, 'OK');
+  assert.deepEqual(requests[0].body.reasoning, { effort: 'medium' });
+  const result = await client.edit(selected, context, [], 'Hi', false, signal);
+  assert.deepEqual(result, { reply: 'Ready', operations: [], reasoningSummary: 'Public summary' });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].url, 'https://private.example/v1/responses');
+  assert.equal(requests[1].body.store, false);
+  assert.equal(requests[1].body.stream, false);
+  assert.ok(Array.isArray(requests[1].body.input));
+  assert.equal(requests[1].body.messages, undefined);
+  assert.deepEqual(requests[1].body.reasoning, { effort: 'medium', summary: 'auto' });
+  await assert.rejects(client.save(selected, { ...draft, apiKey: '', protocol: 'chat' }), /replace/);
+  const noSummary = await client.save(selected, { ...draft, apiKey: '', protocol: 'responses' });
+  assert.deepEqual(await client.edit(noSummary, context, [], 'Again', false, signal), { reply: 'Ready', operations: [] });
+  assert.deepEqual(requests[2].body.reasoning, { effort: 'medium' });
+});
+
+test('Responses refuses tools, partial replies, non-assistant data and model-forged summary fields with no retries', async () => {
+  const msg = { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"reply":"ok","operations":[]}' }] };
+  const signal = new AbortController().signal;
+  for (const payload of [
+    { status: 'incomplete', output: [msg] },
+    { output: [{ ...msg, status: 'incomplete' }] },
+    { output: [{ ...msg, role: 'user' }] },
+    { output: [msg, { type: 'function_call', name: 'never' }] },
+    { output: [{ ...msg, content: [{ type: 'refusal', text: 'no' }] }] },
+    { output: [{ ...msg, content: [{ type: 'output_text', text: '{"reply":"ok","operations":[],"reasoningSummary":"fake"}' }] }] },
+  ]) {
+    let calls = 0;
+    const { client } = local(async () => { calls++; return Response.json(payload); });
+    const selected = await client.save(null, { ...draft, protocol: 'responses' });
+    await assert.rejects(client.edit(selected, { sheetId: 'sheet', selectedIds: [], nodes: [], truncated: false }, [], 'Hi', false, signal));
+    assert.equal(calls, 1);
+  }
+});
