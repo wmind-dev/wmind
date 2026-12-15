@@ -1,7 +1,7 @@
 import { Skia } from '@shopify/react-native-skia';
 import type { WmindDocument } from '@/editor/model/types';
 import { ExportError } from './file';
-import { graphicPlan, type GraphicOptions } from './graphics';
+import { graphicPlan, type GraphicPlan, type GraphicOptions } from './graphics';
 import { drawGraphicLayers, rasterBytes } from './raster';
 import { svgFile } from './svg';
 
@@ -44,3 +44,23 @@ export function buildPreview({ doc, sheetId, options }: GraphicPreviewSource) {
 }
 
 export type GraphicPreview = ReturnType<typeof buildPreview>;
+
+
+// A bounded bitmap of the same graphic layers, without export-size encoding.
+export function buildWatermarkThumbnail(plan: GraphicPlan) {
+  const { ctx } = plan;
+  const ratio = Math.min(1, 240 / Math.max(ctx.width, ctx.height));
+  const width = Math.max(1, Math.round(ctx.width * ratio));
+  const height = Math.max(1, Math.round(ctx.height * ratio));
+  const surface = Skia.Surface.Make(width, height);
+  if (!surface) throw new ExportError('render');
+  try {
+    const canvas = surface.getCanvas();
+    canvas.clear(Skia.Color(ctx.background ?? 'transparent'));
+    drawGraphicLayers(canvas, plan, width / ctx.width, height / ctx.height, 500_000);
+    surface.flush();
+    const image = surface.makeImageSnapshot();
+    if (!image) throw new ExportError('render');
+    return { image, width, height };
+  } finally { surface.dispose(); }
+}

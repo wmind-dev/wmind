@@ -103,7 +103,7 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
   require.cache[entry] = module;
   try {
     const { rasterFile, rasterBytes } = require('../src/export/raster') as typeof import('../src/export/raster');
-    const { buildPreview } = require('../src/export/preview') as typeof import('../src/export/preview');
+    const { buildPreview, buildWatermarkThumbnail } = require('../src/export/preview') as typeof import('../src/export/preview');
     const doc = newMap('测试 Test', templates.find(item => item.uid === 'flowchart'));
     const sheetId = doc.sheets[0].id;
     const plan = graphicPlan(doc, sheetId, { ...options, format: 'png' });
@@ -124,12 +124,17 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
     assert.equal(text(pdf.bytes.slice(0, 5)), '%PDF-');
     assert.ok(Buffer.from(pdf.bytes).includes(Buffer.from(jpg.bytes)));
     assert.ok(text(pdf.bytes.slice(-64)).includes('%%EOF'));
-    for (const angle of [-45, 65]) {
+    const opacityPixels: Uint8Array[] = [];
+    for (const [angle, opacity] of [[-45, 18], [-45, 60], [65, 60]]) {
       const request: GraphicOptions = { ...options, format: 'png', transparent: true,
-        watermark: { angle, x: 92, y: 38, opacity: 60 } };
+        watermark: { angle, x: 92, y: 38, opacity } };
       const p = graphicPlan(doc, sheetId, request);
       assert.match(text(svgFile(doc, p).bytes), new RegExp('rotate\\(' + angle + '\\)'));
+      const thumb = buildWatermarkThumbnail(p);
+      assert.ok(Math.max(thumb.width, thumb.height) <= 240);
+      thumb.image.dispose();
       const file = rasterFile(doc, 'png', p);
+      if (angle === -45) opacityPixels.push(file.bytes);
       const plain = rasterFile(doc, 'png', graphicPlan(doc, sheetId, { ...request, watermark: undefined }));
       assert.notDeepEqual(plain.bytes, file.bytes);
       const preview = buildPreview({ doc, sheetId, options: request });
@@ -144,10 +149,11 @@ test('real Skia CPU rasterization produces decodable PNG, JPEG, and a PDF contai
       assert.ok(Buffer.from(pdf.bytes).includes(Buffer.from(rasterBytes('jpeg', p).bytes)));
       if (process.env.WMIND_WATERMARK_FIXTURE_DIR) {
         const fs = require('node:fs');
-        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '.pdf', pdf.bytes);
-        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '.png', file.bytes);
+        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '-' + opacity + '.pdf', pdf.bytes);
+        fs.writeFileSync(process.env.WMIND_WATERMARK_FIXTURE_DIR + '/watermarked-' + angle + '-' + opacity + '.png', file.bytes);
       }
     }
+    assert.notDeepEqual(opacityPixels[0], opacityPixels[1]);
     doc.sheets[0].rootTopic.image = { src: 'data:image/png;base64,YWJj', width: 40, height: 40 };
     const transparent = graphicPlan(doc, sheetId, { ...options, format: 'png', transparent: true });
     const withInvalidImage = rasterFile(doc, 'png', transparent);

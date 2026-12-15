@@ -1,3 +1,4 @@
+import { WatermarkPreview } from './WatermarkPreview';
 import { DEFAULT_WATERMARK, normalizeWatermark, WATERMARK_LIMITS, type Watermark } from '@/editor/export/watermark';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Switch, Text, TextInput, View } from 'react-native';
@@ -163,6 +164,8 @@ function ExportPanel({ doc, sheetId, onPreview, close }: Props & { close: () => 
               onEndEditing={() => setDraft(previous => ({ ...previous, [key]: String(watermark[key]) }))} />
           </View>
         ))}
+        {watermark && optionsVisible && !busy && <WatermarkPreview doc={doc} sheetId={sheetId}
+          format={format} scope={scope} padding={padding} transparent={transparent} watermark={watermark} />}
         <Pressable testID="export-preview" accessibilityRole="button" accessibilityState={{ disabled: busy }}
           disabled={busy} onPress={startPreview} style={[s.row, { minHeight: 46, justifyContent: 'center',
             borderRadius: 20, gap: 8, backgroundColor: colors.tint, opacity: busy ? 0.5 : 1 }]}>

@@ -1,6 +1,6 @@
 const zh = {
   title: '导出副本', all: '全部画布', current: '当前画布', sheets: '画布范围', scale: '清晰度',
-  watermark: '铺满水印', angle: '角度 (°)', x: '横向间距', y: '纵向间距', opacity: '透明度 (%)',
+  watermark: '铺满水印', watermarkLive: '实时水印预览', angle: '角度 (°)', x: '横向间距', y: '纵向间距', opacity: '透明度 (%)',
   padding: '留白', transparent: '透明背景', save: '保存到文件夹', share: '系统分享', files: '分享或存储到文件',
   ready: '已保存副本', busy: '正在导出…', retry: '返回选择', proceed: '仍然导出',
   preview: '预览', previewTitle: '导出预览', previewing: '正在生成预览…', previewBack: '返回导出选项',
@@ -23,7 +23,7 @@ const zh = {
 };
 const en: Record<keyof typeof zh, string> = {
   title: 'Export a copy', all: 'All sheets', current: 'Current sheet', sheets: 'Sheets', scale: 'Resolution',
-  watermark: 'Tiled watermark', angle: 'Angle (°)', x: 'Horizontal spacing', y: 'Vertical spacing', opacity: 'Opacity (%)',
+  watermark: 'Tiled watermark', watermarkLive: 'Live watermark preview', angle: 'Angle (°)', x: 'Horizontal spacing', y: 'Vertical spacing', opacity: 'Opacity (%)',
   padding: 'Padding', transparent: 'Transparent background', save: 'Save to folder', share: 'Share', files: 'Share or save to Files',
   ready: 'Copy saved', busy: 'Exporting…', retry: 'Choose another format', proceed: 'Export anyway',
   preview: 'Preview', previewTitle: 'Export preview', previewing: 'Building preview…', previewBack: 'Back to export options',

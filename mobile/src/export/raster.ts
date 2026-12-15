@@ -5,8 +5,8 @@ import { record } from '../render';
 import { checked, ExportError, packageFile } from './file';
 import type { GraphicPlan } from './graphics';
 
-export function drawGraphicLayers(canvas: SkCanvas, plan: GraphicPlan, scaleX: number, scaleY = scaleX) {
-  const budget = { pixels: 8_000_000, missing: 0 };
+export function drawGraphicLayers(canvas: SkCanvas, plan: GraphicPlan, scaleX: number, scaleY = scaleX, imagePixels = 8_000_000) {
+  const budget = { pixels: imagePixels, missing: 0 };
   canvas.save();
   try {
     canvas.scale(scaleX, scaleY);
