@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { fetch } from 'expo/fetch';
-import { getRandomBytesAsync } from 'expo-crypto';
+import { digestStringAsync, CryptoDigestAlgorithm, CryptoEncoding, getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { CloudClient, savedIdentity, type LoginVault, type Vault } from './client';
 
@@ -30,6 +30,7 @@ const logins: LoginVault = {
 export function nativeClient(changed: () => void) {
   return new CloudClient({
     send: (url, init) => fetch(url, init),
+    oauthDigest: async value => (await digestStringAsync(CryptoDigestAlgorithm.SHA256, value, { encoding: CryptoEncoding.BASE64 })).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'),
     random: getRandomBytesAsync, platform: Platform.OS === 'ios' ? 'iOS' : 'Android',
   }, vault, changed, logins);
 }

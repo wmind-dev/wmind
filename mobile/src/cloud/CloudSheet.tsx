@@ -1,5 +1,5 @@
-import { type ReactNode, useRef, useState } from 'react';
-import { Keyboard, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Keyboard, Linking, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { WmindDocument } from '@/editor/model/types';
 import { AIPreview } from '../ai/Preview';
@@ -151,6 +151,38 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       }
     }
   }
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof client.oauthProviders>>>([]);
+  const [oauthStage, setOAuthStage] = useState<'pending' | 'mfa'>();
+  useEffect(() => {
+    setProviders([]); setOAuthStage(undefined);
+    return () => client.cancelOAuth();
+  }, [server, page, client]);
+  const zh = lang === 'zh';
+  function oauthUI() {
+    const frozenServer = server;
+    if (oauthStage) return <>
+      <Text style={s.small}>{oauthStage === 'mfa' ? (zh ? '请输入 Wmind 双重验证代码。' : 'Enter your Wmind two-factor code.')
+        : (zh ? '请在浏览器完成授权，然后返回这里。' : 'Complete authorization in the browser, then return here.')}</Text>
+      {oauthStage === 'mfa' && field(t.code, code, setCode, 'code')}
+      <Line icon="check" label={zh ? '检查登录结果' : 'Check sign-in'} action={() => run(async () => {
+        const result = await client.finishOAuth(frozenServer, oauthStage === 'mfa' ? code : undefined);
+        setCode('');
+        if (result === 'success') { setOAuthStage(undefined); setSuccess('signedIn'); }
+        else setOAuthStage(result);
+      }, true)} />
+      <Line icon="x" label={t.cancel} action={() => { client.cancelOAuth(); setOAuthStage(undefined); setCode(''); }} />
+    </>;
+    return <>
+      <Line icon="globe" label={zh ? '检查第三方登录选项' : 'Check third-party sign-in options'} action={() =>
+        run(async () => { setProviders(await client.oauthProviders(frozenServer)); }, true)} />
+      {providers.map(provider => <Line key={provider} icon="globe" label={provider === 'google' ? 'Google' : 'Linux DO'}
+        action={() => run(async () => {
+          const url = await client.beginOAuth(frozenServer, provider);
+          try { await Linking.openURL(url); } catch (e) { client.cancelOAuth(); throw e; }
+          setOAuthStage('pending');
+        }, true)} />)}
+    </>;
+  }
   function signIn() {
     if (client.verifying) return <>
       <Text style={s.small}>{name} · {server}</Text>
@@ -172,6 +204,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
           onValueChange={updateRemember} />
       </View>
       <BrandButton icon="log-in" label={t.login} action={doLogin} disabled={!name.trim() || (!pass && !saved) || !server.trim()} />
+      {oauthUI()}
       {(hint || client.loginMemoryError) && <Line icon="trash-2" label={t.forgetLogin} action={() =>
         confirm(t.forgetLogin, t.forgetHint, () => run(async () => {
           await client.forgetLogin();

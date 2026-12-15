@@ -21,7 +21,8 @@ export type Transport = (url: string, init: {
   credentials: 'omit'; redirect: 'error'; signal: AbortSignal;
 }) => Promise<TransportResponse>;
 type Verb = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export type Runtime = { send: Transport; random: (length: number) => Promise<Uint8Array>; platform: string };
+export type OAuthProvider = "google" | "linuxdo";
+export type Runtime = { send: Transport; random: (length: number) => Promise<Uint8Array>; platform: string; oauthDigest?: (value: string) => Promise<string> };
 export type ErrorCode = 'network' | 'protocol' | 'https' | 'secure' | 'reauth' | 'password' | 'loginFailed' |
   'badCode' | 'expired' | 'limit' | 'busy' | 'tooLarge' | 'missing' | 'changed' | 'wrongAccount' | 'serverError' |
   'cancelled' | 'aiUnavailable' | 'aiFailed' | 'imageFailed' | 'shareInvalid' | 'incompatible' | 'notSynced' | 'denied' | 'saveFailed' | 'unsupported';
@@ -291,9 +292,59 @@ export class CloudClient {
     }
     await this.saveLogin({ ...login, uid: next.uid });
   }
+  private oauth?: { server: string; verifier: string; id: string };
+  cancelOAuth() { this.oauth = undefined; }
+  async oauthProviders(url: string) {
+    const server = address(url);
+    return (await Promise.all((['google', 'linuxdo'] as const).map(async provider => {
+      try {
+        const value = await wire(this.runtime, server, loginPath + 'oauth/' + provider, 'GET');
+        return object(value) && value.available === true && value.nativeAvailable === true ? provider : undefined;
+      } catch { return undefined; }
+    }))).filter((value): value is OAuthProvider => value !== undefined);
+  }
+  async beginOAuth(url: string, provider: OAuthProvider) {
+    return this.transition(async () => {
+      const digest = this.runtime.oauthDigest;
+      ensure(!this.active && !this.pending && digest, 'denied');
+      const server = address(url);
+      const attempt = { server, verifier: fromByteArray(await this.runtime.random(32)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'), id: '' };
+      this.oauth = attempt;
+      try {
+        const result = await wire(this.runtime, server, loginPath + 'oauth/native/start', 'POST',
+          { provider, platform: 'mobile', challenge: await digest(attempt.verifier) });
+        ensure(this.oauth === attempt, 'cancelled');
+        ensure(object(result) && typeof result.attemptId === 'string' && /^[A-Za-z0-9_-]{16,120}$/.test(result.attemptId)
+          && typeof result.authorizationUrl === 'string' && result.authorizationUrl.length <= 4096);
+        const uri = new URL(result.authorizationUrl);
+        const endpoint = server + loginPath + 'oauth/native/open';
+        ensure(uri.origin + uri.pathname === endpoint && !uri.username && !uri.password && !uri.hash
+          && uri.search === '?attempt=' + result.attemptId);
+        attempt.id = result.attemptId;
+        return uri.href;
+      } catch (e) { if (this.oauth === attempt) this.cancelOAuth(); throw e; }
+    });
+  }
+  async finishOAuth(url: string, code?: string): Promise<'pending' | 'mfa' | 'success'> {
+    return this.transition(async () => {
+      const attempt = this.oauth;
+      ensure(!this.active && !this.pending && attempt?.id && attempt.server === address(url), 'denied');
+      const result = await wire(this.runtime, attempt.server, loginPath + 'oauth/native/exchange', 'POST',
+        { attemptId: attempt.id, verifier: attempt.verifier, ...(code ? { code: code.trim() } : {}) });
+      ensure(this.oauth === attempt, 'cancelled');
+      ensure(object(result));
+      if (result.status === 'pending' || result.status === 'mfa') return result.status;
+      ensure(result.status === 'success');
+      this.cancelOAuth();
+      const next = session(attempt.server, result.session);
+      await this.accept({ server: attempt.server, identifier: next.username }, result.session);
+      return 'success';
+    });
+  }
   async login(url: string, identifier: string, password: string | undefined, rememberPassword = false) {
     return this.transition(async () => {
       ensure(!this.active, 'busy');
+      this.cancelOAuth();
       this.discardVerification();
       const server = address(url);
       identifier = identifier.trim();
