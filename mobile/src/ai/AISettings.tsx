@@ -8,10 +8,9 @@ import { LocalPanel } from './LocalPanel';
 import { localCopy } from './copy';
 
 export function AISettings({ close }: { close: () => void }) {
-  const { s, lang, colors } = useUI();
+  const { s, lang, colors, aiMode: mode, setAIMode: setMode } = useUI();
   const t = cloudStrings[lang];
   const copy = localCopy[lang];
-  const { aiMode: mode, setAIMode: setMode } = useUI();
   const [expanded, setExpanded] = useState(false);
   const guard = useRef<(() => boolean) | null>(null);
   const saveLocal = useSaveAIDocument();

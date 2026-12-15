@@ -115,23 +115,23 @@ function AdminForm({ initial, server, save, generate }: Omit<Props, 'client'> & 
     {initial.apiKeySet && !draft.enabled && <SettingSwitch label={a.clear} checked={draft.clearApiKey}
       change={clearApiKey => update({ clearApiKey, apiKey: '' })} />}
     {draft.enabled && <>
-    {draft.protocol && <ProtocolChoice value={draft} change={update} />}
-    {field('baseUrl', a.url, 'https://api.openai.com/v1')}
-    {http && <Text style={[s.small, { color: colors.red }]}>{a.http}</Text>}
-    {field('model', a.model, a.model)}
-    {!draft.clearApiKey && field('apiKey', a.key, initial.apiKeySet ? a.keep : a.key)}
-    <Text style={s.label}>{a.effort}</Text>
-    <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
-      {efforts.map(value => {
-        const selected = draft.reasoningEffort === value;
-        return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
-          accessibilityLabel={value || a.auto} onPress={() => update({ reasoningEffort: value })}
-          style={{ justifyContent: 'center', paddingHorizontal: 14, minHeight: 44, borderRadius: 22,
-            backgroundColor: selected ? colors.accent : colors.field }}>
-          <Text style={[s.body, { color: selected ? colors.onAccent : colors.ink }]}>{value || a.auto}</Text>
-        </Pressable>;
-      })}
-    </View>
+      {draft.protocol && <ProtocolChoice value={draft} change={update} />}
+      {field('baseUrl', a.url, 'https://api.openai.com/v1')}
+      {http && <Text style={[s.small, { color: colors.red }]}>{a.http}</Text>}
+      {field('model', a.model, a.model)}
+      {!draft.clearApiKey && field('apiKey', a.key, initial.apiKeySet ? a.keep : a.key)}
+      <Text style={s.label}>{a.effort}</Text>
+      <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
+        {efforts.map(value => {
+          const selected = draft.reasoningEffort === value;
+          return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+            accessibilityLabel={value || a.auto} onPress={() => update({ reasoningEffort: value })}
+            style={{ justifyContent: 'center', paddingHorizontal: 14, minHeight: 44, borderRadius: 22,
+              backgroundColor: selected ? colors.accent : colors.field }}>
+            <Text style={[s.body, { color: selected ? colors.onAccent : colors.ink }]}>{value || a.auto}</Text>
+          </Pressable>;
+        })}
+      </View>
     </>}
     {dirty && problem && <Text accessibilityRole="alert" style={[s.small, { color: colors.red }]}>{a[problem]}</Text>}
     <BrandButton testID="ai-save-settings" label={a.save} icon="save" disabled={!dirty || !!problem} action={confirmSave} />

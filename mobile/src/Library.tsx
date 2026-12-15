@@ -370,7 +370,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
         </>}
         ListEmptyComponent={pending ? undefined : <View style={[s.card, { gap: 6 }]}>
           <Text style={s.body}>{query.trim() ? t.noMatch : t.empty}</Text>
-          <Text style={s.small}>{query.trim() ? t.otherSearch : t.emptyDetail}</Text>
+          {!query.trim() && <Text style={s.small}>{t.emptyDetail}</Text>}
         </View>}
         renderItem={({ item: row, index }) => <View style={{ flexDirection: 'row', gap: 10 }}>
           {row.map((item, offset) => renderMap(item, index * columns + offset, inView.has(row[0].key)))}

@@ -194,8 +194,8 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
       {oauthStage !== 'mfa' && <>
         <Text style={s.h2}>{zh ? '确认浏览器授权' : 'Confirm browser authorization'}</Text>
         <Text style={s.small}>{zh
-          ? '只输入这台设备上的配对码。不要使用别人发来的代码，也不要把你的代码发给别人。'
-          : 'Enter only the code shown on this device. Never use a code someone sent you or share your code.'}</Text>
+          ? '仅输入本机配对码。勿用他人代码，勿与他人分享。'
+          : 'Use only this device’s code. Never share it or use someone else’s.'}</Text>
         <Text style={s.h2} accessibilityLabel={pairing.userCode.split('').join(' ')}>{pairing.userCode}</Text>
         <BrandButton label={zh ? '打开系统浏览器' : 'Open system browser'} action={() => run(async () => {
           const epoch = oauthEpoch.current;
@@ -204,7 +204,6 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         }, true)} />
       </>}
       {oauthStage === 'pending' && <Text style={s.small}>{zh ? '完成浏览器授权后返回这里。' : 'Return here after authorizing in the browser.'}</Text>}
-      {oauthStage === 'pending' && <Text style={s.small}>{t.oauthLinkFirst}</Text>}
       {oauthStage === 'mfa' && <>
         <Text style={s.small}>{zh ? '请输入 Wmind 双重验证代码，不是配对码。' : 'Enter your Wmind two-factor code, not the pairing code.'}</Text>
         {field(t.code, code, setCode, 'code')}

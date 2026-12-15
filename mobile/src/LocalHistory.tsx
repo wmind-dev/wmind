@@ -10,15 +10,15 @@ import { BrandButton, Button, Panel, useResponsive, useUI, type Icon } from './u
 
 const copy = {
   zh: { title: '本机版本', history: '版本历史', cloud: '查看云端版本', empty: '保存更改后，旧版本会留在这里。',
-    detail: '这些版本仅保存在本机，不上传到服务器。', next: '下一页', prev: '上一页', view: '只读预览', failure: '无法读取本机版本。',
-    choose: '恢复本机版本', confirm: '恢复后会把当前导图保留为新历史；可在编辑器撤销。已绑定的导图仍按原有同步设置同步当前版本。',
-    cancel: '取消', conflict: '导图已变化或写入失败。原图未覆盖，请重新打开版本历史。', list: '返回版本列表',
+    next: '下一页', prev: '上一页', view: '只读预览', failure: '无法读取本机版本。',
+    choose: '恢复本机版本', confirm: '当前版本会保留，可撤销恢复。原有同步设置不变。',
+    cancel: '取消', conflict: '原图未覆盖，请重新打开版本历史。', list: '返回版本列表',
     done: '本机版本已恢复。', numbered: '修订', retention: '版本保留上限' },
   en: { title: 'Local versions', history: 'Version history', cloud: 'View cloud versions', empty: 'Older versions appear here after you save changes.',
-    detail: 'These versions stay on this device. They are not uploaded.', next: 'Next page', prev: 'Previous page', view: 'Read-only preview',
+    next: 'Next page', prev: 'Previous page', view: 'Read-only preview',
     failure: 'Could not read local versions.', choose: 'Restore local version',
-    confirm: 'The current map becomes a historical version and you can undo the restore in the editor. Existing sync settings still apply to the current map.',
-    cancel: 'Cancel', conflict: 'The map changed or could not be saved. The original was not overwritten. Reopen version history.',
+    confirm: 'The current version is kept. You can undo this restore. Sync settings stay the same.',
+    cancel: 'Cancel', conflict: 'Original unchanged. Reopen version history.',
     list: 'Back to version list', done: 'Local version restored.', numbered: 'Revision', retention: 'Version retention limit' },
 } as const;
 
@@ -62,7 +62,6 @@ export function LocalHistory({ session, close, cloud }: { session: Session; clos
   const theme = preview?.doc.theme;
   const scene = useMemo(() => sheet && theme ? sceneFor(sheet, theme) : null, [sheet, theme]);
   return <Panel title={t.title} close={close} visible={!switching} canClose={() => !switching} onDismiss={() => { if (switching) cloud(); }}>
-    <Text style={s.small}>{t.detail}</Text>
     {!!message && <Text accessibilityLiveRegion="polite" style={s.body}>{message}</Text>}
     {preview && sheet && scene ? <>
       <Action label={t.list} icon="arrow-left" run={() => setPreview(undefined)} />
