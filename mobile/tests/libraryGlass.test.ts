@@ -3,6 +3,13 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { androidMaterial } from '../src/libraryGlassPolicy';
 
+test('Android lens uses pure refraction, while legacy and soft edge retain blur', () => {
+  const source = readFileSync('src/LibraryGlass.tsx', 'utf8');
+  assert.match(source, /<namedSource\.AndroidGlassView[^>]*blurRadius=\{0\}/);
+  assert.ok(source.includes('<LibraryBackdrop mode="blur"'));
+  assert.ok(readFileSync('src/LibraryHeader.tsx', 'utf8').includes('<LibraryBackdrop mode="header"'));
+});
+
 test('only Android 13+ with a named-source GPU renderer may refract', () => {
   for (const api of [24, 28, 30]) assert.equal(androidMaterial(api, true, false), 'themed');
   for (const api of [31, 32]) assert.equal(androidMaterial(api, true, false), 'blur');

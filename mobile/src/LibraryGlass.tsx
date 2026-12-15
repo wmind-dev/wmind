@@ -49,6 +49,7 @@ export function LibrarySurface({ children, style, radius = 24, signal, testID }:
         {/* Opaque, outside the named source: raw copied text never shows behind the lens. */}
         <View collapsable={false} style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
         <namedSource.AndroidGlassView style={StyleSheet.absoluteFill} backdropSource={name}
+          blurRadius={0}
           cornerRadius={radius} cornerCurve="circular" theme={colors.dark ? 'dark' : 'light'}
           glassEffectStyle="regular" tintColor={colors.card + '58'} fallbackColor={colors.card} />
       </> : platform === 'blur' ? <>
