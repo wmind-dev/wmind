@@ -1,3 +1,4 @@
+import { LoadingState } from '@/components/ui/loading-state';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -174,7 +175,7 @@ function HistoryBody({ uid, close, reload, draftPending, cloudCopy, switchCopy }
           {t(cloudCopy ? 'mapHistory.showLocal' : 'mapHistory.showCloud')}
         </Button>}
         {notice && <p role="status">{texts(notice)}</p>}
-        {busy && <p role="status">{t('common.loading')}</p>}
+        {busy && <LoadingState />}
         {items && !confirm && <>
           <p className="text-sm text-muted-foreground">{t(isDesktop() && !cloudCopy ? 'mapHistory.localCurrent' : 'mapHistory.current')} v{items.currentVersion}</p>
           {!items.items.length && <p>{t('mapHistory.empty')}</p>}
