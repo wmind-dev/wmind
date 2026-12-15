@@ -20,6 +20,22 @@ func TestMapHistoryHTTP(t *testing.T) {
 		}
 		return body.Data
 	}
+	public := func() float64 {
+		t.Helper()
+		data := expect("GET", "/api/v1/site/config", "", nil, 200)
+		if _, leak := data["maps.history_limit"]; leak {
+			t.Fatal("internal settings key exposed")
+		}
+		n, ok := data["mapHistoryRetention"].(float64)
+		if !ok {
+			t.Fatalf("public map history retention missing: %+v", data)
+		}
+		return n
+	}
+	if public() != 10 {
+		t.Fatal("default public history retention must be 10")
+	}
+
 	save := func(version int, title string) {
 		expect("PUT", base, owner, map[string]any{"version": version, "document": mapDoc(title, "分支"), "title": title}, 200)
 	}
@@ -57,6 +73,10 @@ func TestMapHistoryHTTP(t *testing.T) {
 		t.Fatal("title change not archived")
 	}
 	expect("PUT", "/api/v1/admin/settings", admin, map[string]int{"maps.history_limit": 1}, 200)
+	if public() != 1 {
+		t.Fatal("public retention should reflect accepted server settings")
+	}
+
 	if len(items()) != 3 {
 		t.Fatal("retention setting purged without new content")
 	}

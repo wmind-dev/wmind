@@ -48,6 +48,7 @@ type siteConfig struct {
 	ShareDefaultExpireDays    int    `json:"shareDefaultExpireDays"`
 	ShareDefaultAllowDownload bool   `json:"shareDefaultAllowDownload"`
 	Version                   string `json:"version"`
+	MapHistoryRetention       int    `json:"mapHistoryRetention"`
 }
 
 // Config 处理 GET /api/v1/site/config。
@@ -73,5 +74,6 @@ func (h *SiteHandler) Config(c *gin.Context) {
 		ShareDefaultExpireDays:    snapshot.Int("share.default_expire_days"),
 		ShareDefaultAllowDownload: snapshot.Bool("share.default_allow_download"),
 		Version:                   h.version,
+		MapHistoryRetention:       snapshot.MapHistoryRetention(),
 	})
 }

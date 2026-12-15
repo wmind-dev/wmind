@@ -43,6 +43,8 @@ export interface SiteConfig {
   shareEnabled: boolean;
   /** 新建分享链接时的默认有效期（天）；0 表示永久。 */
   shareDefaultExpireDays: number;
+  /** Omitted on older servers; use the local default of 10. */
+  mapHistoryRetention?: number;
   /** 新建分享链接时「允许下载」的默认值。 */
   shareDefaultAllowDownload: boolean;
   version: string;

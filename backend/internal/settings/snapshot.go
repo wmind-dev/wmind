@@ -83,6 +83,14 @@ func (s *Snapshot) MapsPerUser() int {
 	return s.Int("limit.maps_per_user")
 }
 
+// MapHistoryRetention is safe to expose as a local-client default; it grants no access.
+func (s *Snapshot) MapHistoryRetention() int {
+	if count := s.Int("maps.history_limit"); count >= 1 && count <= 30 {
+		return count
+	}
+	return 10
+}
+
 // TrashRetentionDays is the current global retention period, including existing trash.
 func (s *Snapshot) TrashRetentionDays() int {
 	if days := s.Int("trash.retention_days"); days > 0 {
