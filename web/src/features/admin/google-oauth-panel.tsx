@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { LoadingState } from '@/components/ui/loading-state';
 import { TextField } from '@/components/ui/input';
 import { api } from '@/lib/api/client';
 import { adminGooglePath } from '@/lib/api/google-oauth';
@@ -26,7 +27,7 @@ export function GoogleOAuthPanel() {
   const callback = settings.data?.callback || '';
   return <div className="space-y-3 py-4">
     <h2 className="font-semibold">{t('googleOAuth.title')}</h2>
-    {settings.isPending ? <p>{t('common.loading')}</p> : settings.isError ?
+    {settings.isPending ? <LoadingState /> : settings.isError ?
       <Button variant="outline" onClick={() => void settings.refetch()}>{t('common.retry')}</Button> :
       <form autoComplete="off" className="max-w-2xl space-y-4" onSubmit={e => { e.preventDefault(); mutation.mutate(); }}>
         <label className="flex gap-2 items-center"><input type="checkbox" checked={value.enabled} disabled={mutation.isPending}
