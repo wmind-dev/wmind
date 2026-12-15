@@ -359,12 +359,31 @@ done
 if [[ "$1" = -list-avds ]]; then
   grep -Fxq "path=$ANDROID_AVD_HOME/wmind.avd" "$ANDROID_AVD_HOME/wmind.ini" || exit 1
   echo wmind
-elif [[ "$1" = -version ]]; then
-  echo "Android emulator test fixture"
-elif [[ "$1" = -help-gpu && "${MOCK_OLD_GPU:-0}" = 0 ]]; then
+elif [[ "$1" = -no-window && "$2" = -help-gpu && "${MOCK_OLD_GPU:-0}" = 0 ]]; then
   echo "Valid GPU modes: auto, host, lavapipe, swiftshader"
+elif [[ "$1" = -avd ]]; then
+  printf '%s\\n' "$*" > "$RUNNER_TEMP/avd-args"
+  echo "$$" > "$RUNNER_TEMP/emulator-pid"
+  trap 'exit 0' TERM
+  while true; do sleep 0.03; done
+elif [[ "$1" == -version ]]; then
+  echo 'The GUI QEMU requires libpulse.so.0' >&2
+  exit 127
+fi
+""".replace(r'$', '$'))
+            (root / "platform-tools/adb").write_text("""#!/bin/bash
+if [[ "$*" == 'shell getprop sys.boot_completed' ]]; then
+  for _ in {1..60}; do
+    if [[ -s "$RUNNER_TEMP/emulator-pid" ]]; then echo 1; exit 0; fi
+    sleep .01
+  done
+elif [[ "$*" == 'shell dumpsys SurfaceFlinger'* ]]; then
+  echo 'GLES: test Mesa renderer'
+elif [[ "$*" == 'emu kill' ]]; then
+  kill "$(cat "$RUNNER_TEMP/emulator-pid")"
 fi
 """)
+            (root / "emulator/source.properties").write_text("Pkg.Revision=1.0.0\n")
             image = root / "system-images/android-35/default/x86_64/package.xml"
             image.parent.mkdir(parents=True)
             image.touch()
@@ -378,19 +397,32 @@ fi
                 exported = dict(line.split("=", 1) for line in (root / "env").read_text().splitlines())
                 self.assertEqual(exported["ANDROID_AVD_HOME"], f"{root}/wmind-avd")
                 self.assertIn("--path " + exported["ANDROID_AVD_HOME"] + "/wmind.avd", setup)
-                # Simulate a fresh Actions step, not inheriting any prior shell state.
-                boot = workflow.split("- name: Cold start,")[1].split("adb start-server")[0]
-                before_start = textwrap.dedent(boot.split("run: |\n")[1])
-                self.assertIn("-list-avds", before_start)
-                smoke_env = {**env, **exported, "HOME": str(root / "other-home")}
-                subprocess.run(["bash", "-c", before_start], cwd=root, check=True,
-                               stdout=subprocess.DEVNULL, env=smoke_env)
-                unsupported = subprocess.run(["bash", "-c", before_start], cwd=root,
-                                             capture_output=True, text=True,
+                # A fresh step needs the persisted registry, no GUI loader, and a
+                # real boot sequence before the build is allowed to start.
+                launcher = Path("scripts/mobile/run_smoke_avd.sh").resolve()
+                smoke_env = {**env, **exported, "HOME": str(root / "other-home"),
+                             "ANDROID_SERIAL": "emulator-5554", "GITHUB_ACTIONS": "true",
+                             "PATH": str(root / "platform-tools") + ":/usr/bin:/bin"}
+                preflight = subprocess.run(["bash", str(launcher), "preflight"], cwd=root,
+                                           capture_output=True, text=True, env=smoke_env, timeout=10)
+                self.assertEqual(preflight.returncode, 0, preflight.stdout + preflight.stderr)
+                self.assertIn("GLES: test Mesa renderer", preflight.stdout)
+                args = (root / "avd-args").read_text()
+                self.assertIn("-gpu lavapipe -no-snapshot -no-window", args)
+                diagnostics = root / "dist/android-smoke/emulator-preflight-diagnostics.txt"
+                self.assertIn("preflight exit: 0", diagnostics.read_text())
+                (root / "avd-args").unlink()
+                (root / "emulator-pid").unlink()
+                unsupported = subprocess.run(["bash", str(launcher), "preflight"], cwd=root,
+                                             capture_output=True, text=True, timeout=5,
                                              env={**smoke_env, "MOCK_OLD_GPU": "1"})
                 self.assertEqual(unsupported.returncode, 1)
-                self.assertIn("does not advertise the required Lavapipe", unsupported.stdout)
-        self.assertLess(workflow.index("Create clean Android 35 AVD"), workflow.index(":app:assembleRelease"))
+                self.assertIn("does not advertise the required Lavapipe", unsupported.stderr)
+                self.assertFalse((root / "avd-args").exists())
+        self.assertLess(workflow.index("Create clean Android 35 AVD"),
+                        workflow.index("run_smoke_avd.sh preflight"))
+        self.assertLess(workflow.index("run_smoke_avd.sh preflight"), workflow.index(":app:assembleRelease"))
+        self.assertLess(workflow.index(":app:assembleRelease"), workflow.index("run_smoke_avd.sh exercise"))
 
     def test_gradle_retries_only_pinned_marker_and_stops_on_access_restrictions(self):
         script = Path("scripts/mobile/build_smoke_apk.sh").resolve()
@@ -464,7 +496,10 @@ printf '%s\\n' "$*" >> "$RUNNER_TEMP/sleeps"
         for forbidden in ("secrets.", "tags:", "pull_request", "contents: write", "macos-"):
             self.assertNotIn(forbidden, workflow)
         self.assertIn("-PreactNativeArchitectures=x86_64 :app:assembleRelease", workflow)
-        self.assertIn("android_smoke.py", workflow)
+        launcher = Path("scripts/mobile/run_smoke_avd.sh").read_text()
+        self.assertIn("run_smoke_avd.sh exercise", workflow)
+        self.assertIn("android_smoke.py", launcher)
+        self.assertIn("android_ai_smoke.py", launcher)
         self.assertIn("persist-credentials: false", workflow)
         self.assertNotIn(".apk", workflow.split("path: |")[-1])
 

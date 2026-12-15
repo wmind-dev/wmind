@@ -89,6 +89,10 @@ jobs:
           fi
           "$sdk/emulator/emulator" -list-avds | grep -Fx wmind \
             || { echo '::error::AVD not registered after creation.'; exit 1; }
+      - name: Verify that the API 35 headless Mesa emulator can boot
+        timeout-minutes: 6
+        shell: bash
+        run: bash scripts/mobile/run_smoke_avd.sh preflight
       - name: Build the x86_64 Hermes release with Expo's test signing config
         working-directory: mobile
         shell: bash
@@ -109,70 +113,7 @@ jobs:
         timeout-minutes: 16
         shell: bash
         run: |
-          set -euo pipefail
-          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx wmind \
-            || { echo '::error::AVD registration missing after compilation.'; exit 1; }
-          emulator_bin="$ANDROID_HOME/emulator/emulator"
-          "$emulator_bin" -version
-          gpu_help="$("$emulator_bin" -help-gpu 2>&1 || true)"
-          if ! grep -Fq lavapipe <<< "$gpu_help"; then
-            echo '::error::This emulator does not advertise the required Lavapipe GPU mode.'
-            printf '%s\n' "$gpu_help"
-            exit 1
-          fi
-          mkdir -p dist/android-smoke
-          avd_log="$RUNNER_TEMP/avd.log"
-          adb start-server
-          # Distinct official Mesa backend: SwiftShader's host crashed on the first
-          # non-empty glass sample in QA #19. Never disable the app shader to pass.
-          "$emulator_bin" -avd wmind -port 5554 -accel on \
-            -gpu lavapipe -no-snapshot -no-window -no-audio -no-boot-anim \
-            -cores 2 -memory 3072 -camera-back none -camera-front none \
-            > "$avd_log" 2>&1 &
-          emulator=$!
-          finish_avd() {
-            status=$?
-            trap - EXIT
-            {
-              printf 'Requested GPU: lavapipe; smoke exit: %s\n' "$status"
-              # Only diagnostic selected lines from the disposable emulator, not
-              # environment dumps, app data, shell history or crash core payloads.
-              grep -Ei 'lavapipe|swiftshader|gles|graphics backend|vulkan|renderer|segfault|SIGSEGV|fatal|error' "$avd_log" \
-                | tail -45 | sed -E 's@https?://[^ ]+@[url]@g' || true
-              if ! kill -0 "$emulator" 2>/dev/null; then
-                wait "$emulator" || printf 'Emulator host exit: %s\n' "$?"
-              fi
-            } > dist/android-smoke/emulator-diagnostics.txt
-            timeout 8 adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null || true
-            exit "$status"
-          }
-          trap finish_avd EXIT
-          for _ in {1..90}; do
-            if ! kill -0 "$emulator" 2>/dev/null; then break; fi
-            if [[ "$(timeout 3 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
-              booted=yes
-              break
-            fi
-            sleep 2
-          done
-          if [[ "${booted:-}" != yes ]]; then
-            echo '::error::Android emulator did not finish booting.'
-            grep -Ei 'error|failed|fatal|kvm' "$RUNNER_TEMP/avd.log" | tail -20 || true
-            exit 1
-          fi
-          # Observe the guest renderer rather than treating the CLI argument as proof.
-          adb shell "dumpsys SurfaceFlinger | grep -m1 -E '^GLES:' || true"
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell settings put system screen_off_timeout 900000
-          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-            adb shell settings put global "$scale" 0
-          done
-          adb shell cmd connectivity airplane-mode enable
-          adb shell svc wifi disable
-          adb install --no-streaming mobile/android/app/build/outputs/apk/release/app-release.apk
-          python3 -B scripts/mobile/android_smoke.py
-          python3 -B scripts/mobile/android_ai_smoke.py
+          bash scripts/mobile/run_smoke_avd.sh exercise
       - name: Upload only synthetic app screens and filtered diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -182,5 +123,6 @@ jobs:
             dist/android-smoke/*.png
             dist/android-smoke/diagnostics.txt
             dist/android-smoke/emulator-diagnostics.txt
+            dist/android-smoke/emulator-preflight-diagnostics.txt
           retention-days: 3
           if-no-files-found: ignore
