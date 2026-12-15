@@ -46,6 +46,8 @@ export function LoginPage() {
     queryFn: () => api.get<{ available: boolean }>(loginOAuthPath(provider), { auth: false, retryAuth: false }),
     retry: false, staleTime: 0,
   })) });
+  const loginProviders = verifyFactor || isDesktop() ? [] : oauthProviders.filter((_, index) =>
+    !availability[index]?.isFetching && availability[index]?.data?.available === true);
   const oauthStart = useMutation({ mutationFn: beginOAuthLogin,
     onError: (_error, provider) => toast.error(t(`${oauthCopy(provider)}.failed`)) });
   const queryClient = useQueryClient();
@@ -149,12 +151,12 @@ export function LoginPage() {
 
       {oauthState?.status === 'failed' && <p role="alert" className="mt-3 text-sm text-destructive">
         {t(`${oauthCopy(oauthState.provider)}.failed`)}</p>}
-      {!verifyFactor && !isDesktop() && oauthProviders.map((provider, index) =>
-        !availability[index]?.isFetching && availability[index]?.data?.available === true &&
+      {loginProviders.map((provider) =>
         <Button key={provider} type="button" variant="outline" className="mt-3 w-full"
           loading={oauthStart.isPending && oauthStart.variables === provider}
           disabled={login.isPending || oauthStart.isPending}
           onClick={() => oauthStart.mutate(provider)}>{t(`${oauthCopy(provider)}.signIn`)}</Button>)}
+      {loginProviders.length > 0 && <p className="mt-3 text-xs leading-5 text-muted-foreground">{t('auth.oauthLinkFirst')}</p>}
       {/* 一期没有自助找回：必须把人工路径说清楚，不能留到以后。 */}
       <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">{t('auth.forgotPassword')}</p>
 

@@ -188,6 +188,7 @@
   },
   "auth": {
     "loginTitle": "Sign in to {{site}}",
+    "oauthLinkFirst": "First time signing in with a third-party account? Sign in to your server website with your existing Wmind account and password, then link it in account settings.",
     "forgotPassword": "Forgot your password? Contact the site administrator for a reset.",
     "registerClosed": "Registration is closed. Contact the site administrator.",
     "noAccount": "No account yet?",

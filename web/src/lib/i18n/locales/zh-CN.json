@@ -188,6 +188,7 @@
   },
   "auth": {
     "loginTitle": "登录 {{site}}",
+    "oauthLinkFirst": "第一次用第三方账号登录？先在服务器网页用现有 Wmind 账号和密码登录，再到账号设置中绑定。",
     "forgotPassword": "忘记密码？请联系网站管理员重置。",
     "registerClosed": "本站暂未开放注册，请联系管理员。",
     "noAccount": "还没有账号？",

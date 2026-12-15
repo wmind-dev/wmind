@@ -69,6 +69,7 @@ export function DesktopOAuth({ serverUrl, connected }: { serverUrl: string; conn
         })}>{t('common.cancel')}</Button>
       </div>
     </>}
+    {providers.length > 0 && !checkCode && <p className="text-xs text-muted-foreground">{t('auth.oauthLinkFirst')}</p>}
     {notice && <p role="status" className="text-sm">{notice}</p>}
   </div>;
 }

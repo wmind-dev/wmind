@@ -188,6 +188,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         }, true)} />
       </>}
       {oauthStage === 'pending' && <Text style={s.small}>{zh ? '完成浏览器授权后返回这里。' : 'Return here after authorizing in the browser.'}</Text>}
+      {oauthStage === 'pending' && <Text style={s.small}>{t.oauthLinkFirst}</Text>}
       {oauthStage === 'mfa' && <>
         <Text style={s.small}>{zh ? '请输入 Wmind 双重验证代码，不是配对码。' : 'Enter your Wmind two-factor code, not the pairing code.'}</Text>
         {field(t.code, code, setCode, 'code')}
@@ -216,6 +217,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
           const value = await client.beginOAuth(frozenServer, provider);
           if (epoch === oauthEpoch.current) { setPairing(value); setOAuthStage('pair'); }
         }, true)} />)}
+      {providers.length > 0 && <Text style={s.small}>{t.oauthLinkFirst}</Text>}
     </>;
   }
   function signIn() {
