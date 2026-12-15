@@ -7,8 +7,8 @@ import { LibrarySurface } from './LibraryGlass';
 import { useUI } from './ui';
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
-export function LibraryHeader({ offset, safeTop, inset, widthLimit, compact, onSize, children }: {
-  offset: SharedValue<number>; safeTop: number; inset: number; widthLimit: number; compact: boolean;
+export function LibraryHeader({ active, offset, safeTop, inset, widthLimit, compact, onSize, children }: {
+  active: boolean; offset: SharedValue<number>; safeTop: number; inset: number; widthLimit: number; compact: boolean;
   onSize: (height: number) => void; children: ReactNode;
 }) {
   const { s, colors, reducedMotion } = useUI();
@@ -21,7 +21,7 @@ export function LibraryHeader({ offset, safeTop, inset, widthLimit, compact, onS
   const tint = colors.page;
   return <View testID="home-header" pointerEvents="box-none" onLayout={e => onSize(e.nativeEvent.layout.height)}
     style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-    <LibraryBackdrop mode="header" signal={offset} extra={26} />
+    {active && <LibraryBackdrop mode="header" signal={offset} extra={26} />}
     <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill,
       colors.glass === colors.card ? { backgroundColor: tint } : { bottom: -26,
         experimental_backgroundImage: 'linear-gradient(180deg, ' + tint +

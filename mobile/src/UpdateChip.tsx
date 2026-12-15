@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, AppState, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
 import Feather from '@expo/vector-icons/Feather';
@@ -50,11 +50,11 @@ function Row({ icon, title, detail, action, testID, expanded }: {
   </Pressable>;
 }
 
-export function SettingsButton({ update, open }: { update: Update | null; open: () => void }) {
+export function SettingsButton({ update, open, trigger }: { update: Update | null; open: () => void; trigger: Ref<ComponentRef<typeof View>> }) {
   const { lang, colors } = useUI();
   const t = strings[lang];
   return <View>
-    <Button testID="settings" label={update ? t.settings + ' · ' + t.available + ' ' + update.version : t.settings}
+    <Button buttonRef={trigger} testID="settings" label={update ? t.settings + ' · ' + t.available + ' ' + update.version : t.settings}
       icon="settings" action={open} />
     {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
       top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
@@ -65,10 +65,17 @@ function SettingsPage({ title, back, backLabel, testID, children }: {
   title: string; back: () => void; backLabel: string; testID: string; children: ReactNode;
 }) {
   const { s } = useUI();
+  const heading = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [testID]);
   return <View testID={testID} style={s.page} onAccessibilityEscape={back}>
     <View style={[s.row, { padding: 8, gap: 6, width: '100%', maxWidth: 680, alignSelf: 'center' }]}>
       <Button testID={testID + '-back'} icon="chevron-left" label={backLabel} action={back} />
-      <Text accessibilityRole="header" style={[s.h2, { flex: 1 }]}>{title}</Text>
+      <Text ref={heading} accessibilityRole="header" style={[s.h2, { flex: 1 }]}>{title}</Text>
     </View>
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ alignSelf: 'center', width: '100%', maxWidth: 680, padding: 16, gap: 10 }}>

@@ -77,3 +77,4 @@ Android 31+ 读取当前文件库局部的原生卡片背景和文字绘制命�
 兼容风险：Android 13+ 必须用有硬件合成的真实系统确认，AVD 的 renderer 可能降级。通过游戏引擎截图或 PixelCopy 取整屏虽易保真，但会读取不该采集的输入或 Surface，并增加同步和隐私风险；此处保留真实卡片文本/底色而不采集导图缩略画布。[Android RenderEffect](https://developer.android.com/reference/android/graphics/RenderEffect) 与 [UIKit UIVisualEffectView](https://developer.apple.com/documentation/uikit/uivisualeffectview) 的平台路径相互独立；iOS 不给效果视图的父层设 alpha 或 mask。若设备无法连接原生层，对照构建开关可验证 fallback，不需要拆开应用数据。
 
 Android AVD 的无障碍树在被不透明页面覆盖后仍可能包含下层 test ID。设置/关于打开时，首页保留原生实体且移出窗口，同时关闭命中与无障碍后代；返回移回原位，列表不重新测量或重建。
+离开首页时同步卸下局部背景采样和 FAB，保证画布背后不录制；读屏进入二级页聚焦对应标题，返回首页聚焦设置按钮。

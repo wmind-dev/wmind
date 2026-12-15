@@ -1,6 +1,6 @@
 import type { WmindDocument } from '@/editor/model/types';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { BackHandler, Linking, View, useWindowDimensions } from 'react-native';
+import { type ComponentRef, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { AccessibilityInfo, BackHandler, Linking, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -25,6 +25,17 @@ function Workspace() {
   const updates = useAppUpdate();
   const window = useWindowDimensions();
   const [page, setPage] = useState<'home' | 'settings' | 'about'>('home');
+  const priorPage = useRef(page);
+  const settingsTrigger = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const returning = page === 'home' && priorPage.current !== 'home';
+    priorPage.current = page;
+    if (!returning) return;
+    const frame = requestAnimationFrame(() => {
+      if (settingsTrigger.current) AccessibilityInfo.sendAccessibilityEvent(settingsTrigger.current, 'focus');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [page]);
   const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
   const [list, refresh] = useState(() => libraryStep('db-read', library.list));
   const [session, setSession] = useState<Session>();
@@ -128,8 +139,8 @@ function Workspace() {
           opacity: 0, transform: [{ translateX: -2 * window.width }],
         }]} pointerEvents={page === 'home' ? 'auto' : 'none'}
           accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
-          <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
-            update={<SettingsButton update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview}
+          <LibraryScreen active={page === 'home'} account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
+            update={<SettingsButton trigger={settingsTrigger} update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview}
             create={create}
             open={open}
             rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}

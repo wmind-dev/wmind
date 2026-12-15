@@ -138,6 +138,7 @@ const styles = StyleSheet.create({
 });
 
 type Props = {
+  active?: boolean;
   update: ReactNode;
   account?: ReactNode;
   sync?: (entry: Entry) => ReactNode;
@@ -165,7 +166,7 @@ function Action({ label, icon, action, primary, testID, grow, narrow }: {
   </Pressable>;
 }
 
-export function LibraryScreen({ list, update, create, open, load, remove, rename, shareCopy, account, sync, preview }: Props) {
+export function LibraryScreen({ active = true, list, update, create, open, load, remove, rename, shareCopy, account, sync, preview }: Props) {
   const { lang, s, colors } = useUI();
   const { width, fontScale, compact, widthLimit } = useResponsive();
   const safe = useSafeAreaInsets();
@@ -289,10 +290,10 @@ export function LibraryScreen({ list, update, create, open, load, remove, rename
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
         </View>} />
       </View>
-      {floating && !searchFocused && !picker && !menu && !request &&
+      {active && floating && !searchFocused && !picker && !menu && !request &&
         <LibraryActions scroll={offset} inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
     </View>
-    <LibraryHeader offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit} onSize={setHeaderHeight}>
+    <LibraryHeader active={active} offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit} onSize={setHeaderHeight}>
       {update}
       <MySharesButton openMap={open} />
       {account}

@@ -1,4 +1,4 @@
-import { createContext, type ComponentProps, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type ComponentProps, type ComponentRef, type ReactNode, type Ref, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Image, Keyboard, KeyboardAvoidingView, Modal, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocales } from 'expo-localization';
@@ -81,10 +81,10 @@ export function BrandGradient() {
   </View>;
 }
 
-type ButtonProps = { label: string; icon: Icon; action: () => void; disabled?: boolean; color?: string; testID?: string };
-export function Button({ label, icon, action, disabled, color, testID }: ButtonProps) {
+type ButtonProps = { buttonRef?: Ref<ComponentRef<typeof View>>; label: string; icon: Icon; action: () => void; disabled?: boolean; color?: string; testID?: string };
+export function Button({ buttonRef, label, icon, action, disabled, color, testID }: ButtonProps) {
   const { colors, s } = useUI();
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={action}
+  return <Pressable ref={buttonRef} testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={action}
     style={({ pressed }) => [s.round, { backgroundColor: pressed ? colors.pressed : 'transparent', opacity: disabled ? 0.4 : 1 }]}>
     <Feather name={icon} size={21} color={color ?? colors.ink} />
   </Pressable>;
