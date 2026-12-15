@@ -23,6 +23,29 @@ export function languageFor(mode: LanguageMode, locales: readonly (string | null
   return 'en';
 }
 
+export const themeOptions = ['system', 'light', 'dark'] as const;
+export type ThemeMode = typeof themeOptions[number];
+export type AIService = 'server' | 'local';
+
+function preference<T extends string>(key: string, options: readonly T[]) {
+  return {
+    read(storage: Storage): T {
+      try {
+        const saved = storage.getItemSync(key);
+        return options.find(value => value === saved) ?? options[0];
+      } catch { return options[0]; }
+    },
+    write(storage: Storage, value: T) {
+      try { storage.setItemSync(key, value); return true; } catch { return false; }
+    },
+  };
+}
+export const themePreference = preference('wmind.ui.theme', themeOptions);
+export const servicePreference = preference<AIService>('wmind.ai.service', ['server', 'local']);
+export function darkTheme(mode: ThemeMode, scheme: string | null | undefined) {
+  return mode === 'system' ? scheme === 'dark' : mode === 'dark';
+}
+
 export function palette(dark: boolean, solid = false) {
   const colors = dark ? {
     page: '#171515', card: '#282524', field: '#373231', hairline: '#514946',

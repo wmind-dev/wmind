@@ -1,7 +1,7 @@
 export const localCopy = {
   zh: {
-    mode: '选择 AI 服务', server: '自托管服务器', serverDetail: '用 Wmind 服务器配置的模型，需要登录。',
-    phone: '手机独立', phoneDetail: '使用自己的 API 地址和密钥，无需 Wmind 账号。',
+    mode: '选择 AI 服务', server: '自托管服务器',
+    phone: '本地',
     edit: '编辑手机 AI 配置', saved: '已保存手机 AI 配置。', remove: '删除手机 AI 配置',
     removeHint: '只清除此设备的模型配置和密钥，不会删除导图。',
     endpoint: 'API 地址（仅 HTTPS）', model: '模型名称', apiKey: 'API 密钥',
@@ -15,8 +15,8 @@ export const localCopy = {
     network: '连接失败、重定向或超时。请检查网络和 API 地址。', save: '保存手机 AI 配置',
   },
   en: {
-    mode: 'Choose an AI service', server: 'Self-hosted server', serverDetail: 'Uses your Wmind server’s model. Sign-in required.',
-    phone: 'Configure on this phone', phoneDetail: 'Use your own API URL and key. No Wmind account needed.',
+    mode: 'Choose an AI service', server: 'Self-hosted server',
+    phone: 'Local',
     edit: 'Edit on-device AI settings', saved: 'On-device AI settings saved.', remove: 'Remove on-device AI settings',
     removeHint: 'Removes only this phone’s model settings and key. Your maps stay.',
     endpoint: 'API URL (HTTPS only)', model: 'Model name', apiKey: 'API key',

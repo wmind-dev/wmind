@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocales } from 'expo-localization';
 import Storage from 'expo-sqlite/kv-store';
 import Feather from '@expo/vector-icons/Feather';
+import { StatusBar } from 'expo-status-bar';
+import { darkTheme, servicePreference, themePreference, type AIService, type ThemeMode } from './appearance';
 import { layoutFor, languageFor, palette, savedLanguage, saveLanguage, type Language, type LanguageMode } from './appearance';
 import { strings } from './strings';
 
@@ -38,15 +40,21 @@ export const { ink, dim, red, accent: teal } = light;
 export const s = makeStyles(light);
 
 type UI = {
+  theme: ThemeMode; setTheme: (theme: ThemeMode) => void;
+  aiMode: AIService; setAIMode: (service: AIService) => void;
   colors: ReturnType<typeof palette>; s: ReturnType<typeof makeStyles>;
   lang: Language; mode: LanguageMode; setMode: (mode: LanguageMode) => void; reducedMotion: boolean;
 };
-const UIContext = createContext<UI>({ colors: light, s, lang: 'en', mode: 'system', setMode: () => {}, reducedMotion: true });
+const UIContext = createContext<UI>({
+  theme: 'system', setTheme: () => {}, aiMode: 'server', setAIMode: () => {},
+  colors: light, s, lang: 'en', mode: 'system', setMode: () => {}, reducedMotion: true });
 export const useUI = () => useContext(UIContext);
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const reducedMotion = useMotionPreference();
-  const dark = useColorScheme() === 'dark';
+  const [theme, changeTheme] = useState(() => themePreference.read(Storage));
+  const [aiMode, changeService] = useState(() => servicePreference.read(Storage));
+  const dark = darkTheme(theme, useColorScheme());
   const locales = useLocales();
   const [mode, change] = useState(() => savedLanguage(Storage));
   const [solid, reduce] = useState(false);
@@ -67,10 +75,19 @@ export function UIProvider({ children }: { children: ReactNode }) {
       GlassAlert.alert(t.language, t.temporary);
     }
   }, [locales]);
+  const setTheme = useCallback((next: ThemeMode) => {
+    changeTheme(next);
+    if (!themePreference.write(Storage, next)) GlassAlert.toast(strings[lang].temporary);
+  }, [lang]);
+  const setAIMode = useCallback((next: AIService) => {
+    changeService(next);
+    if (!servicePreference.write(Storage, next)) GlassAlert.toast(strings[lang].temporary);
+  }, [lang]);
   const colors = useMemo(() => palette(dark, solid), [dark, solid]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const value = useMemo(() => ({ colors, s: styles, lang, mode, setMode, reducedMotion }), [colors, styles, lang, mode, setMode, reducedMotion]);
-  return <UIContext.Provider value={value}><DialogHost>{children}</DialogHost></UIContext.Provider>;
+  const value = useMemo(() => ({ colors, s: styles, lang, mode, setMode, reducedMotion, theme, setTheme, aiMode, setAIMode }),
+    [colors, styles, lang, mode, setMode, reducedMotion, theme, setTheme, aiMode, setAIMode]);
+  return <UIContext.Provider value={value}><StatusBar style={dark ? 'light' : 'dark'} /><DialogHost>{children}</DialogHost></UIContext.Provider>;
 }
 
 // Reuse the actual brand gradient as a native bitmap. No extra GPU canvas, blur or native module.

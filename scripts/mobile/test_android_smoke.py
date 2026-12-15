@@ -35,7 +35,7 @@ class AndroidSmokeTests(unittest.TestCase):
                    + screen("检查更新", resource="update-check") + "</root>")
         login = "<root>" + screen("连接自托管服务") + screen("只连接你信任的 Wmind 服务器。") + "</root>"
         modes = ("<root>" + screen("选择 AI 服务") + screen("自托管服务器", resource="ai-mode-server")
-                 + screen("手机独立", resource="ai-mode-local") + "</root>")
+                 + screen("本地", resource="ai-mode-local") + "</root>")
         local_settings = ("<root>" + screen("API 地址（仅 HTTPS）", resource="ai-local-baseUrl")
                           + screen("模型名称", resource="ai-local-model")
                           + screen("API 密钥", resource="ai-local-apiKey") + "</root>")
@@ -50,12 +50,13 @@ class AndroidSmokeTests(unittest.TestCase):
 
         shell.side_effect = respond
         selector = screen("选择 AI 服务", resource="ai-mode-select")
+        local_settings = local_settings.replace("</root>", selector + "</root>")
         dropdown = "<root>" + selector + "</root>"
         signed_out = login.replace("</root>", selector + "</root>")
         frames = iter([home, menu, details, details, dropdown, modes, signed_out, signed_out, modes,
-                       local_settings, menu, menu, home])
+                       local_settings, local_settings, modes, signed_out, menu, menu, home])
         smoke.settings("44")
-        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "tap", "tap", "tap", "keyevent", "tap"])
+        self.assertEqual(commands, ["tap"] * 9 + ["keyevent", "tap"])
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
         screenshot.assert_called_once()
         unavailable = details.replace("</root>", screen("此构建不支持应用内安装。", resource="update-unavailable") + "</root>")

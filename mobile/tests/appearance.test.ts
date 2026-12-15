@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createEditorStore } from '@/editor/store/editor-store';
 import { renameTopicCommand } from '@/editor/commands/topic';
 import { walkSheet } from '@/editor/model/traverse';
-import { languageFor, savedLanguage, saveLanguage, palette } from '../src/appearance';
+import { darkTheme, themePreference, servicePreference, languageFor, savedLanguage, saveLanguage, palette } from '../src/appearance';
 import { categoryName, importMap, newMap, templateName, templates } from '../src/documents';
 import { strings } from '../src/strings';
 
@@ -97,4 +97,27 @@ test('text contrast in light/dark and opaque modes; shared templates and control
   assert.ok(!home.includes('language-settings') && !home.includes('LanguagePicker'));
   const settings = readFileSync('src/UpdateChip.tsx', 'utf8');
   for (const id of ['language-settings', 'settings-ai', 'settings-update', 'settings-update-dot']) assert.ok(settings.includes(id));
+});
+
+test('theme and preferred AI service survive relaunch independently of language and secret storage', () => {
+  const settings = new Map<string, string>();
+  const storage = { getItemSync: (k: string) => settings.get(k) ?? null,
+    setItemSync: (k: string, value: string) => { settings.set(k, value); } };
+  assert.equal(themePreference.read(storage), 'system');
+  assert.equal(servicePreference.read(storage), 'server');
+  assert.equal(darkTheme('system', 'dark'), true);
+  assert.equal(darkTheme('system', null), false);
+  assert.equal(darkTheme('light', 'dark'), false);
+  assert.equal(darkTheme('dark', 'light'), true);
+  assert.ok(themePreference.write(storage, 'light'));
+  assert.ok(servicePreference.write(storage, 'local'));
+  assert.ok(saveLanguage(storage, 'zh'));
+  assert.equal(themePreference.read({ ...storage }), 'light');
+  assert.equal(servicePreference.read({ ...storage }), 'local');
+  assert.deepEqual([...settings.values()], ['light', 'local', 'zh']);
+  const bad = { getItemSync: () => 'invalid', setItemSync: () => { throw Error('readonly'); } };
+  assert.equal(themePreference.read(bad), 'system');
+  assert.equal(servicePreference.read(bad), 'server');
+  assert.equal(servicePreference.write(bad, 'local'), false);
+  assert.equal(themePreference.write(bad, 'light'), false);
 });

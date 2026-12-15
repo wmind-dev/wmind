@@ -53,12 +53,12 @@ function IconAction({ label, icon, action, disabled = false, active = false, exp
 }
 
 export function Assistant({ session, close }: { session: Session; close: () => void }) {
-  const { lang, colors, s } = useUI();
+  const { lang, colors, s, aiMode } = useUI();
   const t = chatCopy[lang];
   const cloud = useAssistantCloud(session.key);
   const editor = useStore(session.store);
   const [profile, setProfile] = useState<AIProfile | null>(null);
-  const [provider, setProvider] = useState<'cloud' | 'device'>(cloud ? 'cloud' : 'device');
+  const [provider, setProvider] = useState<'cloud' | 'device'>(aiMode === 'local' ? 'device' : 'cloud');
   const [edit, setEdit] = useState(false);
   const [text, updateText] = useState('');
   const [contentHeight, setContentHeight] = useState(0);

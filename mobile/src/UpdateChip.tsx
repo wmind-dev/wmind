@@ -7,7 +7,7 @@ import { AISettings } from './ai/AISettings';
 import { BrandingLoader } from './BrandingLoader';
 import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from './ui';
 import { strings } from './strings';
-import { languageOptions } from './appearance';
+import { languageOptions, themeOptions } from './appearance';
 import { updateChecker, type Update } from './updates';
 import { InvalidUpdate } from './updateDownload';
 import { downloadUpdate, installer, updaterReady } from './updateNative';
@@ -110,7 +110,8 @@ export function AboutScreen({ back }: { back: () => void }) {
 export function SettingsScreen({ update, show, back, about }: {
   update: Update | null; show: (next: Update | null) => void; back: () => void; about: () => void;
 }) {
-  const { lang, mode, setMode, colors, s } = useUI();
+  const { lang, mode, setMode, colors, s, theme, setTheme } = useUI();
+  const [themeOpen, showTheme] = useState(false);
   const [language, showLanguage] = useState(false);
   const [ai, showAI] = useState(false);
   const t = strings[lang];
@@ -139,7 +140,7 @@ export function SettingsScreen({ update, show, back, about }: {
 
   return <SettingsPage title={t.settings} back={back} backLabel={t.back} testID="settings-page">
       <Row testID="language-settings" title={t.language} icon="globe" detail={t[mode]} expanded={language}
-        action={() => { showLanguage(!language); expand(false); }} />
+        action={() => { showLanguage(!language); showTheme(false); expand(false); }} />
       {language && <View style={[s.card, { gap: 6 }]}>
         {languageOptions.map(option => <Pressable key={option} testID={'language-' + option} accessibilityRole="radio"
           accessibilityState={{ checked: mode === option }} accessibilityLabel={t[option]}
@@ -150,11 +151,25 @@ export function SettingsScreen({ update, show, back, about }: {
           {mode === option && <Feather name="check" color={colors.accent} size={20} />}
         </Pressable>)}
       </View>}
+      <Row testID="theme-settings" title={t.theme} icon="sun" detail={theme === 'system' ? t.systemTheme : t[theme]}
+        expanded={themeOpen} action={() => { showTheme(!themeOpen); showLanguage(false); expand(false); }} />
+      {themeOpen && <View style={[s.card, { gap: 4 }]} accessibilityRole="radiogroup">
+        {themeOptions.map(option => <Pressable key={option} testID={'theme-' + option} accessibilityRole="radio"
+          accessibilityState={{ checked: option === theme }}
+          style={({ pressed }) => [s.row, { minHeight: 48, paddingHorizontal: 14, borderRadius: 16,
+            backgroundColor: pressed ? colors.pressed : option === theme ? colors.tint : colors.card }]}
+          onPress={() => { setTheme(option); showTheme(false); }}>
+          <Text style={[s.body, { flex: 1, color: theme === option ? colors.accent : colors.ink }]}>
+            {option === 'system' ? t.systemTheme : t[option]}
+          </Text>
+          {theme === option && <Feather name="check" size={19} color={colors.accent} />}
+        </Pressable>)}
+      </View>}
       <Row testID="settings-ai" title={t.aiSettings} icon="zap"
         action={() => showAI(true)} />
       <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
         expanded={expanded} action={() => {
-          showLanguage(false);
+          showLanguage(false); showTheme(false);
           if (update) openRelease(update);
           else expand(!expanded);
         }} />

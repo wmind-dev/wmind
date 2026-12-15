@@ -1,7 +1,6 @@
 import type { WmindDocument } from '@/editor/model/types';
 import { type ComponentRef, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Linking, View, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { openDatabaseSync } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -189,7 +188,6 @@ export default function App() {
   return <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <UIProvider>
-        <StatusBar style="auto" />
         <Boundary area="library"><Launch /></Boundary>
       </UIProvider>
     </SafeAreaProvider>
