@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Storage from 'expo-sqlite/kv-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,15 +8,18 @@ import { Canvas, Picture, Group } from '@shopify/react-native-skia';
 import { TEMPLATE_CATEGORIES, type BuiltinTemplate } from '@/features/templates/builtin';
 import type { WmindDocument } from '@/editor/model/types';
 import { categoryName, newMap, templateName, templates } from './documents';
-import type { Entry } from './library';
+import type { Entry, Library } from './library';
+import type { SearchScope } from './librarySearch';
+import { LibrarySearch, SearchScopeMenu, type LibrarySearchAnchor } from './LibrarySearch';
 import { fitThumbnail, sceneFor } from './geometry';
 import { record } from './render';
 import { LibraryActions } from './LibraryActions';
 import { LibraryGlassProvider } from './LibraryGlass';
 import { LibraryHeader } from './LibraryHeader';
+import { HOME_HEADER_SIZE } from './libraryMotion';
 import Animated, { useAnimatedReaction, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { showLibraryActions } from './libraryScroll';
+import { restoreInlineSearch, showLibraryActions } from './libraryScroll';
 import { MapMenu } from './MapMenu';
 import { BrandingLoader, BrandingMark } from './BrandingLoader';
 import { Boundary } from './Boundary';
@@ -144,6 +147,7 @@ type Props = {
   sync?: (entry: Entry) => ReactNode;
   list: Entry[];
   preview: (entry: Entry) => WmindDocument | null;
+  searchContent: Library['searchContent'];
   create: (doc: WmindDocument) => boolean;
   open: (key: string) => void;
   load: () => void;
@@ -166,7 +170,7 @@ function Action({ label, icon, action, primary, testID, grow, narrow }: {
   </Pressable>;
 }
 
-export function LibraryScreen({ active = true, list, update, create, open, load, remove, rename, shareCopy, account, sync, preview }: Props) {
+export function LibraryScreen({ active = true, list, update, create, open, load, remove, rename, shareCopy, account, sync, preview, searchContent }: Props) {
   const { lang, s, colors } = useUI();
   const { width, fontScale, compact, widthLimit } = useResponsive();
   const safe = useSafeAreaInsets();
@@ -183,13 +187,72 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
     setInView(new Set(viewableItems.map(({ item }) => item[0].key)))).current;
   const t = strings[lang];
   const [query, search] = useState('');
+  const [scope, setScope] = useState<SearchScope>('name');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [quickSearch, setQuickSearch] = useState(false);
+  const [scopeMenu, setScopeMenu] = useState<LibrarySearchAnchor>();
+  const searchRoot = useRef<ComponentRef<typeof View>>(null);
+  const scopeInline = useRef<ComponentRef<typeof View>>(null);
+  const scopeQuick = useRef<ComponentRef<typeof View>>(null);
+  const quickInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const quickSearchState = useSharedValue(false);
+  const searchDrag = useSharedValue(false);
+  const closeScopes = useCallback(() => setScopeMenu(undefined), []);
+  const closeQuickSearch = useCallback(() => {
+    quickSearchState.value = false;
+    searchDrag.value = false;
+    quickInput.current?.blur();
+    Keyboard.dismiss();
+    closeScopes();
+    setQuickSearch(false);
+  }, [closeScopes, quickSearchState, searchDrag]);
+  function openQuickSearch() {
+    closeScopes();
+    quickSearchState.value = true;
+    setQuickSearch(true);
+  }
+  function openScopes(compact: boolean) {
+    const host = searchRoot.current;
+    const anchor = (compact ? scopeQuick : scopeInline).current;
+    if (!host || !anchor) return;
+    anchor.measureLayout(host, (x, y, _w, h) => {
+      if (active) setScopeMenu({ x: Math.max(8, Math.min(x, width - 162)), y: y + h });
+    });
+  }
+  useEffect(() => {
+    if (!active) { if (quickSearch) closeQuickSearch(); else closeScopes(); return; }
+    if (!quickSearch) return;
+    const frame = requestAnimationFrame(() => quickInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [active, closeQuickSearch, closeScopes, quickSearch]);
+  useEffect(closeScopes, [width, closeScopes]);
+  useEffect(() => {
+    if (!active || (!quickSearch && !scopeMenu)) return;
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (scopeMenu) closeScopes(); else closeQuickSearch();
+      return true;
+    });
+    return () => handler.remove();
+  }, [active, quickSearch, scopeMenu, closeScopes, closeQuickSearch]);
   const [floating, setFloating] = useState(false);
   const offset = useSharedValue(0);
   const toolbar = useSharedValue(0);
   const actionsVisible = useSharedValue(false);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const onScroll = useAnimatedScrollHandler(event => { offset.value = event.contentOffset.y; });
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: event => { offset.value = event.contentOffset.y; },
+    onBeginDrag: () => { searchDrag.value = quickSearchState.value; },
+    onEndDrag: event => {
+      if (restoreInlineSearch(searchDrag.value, event.contentOffset.y, toolbar.value)) {
+        searchDrag.value = false;
+        scheduleOnRN(closeQuickSearch);
+      }
+    },
+    onMomentumEnd: event => {
+      if (restoreInlineSearch(searchDrag.value, event.contentOffset.y, toolbar.value)) scheduleOnRN(closeQuickSearch);
+      searchDrag.value = false;
+    },
+  });
   useAnimatedReaction(() => ({ y: offset.value, height: toolbar.value }), ({ y, height }) => {
     const next = showLibraryActions(actionsVisible.value, y, height);
     if (next !== actionsVisible.value) {
@@ -214,7 +277,26 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
   const beginNew = () => { Keyboard.dismiss(); showPicker('new'); };
   const start = (def?: BuiltinTemplate) => ask({ label: t.mapName, initial: def ? templateName(def, lang) : t.untitled,
     submit: title => create(newMap(title, def, lang)) });
-  const visible = useMemo(() => visibleMaps(list, query), [list, query]);
+  const names = useMemo(() => visibleMaps(list, query), [list, query]);
+  const contentQuery = scope === 'content' ? query.trim() : '';
+  const [matches, setMatches] = useState<{ list: Entry[]; query: string; rows: Entry[] }>();
+  useEffect(() => {
+    if (!active || !contentQuery) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void searchContent(list, contentQuery, controller.signal).then(rows => {
+        if (rows && !controller.signal.aborted) setMatches({ list, query: contentQuery, rows });
+      });
+    }, 130);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [active, contentQuery, list, searchContent]);
+  const matchingContent = matches?.list === list && matches.query === contentQuery ? matches.rows : undefined;
+  const pending = Boolean(contentQuery && !matchingContent);
+  const visible = contentQuery ? matchingContent ?? [] : names;
+  const searchProps = {
+    query, scope, onChange: search, scopesOpen: Boolean(scopeMenu), onFocus: () => setSearchFocused(true),
+    onBlur: () => setSearchFocused(false),
+  };
   const rows = useMemo(() => mapRows(visible, columns), [visible, columns]);
   function switchView() {
     const next = grid ? 'list' : 'grid';
@@ -253,7 +335,7 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
       </View>
     </View>;
   }
-  return <LibraryGlassProvider><View style={s.page}>
+  return <LibraryGlassProvider><View ref={searchRoot} collapsable={false} style={s.page}>
     <View style={{ flex: 1, alignSelf: 'center', maxWidth: widthLimit, width: '100%' }}>
       <View nativeID="wmind-library-native-scene" collapsable={false} style={{ flex: 1 }}>
       <Animated.FlatList data={rows} keyExtractor={row => row[0].key}
@@ -264,13 +346,9 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
         ListHeaderComponent={<>
           <View onLayout={({ nativeEvent }) => { toolbar.value = nativeEvent.layout.height; }}
             style={[!stack && s.row, { gap: 8, paddingVertical: 4 }]}>
-            <View style={[s.row, !stack && { flex: 1 }, { gap: 8, paddingLeft: 14, paddingRight: 4, borderRadius: 22, backgroundColor: colors.field }]}>
-              <Feather name="search" size={18} color={colors.dim} />
-              <TextInput testID="home-search" accessibilityLabel={t.search} style={[s.body, { flex: 1, minHeight: 44 }]} value={query}
-                placeholder={t.search} selectionColor={colors.accent} placeholderTextColor={colors.dim} onChangeText={search}
-                onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-                autoCapitalize="none" returnKeyType="search" />
-              {!!query && <Button label={t.clearSearch} icon="x" action={() => search('')} />}
+            <View style={[{ height: HOME_HEADER_SIZE }, !stack && { flex: 1, minWidth: 0 }]}>
+              <LibrarySearch {...searchProps} enabled={!quickSearch && (!floating || searchFocused)}
+                scopeRef={scopeInline} showScopes={() => openScopes(false)} />
             </View>
             <View style={[s.row, { gap: 8 }]}>
               <Action testID="home-import" label={t.importFile} icon="upload" action={load} grow={stack} narrow={narrow} />
@@ -279,9 +357,9 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
             </View>
           </View>
           <Text testID="home-count" accessibilityRole="header"
-            style={[s.h2, { paddingTop: 10 }]}>{mapHeading(lang, query, visible.length)}</Text>
+            accessibilityLiveRegion="polite" accessibilityState={{ busy: pending }} style={[s.h2, { paddingTop: 10 }]}>{pending ? t.searchingMaps : mapHeading(lang, query, visible.length)}</Text>
         </>}
-        ListEmptyComponent={<View style={[s.card, { gap: 6 }]}>
+        ListEmptyComponent={pending ? undefined : <View style={[s.card, { gap: 6 }]}>
           <Text style={s.body}>{query.trim() ? t.noMatch : t.empty}</Text>
           <Text style={s.small}>{query.trim() ? t.otherSearch : t.emptyDetail}</Text>
         </View>}
@@ -290,14 +368,19 @@ export function LibraryScreen({ active = true, list, update, create, open, load,
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.card} />)}
         </View>} />
       </View>
-      {active && floating && !searchFocused && !picker && !menu && !request &&
+      {active && floating && !searchFocused && !quickSearch && !scopeMenu && !picker && !menu && !request &&
         <LibraryActions scroll={offset} inset={inset + 4} top={headerHeight + 14} bottom={14} load={load} create={beginNew} />}
     </View>
-    <LibraryHeader active={active} offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit} onSize={setHeaderHeight}>
+    <LibraryHeader active={active} offset={offset} safeTop={safe.top} inset={inset} compact={compact} widthLimit={widthLimit}
+      contentWidth={contentWidth} onSize={setHeaderHeight} searchButton={floating && !searchFocused}
+      searching={quickSearch} openSearch={openQuickSearch} expandedSearch={<LibrarySearch {...searchProps} compact
+        enabled={quickSearch} inputRef={quickInput} scopeRef={scopeQuick} showScopes={() => openScopes(true)} close={closeQuickSearch} />}>
       {update}
       <MySharesButton openMap={open} />
       {account}
     </LibraryHeader>
+    {scopeMenu && <SearchScopeMenu anchor={scopeMenu} scope={scope} close={closeScopes}
+      choose={value => { setScope(value); closeScopes(); }} />}
     {picker === 'new' && <NewMapPicker close={() => showPicker(null)} select={start} generate={() => showPicker('ai')} />}
     {picker === 'ai' && <AIGeneratePanel close={() => showPicker(null)} create={create} />}
     {menu && <MapMenu item={menu} close={dismissMenu} open={open} remove={remove} shareCopy={shareCopy}

@@ -140,7 +140,7 @@ function Workspace() {
         }]} pointerEvents={page === 'home' ? 'auto' : 'none'}
           accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
           <LibraryScreen active={page === 'home'} account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
-            update={<SettingsButton trigger={settingsTrigger} update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview}
+            update={<SettingsButton trigger={settingsTrigger} update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview} searchContent={library.searchContent}
             create={create}
             open={open}
             rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}
