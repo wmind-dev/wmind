@@ -1,4 +1,4 @@
-import { EditorMaterial } from './EditorMaterial';
+import { EditorMaterial, useEditorMaterial } from './EditorMaterial';
 import { useMemo, useState } from 'react';
 import { GlassAlert as Alert, useResponsive } from './ui';
 import { ScrollView, Pressable, TextInput, StyleSheet, Text, View } from 'react-native';
@@ -45,6 +45,7 @@ const styles = StyleSheet.create({
 });
 
 export function Editor({ session, back }: { session: Session; back: () => void }) {
+  const material = useEditorMaterial();
   const { lang, colors, s } = useUI();
   const { wide, compact, widthLimit, width } = useResponsive();
   const { ink, dim, red, accent } = colors;
@@ -167,7 +168,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     <View collapsable={false} style={{ flex: 1, display: exportPreview ? 'none' : 'flex' }}
       accessibilityElementsHidden={!!exportPreview}
       importantForAccessibility={exportPreview ? 'no-hide-descendants' : 'auto'} pointerEvents={exportPreview ? 'none' : 'auto'}>
-    {!reading && <View style={[s.glass, s.row, styles.top, { borderRadius: 20, marginHorizontal: 8, marginBottom: 5 }]}>
+    {!reading && <View style={[s.glass, material, s.row, styles.top, { borderRadius: 20, marginHorizontal: 8, marginBottom: 5 }]}>
       <EditorMaterial radius={20} />
       <Button testID="editor-back" label={t.back} icon="chevron-left" action={back} />
       <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() =>
@@ -193,7 +194,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
             try { dispatch(cmd); } catch(err) { Alert.alert(t.failed,problem(err,lang)); }
           }
         }} />
-      <View style={[s.glass, styles.overlay]}>
+      <View style={[s.glass, material, styles.overlay]}>
         <EditorMaterial radius={20} />
         {!reading && <Button testID="editor-select" icon="check-square" color={multi ? accent : ink}
           label={multi ? t.finish : t.select} action={() => { linking(null); setMulti(!multi); }} />}
@@ -207,10 +208,10 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     </View>
     {!reading && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow:0, flexShrink:0 }}
       contentContainerStyle={{flexGrow:1, justifyContent:'center'}}>
-      <View style={[s.glass, {width:Math.max(280,Math.min(widthLimit,width)-12), maxWidth:width >= 280 ? '100%' : undefined,
+      <View style={[s.glass, material, {width:Math.max(280,Math.min(widthLimit,width)-12), maxWidth:width >= 280 ? '100%' : undefined,
         flexDirection:wide ? 'row' : 'column', alignItems:wide ? 'center' : 'stretch', marginVertical: 6 }]}>
       <EditorMaterial radius={24} />
-      <View style={[s.row, styles.footer, wide && { width:'40%', borderTopWidth:0 }]}>
+      <View style={[s.row, styles.footer, { borderTopWidth:0 }, wide && { width:'40%' }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t.sheet} onPress={() => { stopModes(); show('sheets'); }} style={[s.row, { flex: 1, gap: 7, height: 44 }]}>
           <Feather name="layers" size={18} color={accent} />
           <Text style={[s.small, { color: accent, flexShrink: 1 }]} numberOfLines={1}>{sheet.title} · {doc.sheets.length}</Text>

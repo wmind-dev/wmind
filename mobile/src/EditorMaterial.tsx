@@ -10,6 +10,11 @@ function systemSurface() {
 }
 const Surface = systemSurface();
 
+export function useEditorMaterial() {
+  const { colors } = useUI();
+  return Surface && colors.glass !== colors.card ? { backgroundColor: 'transparent' as const } : undefined;
+}
+
 // A sibling decoration: no editor subtree or canvas is recorded by this component.
 export function EditorMaterial({ radius }: { radius: number }) {
   const { colors } = useUI();
