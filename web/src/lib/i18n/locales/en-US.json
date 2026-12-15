@@ -103,6 +103,8 @@
     "title": "Generate with AI",
     "settingsTab": "AI",
     "enabled": "Enable AI",
+    "protocol": "API protocol",
+    "reasoningSummary": "Request reasoning summaries (supported models)",
     "reasoningEffort": "Reasoning effort",
     "reasoningOmitted": "Not sent",
     "reasoningHint": "Supported levels vary by model.",

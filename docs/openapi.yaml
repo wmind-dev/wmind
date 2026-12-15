@@ -1867,7 +1867,7 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: 包含 enabled、baseUrl、apiKeySet、model、reasoningEffort 和只读 systemPrompt
+          description: 包含 enabled、baseUrl、apiKeySet、model、protocol、reasoningSummary、reasoningEffort 和只读 systemPrompt
           content:
             application/json:
               schema:
@@ -1894,6 +1894,8 @@ paths:
                 baseUrl: { type: string, format: uri }
                 apiKey: { type: string, writeOnly: true }
                 model: { type: string }
+                protocol: { type: string, enum: [chat, responses], description: 缺省沿用已保存协议或 Chat Completions }
+                reasoningSummary: { type: boolean, default: false, description: 仅 Responses 对话请求公开推理摘要 }
                 reasoningEffort: { $ref: '#/components/schemas/AIReasoningEffort' }
                 clearApiKey: { type: boolean, default: false }
       responses:
@@ -2319,6 +2321,8 @@ components:
         baseUrl: { type: string }
         apiKeySet: { type: boolean }
         model: { type: string }
+        protocol: { type: string, enum: [chat, responses], description: 缺省沿用已保存协议或 Chat Completions }
+        reasoningSummary: { type: boolean, default: false, description: 仅 Responses 对话请求公开推理摘要 }
         reasoningEffort: { $ref: '#/components/schemas/AIReasoningEffort' }
         systemPrompt: { type: string, readOnly: true }
 

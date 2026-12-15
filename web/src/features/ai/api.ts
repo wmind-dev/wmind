@@ -5,12 +5,15 @@ import { REMOTE_API_BASE } from '@/lib/desktop';
 export const AI_REASONING_EFFORTS = ['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type AIReasoningEffort = typeof AI_REASONING_EFFORTS[number];
 
+export type AIProtocol = 'chat' | 'responses';
 export interface AIConfiguration {
   enabled: boolean;
   baseUrl: string;
   apiKeySet: boolean;
   model: string;
   reasoningEffort: AIReasoningEffort;
+  protocol?: AIProtocol;
+  reasoningSummary?: boolean;
   systemPrompt: string;
 }
 export interface AIConfigurationInput {
@@ -19,6 +22,8 @@ export interface AIConfigurationInput {
   apiKey?: string;
   model: string;
   reasoningEffort: AIReasoningEffort;
+  protocol?: AIProtocol;
+  reasoningSummary?: boolean;
   clearApiKey?: boolean;
 }
 export interface AISource {
@@ -48,3 +53,18 @@ export const aiApi = {
   generate: (input: { prompt: string; sources: AISource[] }, signal: AbortSignal, target?: DesktopAIAddress) =>
     api.post<AINode>('/ai/generate', input, { ...remoteOptions(target), signal }),
 };
+
+
+// Older servers reject unknown fields. Only opt in when the configuration
+// endpoint advertises protocol selection; omitting both fields is still chat.
+export function aiSettingsDraft(config: AIConfiguration): AIConfigurationInput {
+  return { enabled: config.enabled, baseUrl: config.baseUrl, model: config.model, apiKey: '',
+    reasoningEffort: config.reasoningEffort ?? '',
+    ...((config.protocol === 'chat' || config.protocol === 'responses') ? {
+      protocol: config.protocol, reasoningSummary: config.protocol === 'responses' && !!config.reasoningSummary } : {}) };
+}
+
+export function aiSettingsPatch(config: AIConfiguration, draft: AIConfigurationInput): AIConfigurationInput {
+  if (!draft.enabled) return { ...aiSettingsDraft(config), enabled: false, clearApiKey: !!draft.clearApiKey };
+  return { ...draft, ...(draft.protocol ? { reasoningSummary: draft.protocol === 'responses' && !!draft.reasoningSummary } : {}) };
+}

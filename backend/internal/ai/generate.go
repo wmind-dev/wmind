@@ -140,25 +140,30 @@ func (s *Service) Generate(ctx context.Context, in GenerateInput) (*Node, error)
 		}
 		userContent = strings.Join(texts, "\n\n")
 	}
-	payload := map[string]any{
-		"model": cfg.Model, "stream": false,
-		"messages": []map[string]any{{"role": "user", "content": userContent}},
+	if hasImages && cfg.protocol() == "responses" {
+		blocks := make([]map[string]string, 0, len(parts))
+		for _, part := range parts {
+			if part.ImageURL != nil {
+				blocks = append(blocks, map[string]string{"type": "input_image", "image_url": part.ImageURL.URL})
+			} else {
+				blocks = append(blocks, map[string]string{"type": "input_text", "text": part.Text})
+			}
+		}
+		userContent = blocks
 	}
-	content, err := s.complete(ctx, cfg, payload)
+	content, err := s.complete(ctx, cfg, []map[string]any{{"role": "user", "content": userContent}}, false)
 	if err != nil {
 		return nil, err
 	}
-	return parseTree(content)
+	return parseTree(content.Text)
 }
 
-func (s *Service) complete(ctx context.Context, cfg Configuration, payload map[string]any) (string, error) {
-	if cfg.ReasoningEffort != "" {
-		payload["reasoning_effort"] = cfg.ReasoningEffort
-	}
+func (s *Service) complete(ctx context.Context, cfg Configuration, messages any, askSummary bool) (completionResult, error) {
+	url, payload := providerRequest(cfg, messages, askSummary)
 	body, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint(cfg.BaseURL), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return "", apperr.New(apperr.CodeAIConfigInvalid, "")
+		return completionResult{}, apperr.New(apperr.CodeAIConfigInvalid, "")
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -166,17 +171,20 @@ func (s *Service) complete(ctx context.Context, cfg Configuration, payload map[s
 	if err != nil {
 		// Do not wrap errors containing a URL; URLs may contain provider credentials.
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return completionResult{}, ctx.Err()
 		}
-		return "", apperr.New(apperr.CodeAIProviderFailed, "")
+		return completionResult{}, apperr.New(apperr.CodeAIProviderFailed, "")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", apperr.New(apperr.CodeAIProviderFailed, "").WithDetail("status", resp.StatusCode)
+		return completionResult{}, apperr.New(apperr.CodeAIProviderFailed, "").WithDetail("status", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxOutputBytes+1))
 	if err != nil || len(raw) > maxOutputBytes {
-		return "", apperr.New(apperr.CodeAIOutputInvalid, "")
+		return completionResult{}, apperr.New(apperr.CodeAIOutputInvalid, "")
+	}
+	if cfg.protocol() == "responses" {
+		return parseResponse(raw, askSummary && cfg.ReasoningSummary)
 	}
 	var completion struct {
 		Choices []struct {
@@ -187,9 +195,9 @@ func (s *Service) complete(ctx context.Context, cfg Configuration, payload map[s
 		} `json:"choices"`
 	}
 	if json.Unmarshal(raw, &completion) != nil || len(completion.Choices) != 1 || completion.Choices[0].FinishReason == "length" || completion.Choices[0].FinishReason == "content_filter" {
-		return "", apperr.New(apperr.CodeAIOutputInvalid, "")
+		return completionResult{}, apperr.New(apperr.CodeAIOutputInvalid, "")
 	}
-	return completion.Choices[0].Message.Content, nil
+	return completionResult{Text: completion.Choices[0].Message.Content}, nil
 }
 
 func parseTree(content string) (*Node, error) {

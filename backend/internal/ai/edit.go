@@ -26,8 +26,9 @@ type EditStep struct {
 	Index  *int    `json:"index,omitempty"`
 }
 type EditPlan struct {
-	Reply      string     `json:"reply,omitempty"`
-	Operations []EditStep `json:"operations"`
+	ReasoningSummary string     `json:"reasoningSummary,omitempty"`
+	Reply            string     `json:"reply,omitempty"`
+	Operations       []EditStep `json:"operations"`
 }
 
 var tempRef = regexp.MustCompile(`^@[1-9][0-9]?$`)
@@ -56,11 +57,15 @@ func (s *Service) Edit(ctx context.Context, cfg Configuration, nodes []EditNode,
 	}
 	wire := append([]ChatMessage{{Role: "system", Content: rules}}, messages...)
 	wire = append(wire, ChatMessage{Role: "user", Content: "Current canvas data: " + string(input) + "\n\n" + rules})
-	raw, err := s.complete(ctx, cfg, map[string]any{"model": cfg.Model, "stream": false, "messages": wire})
+	raw, err := s.complete(ctx, cfg, wire, true)
 	if err != nil {
 		return plan, err
 	}
-	return parseEditMode([]byte(strings.TrimSpace(raw)), nodes, allowEdits)
+	plan, err = parseEditMode([]byte(strings.TrimSpace(raw.Text)), nodes, allowEdits)
+	if err == nil {
+		plan.ReasoningSummary = raw.Summary
+	}
+	return plan, err
 }
 
 func parseEdit(raw []byte, nodes []EditNode) (EditPlan, error) {
@@ -69,14 +74,17 @@ func parseEdit(raw []byte, nodes []EditNode) (EditPlan, error) {
 
 func parseEditMode(raw []byte, nodes []EditNode, allowEdits bool) (EditPlan, error) {
 	invalid := func() (EditPlan, error) { return EditPlan{}, apperr.New(apperr.CodeAIOutputInvalid, "") }
-	var plan EditPlan
+	var body struct {
+		Reply      string     `json:"reply"`
+		Operations []EditStep `json:"operations"`
+	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
-	if len(raw) > 48<<10 || d.Decode(&plan) != nil || d.Decode(new(any)) != io.EOF ||
-		plan.Operations == nil || len(plan.Operations) > 24 {
+	if len(raw) > 48<<10 || d.Decode(&body) != nil || d.Decode(new(any)) != io.EOF ||
+		body.Operations == nil || len(body.Operations) > 24 {
 		return invalid()
 	}
-	plan.Reply = strings.TrimSpace(plan.Reply)
+	plan := EditPlan{Reply: strings.TrimSpace(body.Reply), Operations: body.Operations}
 	if utf8.RuneCountInString(plan.Reply) > 3000 || strings.ContainsRune(plan.Reply, '\x00') ||
 		(!allowEdits && (plan.Reply == "" || len(plan.Operations) != 0)) {
 		return invalid()

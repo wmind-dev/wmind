@@ -55,14 +55,16 @@ run(async () => {
     const enabled = page.getByRole('switch', { name: '启用 AI 功能', exact: true });
     await enabled.waitFor();
     check('后台AI开关默认关闭', await enabled.getAttribute('aria-checked') === 'false');
+    check('关闭时不显示表单和提示词', await page.getByRole('textbox', { name: 'Base URL' }).count() === 0 &&
+      await page.getByText('追加提示词', { exact: true }).count() === 0 && await page.getByRole('button', { name: '保存', exact: true }).isDisabled());
+    await enabled.click();
     const reasoning = page.getByRole('combobox', { name: '思考等级', exact: true });
-    check('历史配置缺等级时默认不传且无虚假待保存状态', await reasoning.innerText() === '不传' && await page.getByRole('button', { name: '保存', exact: true }).isDisabled());
+    check('历史配置缺等级时默认不传', await reasoning.innerText() === '不传');
     await page.getByText('追加提示词', { exact: true }).click();
     check('追加提示词可查看但不能编辑', await page.getByRole('textbox', { name: '追加提示词', exact: true }).getAttribute('readonly') !== null);
     await page.getByRole('textbox', { name: 'Base URL', exact: true }).fill('https://fixture.example/v1');
     await page.getByRole('textbox', { name: 'API Key', exact: true }).fill('fixture-key');
     await page.getByRole('textbox', { name: 'Model', exact: true }).fill('vision-model');
-    await enabled.click();
     await page.getByRole('button', { name: '保存', exact: true }).click();
     await page.getByText('AI 配置已保存', { exact: true }).waitFor();
     await page.mouse.move(10, 10);

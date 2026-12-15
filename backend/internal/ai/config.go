@@ -31,24 +31,28 @@ const SystemPrompt = `你是思维导图整理助手。根据用户要求和附�
 所有节点必须有非空 title 和 children 数组。中心主题不超过 200 字符，其他标题不超过 500 字符。最多 500 个节点，最多 12 层。不得输出 HTML、链接、样式或任何其他字段。`
 
 type Configuration struct {
-	Enabled         bool   `json:"enabled"`
-	BaseURL         string `json:"baseUrl"`
-	APIKey          string `json:"apiKey,omitempty"`
-	Model           string `json:"model"`
-	ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	Protocol         string `json:"protocol,omitempty"`
+	ReasoningSummary bool   `json:"reasoningSummary,omitempty"`
+	Enabled          bool   `json:"enabled"`
+	BaseURL          string `json:"baseUrl"`
+	APIKey           string `json:"apiKey,omitempty"`
+	Model            string `json:"model"`
+	ReasoningEffort  string `json:"reasoningEffort,omitempty"`
 }
 
 type PublicConfiguration struct {
-	Enabled         bool   `json:"enabled"`
-	BaseURL         string `json:"baseUrl"`
-	APIKeySet       bool   `json:"apiKeySet"`
-	Model           string `json:"model"`
-	ReasoningEffort string `json:"reasoningEffort"`
-	SystemPrompt    string `json:"systemPrompt"`
+	Protocol         string `json:"protocol"`
+	ReasoningSummary bool   `json:"reasoningSummary"`
+	Enabled          bool   `json:"enabled"`
+	BaseURL          string `json:"baseUrl"`
+	APIKeySet        bool   `json:"apiKeySet"`
+	Model            string `json:"model"`
+	ReasoningEffort  string `json:"reasoningEffort"`
+	SystemPrompt     string `json:"systemPrompt"`
 }
 
 func (c Configuration) Public() PublicConfiguration {
-	return PublicConfiguration{Enabled: c.Enabled, BaseURL: c.BaseURL, APIKeySet: c.APIKey != "", Model: c.Model, ReasoningEffort: c.ReasoningEffort, SystemPrompt: SystemPrompt}
+	return PublicConfiguration{Protocol: c.protocol(), ReasoningSummary: c.ReasoningSummary, Enabled: c.Enabled, BaseURL: c.BaseURL, APIKeySet: c.APIKey != "", Model: c.Model, ReasoningEffort: c.ReasoningEffort, SystemPrompt: SystemPrompt}
 }
 
 func validReasoningEffort(value string) bool {
@@ -136,6 +140,18 @@ func (s *Service) Save(ctx context.Context, cfg Configuration, clearKey bool, ac
 		cfg.APIKey = ""
 	}
 	cfg.BaseURL = strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
+	if cfg.Protocol == "" {
+		// Older clients do not know about this setting.
+		cfg.Protocol = old.Protocol
+		cfg.ReasoningSummary = old.ReasoningSummary
+		cfg.Protocol = cfg.protocol()
+	}
+	if cfg.Protocol != "chat" && cfg.Protocol != "responses" {
+		return PublicConfiguration{}, apperr.New(apperr.CodeAIConfigInvalid, "")
+	}
+	if cfg.Protocol != "responses" {
+		cfg.ReasoningSummary = false
+	}
 	cfg.Model = strings.TrimSpace(cfg.Model)
 	cfg.APIKey = strings.TrimSpace(cfg.APIKey)
 	u, urlErr := url.Parse(cfg.BaseURL)

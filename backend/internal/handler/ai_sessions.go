@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -48,6 +49,28 @@ func aiFail(c *gin.Context, err error) {
 	}
 	response.Fail(c, err)
 }
+
+// Keep result strict for clients which only accept reply and operations.
+// The summary is stored together with the plan but exposed as optional metadata.
+type aiTurnView struct {
+	store.Turn
+	Summary string `json:"reasoningSummary,omitempty"`
+}
+
+func viewTurn(v store.Turn) aiTurnView {
+	out := aiTurnView{Turn: v}
+	if !bytes.Contains(v.Payload, []byte(`"reasoningSummary":`)) {
+		return out
+	}
+	var plan ai.EditPlan
+	if json.Unmarshal(v.Payload, &plan) == nil && plan.Operations != nil && plan.ReasoningSummary != "" {
+		out.Summary = plan.ReasoningSummary
+		plan.ReasoningSummary = ""
+		out.Payload, _ = json.Marshal(plan)
+	}
+	return out
+}
+
 func aiBad(c *gin.Context)       { response.Fail(c, apperr.New(apperr.CodeBadRequest, "")) }
 func aiOK(c *gin.Context, v any) { c.Header("Cache-Control", "no-store"); response.OK(c, v) }
 func (h *AISessionHandler) Create(c *gin.Context) {
@@ -184,7 +207,11 @@ func (h *AISessionHandler) Detail(admin bool) gin.HandlerFunc {
 			_, _, e = h.canvas(ctx, session)
 			canEdit = e == nil
 		}
-		aiOK(c, gin.H{"session": session, "messages": history, "canContinue": !admin && canEdit})
+		messages := make([]aiTurnView, 0, len(history))
+		for _, turn := range history {
+			messages = append(messages, viewTurn(turn))
+		}
+		aiOK(c, gin.H{"session": session, "messages": messages, "canContinue": !admin && canEdit})
 	}
 }
 func (h *AISessionHandler) Delete(c *gin.Context) {
@@ -361,7 +388,7 @@ func (h *AISessionHandler) Send(c *gin.Context) {
 			aiFail(c, store.ErrConflict)
 			return
 		}
-		aiOK(c, old)
+		aiOK(c, viewTurn(old))
 		return
 	}
 	if !errors.Is(e, sql.ErrNoRows) {
@@ -422,7 +449,7 @@ func (h *AISessionHandler) Send(c *gin.Context) {
 		return
 	}
 	if !fresh {
-		aiOK(c, turn)
+		aiOK(c, viewTurn(turn))
 		return
 	}
 	ctx, stop := context.WithTimeout(ctx, 110*time.Second)
@@ -513,7 +540,7 @@ func (h *AISessionHandler) Send(c *gin.Context) {
 		aiFail(c, e)
 		return
 	}
-	aiOK(c, turn)
+	aiOK(c, viewTurn(turn))
 }
 
 func (h *AISessionHandler) Resolve(c *gin.Context) {
@@ -542,7 +569,7 @@ func (h *AISessionHandler) Resolve(c *gin.Context) {
 		aiFail(c, e)
 		return
 	}
-	aiOK(c, v)
+	aiOK(c, viewTurn(v))
 }
 
 func (h *AISessionHandler) Archive(ctx context.Context, owner int64, in ai.GenerateInput, root *ai.Node) {
