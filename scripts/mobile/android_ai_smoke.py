@@ -1,6 +1,7 @@
 """Supplemental black-box AI UI check on the clean, offline Android smoke AVD."""
 
 from dataclasses import dataclass
+import math
 import os
 import re
 import subprocess
@@ -15,8 +16,13 @@ BASE = "https://127.0.0.1:1/v1"
 SAVED_BASE = BASE + "/chat/completions"
 MODEL = "wmind-smoke-model"
 PLACEHOLDER_KEY = "wmind-smoke-fake-key"
-TEXT_A = "native%swrap%sregression%s" * 12
-TEXT_B = "another%sline%sfor%sclamp%s" * 14
+DRAFT_PARTS = (
+    ("single", "native"),
+    ("grown", " wrap regression on small screens"),
+    ("capped", " another line for clamp brings plenty of text into the small box and keeps the send button visible"),
+    ("continued", " the final words still fit in this draft"),
+)
+COMPOSER_IDS = ("ai-chat-input", "ai-chat-mode", "ai-chat-send")
 
 
 @dataclass(frozen=True)
@@ -42,17 +48,73 @@ def input_box(xml):
     return InputBox(bottom - top, node.get("text", ""))
 
 
-def measure(predicate):
+def composer_limits(density_output, font_scale):
+    densities = re.findall(r"(?im)^(?:Physical|Override) density: (\d+)\s*$", density_output)
+    density = int(densities[-1]) / 160 if densities else 0
+    scale = 1 if font_scale == "null" else float(font_scale)
+    if not density or not math.isfinite(scale) or scale <= 0:
+        raise RuntimeError("Could not read native portrait density/font scale")
+    line = math.ceil(22 * max(1, scale))
+    return round(max(44, line + 16) * density), round((4 * line + 16) * density)
+
+
+def same_composer_row(xml):
+    try:
+        composer, mode, send = [view_bounds(xml, control) for control in COMPOSER_IDS]
+    except RuntimeError:
+        return False
+    x, top, right, bottom = composer
+    return (mode[2] <= x and right <= send[0]
+            and top <= (mode[1] + mode[3]) / 2 <= bottom
+            and top <= (send[1] + send[3]) / 2 <= bottom)
+
+
+def record_composer(stage, xml, expected):
+    # Store only the three synthetic composer nodes, never the full device UI
+    # tree or settings fields. Copy the text only if it exactly matches our seed.
+    tree = ElementTree.Element("composer", stage=stage, expected_length=str(len(expected)))
+    field = input_box(xml)
+    if field:
+        tail = expected[-24:]
+        matches = field.text == expected
+        tree.attrib.update(height=str(field.height), actual_length=str(len(field.text)),
+                           exact_text=str(matches), same_row=str(same_composer_row(xml)), expected_tail=tail,
+                           tail_matches=str(bool(tail) and field.text.endswith(tail)))
+    for control in COMPOSER_IDS:
+        node = node_for(xml, control)
+        if node is not None:
+            attrs = {k: node.get(k, "") for k in ("package", "resource-id", "class", "bounds", "enabled", "focused")}
+            if control == "ai-chat-input" and field and field.text == expected:
+                attrs["text"] = field.text
+            ElementTree.SubElement(tree, "node", attrs)
+    ElementTree.ElementTree(tree).write(OUT / f"ai-composer-{stage}.xml", encoding="utf-8")
+    print("AI native composer", stage, tree.attrib, flush=True)
+
+
+def observe_composer(stage, expected, height_ok, *, focused=True):
     deadline = time.monotonic() + 12
+    last = None
+    latest_xml = "<hierarchy />"
     while time.monotonic() < deadline:
         try:
-            result = input_box(xml_dump())
-            if result and predicate(result):
-                return result
-        except ElementTree.ParseError:
-            pass
+            xml = xml_dump()
+            field = input_box(xml)
+            latest_xml = xml
+            node = node_for(xml, "ai-chat-input")
+            valid = (field is not None and field.text == expected and height_ok(field.height)
+                     and same_composer_row(xml) and (not focused or node.get("focused") == "true"))
+            if valid:
+                if last == field:  # Two native layouts, not the first intermediate reflow.
+                    record_composer(stage, xml, expected)
+                    return field
+                last = field
+            else:
+                last = None
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            last = None
         time.sleep(0.25)
-    raise RuntimeError("AI input did not reach the expected layout/text state")
+    record_composer(stage + "-failed", latest_xml, expected)
+    raise RuntimeError(f"AI composer {stage}: native text, stable height or aligned controls did not match")
 
 
 def hide_keyboard():
@@ -188,19 +250,33 @@ def exercise(pid):
 
     tap(pid, "#ai-chat-input")
     wait_keyboard(True)
-    initial = measure(lambda field: field.height > 0)
-    shell("input", "text", TEXT_A)
-    grown = measure(lambda field: field.height >= initial.height + 24 and "regression" in field.text)
-    shell("input", "text", TEXT_B)
-    measure(lambda field: abs(field.height - grown.height) <= 3 and "clamp" in field.text)
+    low, cap = composer_limits(shell("wm", "density"), shell("settings", "get", "system", "font_scale"))
+    size = {}
+    draft = ""
+    for stage, part in DRAFT_PARTS:
+        # Short, distinct appends: no 300-character interleaved key burst; every
+        # real native draft must exactly match before we send more keys.
+        shell("input", "text", part.replace(" ", "%s"))
+        draft += part
+        if stage == "single":
+            height_ok = lambda height: abs(height - low) <= 3
+        elif stage == "grown":
+            height_ok = lambda height: size["single"] + 24 <= height < cap - 3
+        else:
+            height_ok = lambda height: abs(height - cap) <= 3
+        size[stage] = observe_composer(stage, draft, height_ok).height
+        wait_keyboard(True)
+        if stage in ("single", "grown", "continued"):
+            screenshot("13-zh-ai-keyboard-" + stage)
+    if abs(size["capped"] - size["continued"]) > 3:
+        raise RuntimeError("AI native composer changed height after its cap")
     wait_for(pid, "#ai-chat-send", "#ai-chat-mode")
-    screenshot("13-zh-ai-keyboard-multiline")
     hide_keyboard()
     wait_keyboard(False)
     wait_for(pid, "#ai-chat-send", "#ai-chat-input")
     tap(pid, "#ai-chat-send")
     wait_for(pid, "没有完成请求", "#ai-chat-send")
-    measure(lambda field: "regression" in field.text and "clamp" in field.text)
+    observe_composer("offline-draft", draft, lambda height: height >= size["continued"] - 3, focused=False)
     screenshot("14-zh-ai-offline-error-draft-retained")
     tap(pid, "#panel-close")
     tap(pid, "#editor-back", "#editor-ai")

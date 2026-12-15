@@ -1,5 +1,7 @@
 """Tests for the XML and environment guards in the auxiliary AVD check."""
 import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +17,31 @@ class AIAndroidSmokeTests(unittest.TestCase):
         </hierarchy>'''
         self.assertEqual(smoke.input_box(xml), smoke.InputBox(90, "native wrap regression"))
         self.assertIsNone(smoke.input_box(xml.replace('[111,100][350,190]', '')))
+
+    def test_portrait_limits_use_native_override_density_and_font_scale(self):
+        density = "Physical density: 420\nOverride density: 500"
+        self.assertEqual(smoke.composer_limits(density, "null"), (138, 325))
+        self.assertEqual(smoke.composer_limits(density, "1.25"), (138, 400))
+        with self.assertRaisesRegex(RuntimeError, "density"):
+            smoke.composer_limits("", "1")
+
+    def test_composer_controls_share_one_row_and_raw_synthetic_tree_is_filtered(self):
+        xml = '''<hierarchy>
+         <node package="app.wmind.mobile" resource-id="ai-chat-input"
+          text="unexpected sensitive text" bounds="[150,390][850,520]" focused="true"/>
+         <node package="app.wmind.mobile" resource-id="ai-chat-mode" bounds="[0,450][120,520]"/>
+         <node package="app.wmind.mobile" resource-id="ai-chat-send" bounds="[870,450][1000,520]"/>
+         <node package="keyboard" text="foreign suggestion" bounds="[10,520][990,1000]"/>
+        </hierarchy>'''
+        self.assertTrue(smoke.same_composer_row(xml))
+        self.assertFalse(smoke.same_composer_row(xml.replace('[870,450][1000,520]', '[870,550][1000,620]')))
+        with tempfile.TemporaryDirectory() as directory, patch.object(smoke, "OUT", Path(directory)):
+            smoke.record_composer("fixture", xml, "native")
+            evidence = (Path(directory) / "ai-composer-fixture.xml").read_text()
+        self.assertIn('exact_text="False"', evidence)
+        self.assertIn('actual_length="25"', evidence)
+        self.assertNotIn("sensitive", evidence)
+        self.assertNotIn("suggestion", evidence)
 
     @patch("android_ai_smoke.xml_dump")
     @patch("android_ai_smoke.shell")

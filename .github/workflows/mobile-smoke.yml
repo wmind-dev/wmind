@@ -122,6 +122,7 @@ jobs:
           name: android-smoke-${{ github.run_attempt }}
           path: |
             dist/android-smoke/*.png
+            dist/android-smoke/ai-composer-*.xml
             dist/android-smoke/diagnostics.txt
             dist/android-smoke/emulator-diagnostics.txt
             dist/android-smoke/emulator-preflight-diagnostics.txt

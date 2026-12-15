@@ -23,3 +23,5 @@ Android 1.3.7 右侧胶囊看似折射，但实际只读取固定的卡片色和
 边缘映射、模糊和折射只能针对画面中允许投影的底色与文字，而不会复制缩略图内容；布景与处理边界永远独立于文字操作。包使用 npm 完整性锁；Android 2.2.1 的源码提交 9667477ef0a1d8804c1484d4ea122c1bfda12ab1 npm 发布包无预编译 JNI/AAR/JAR、无 preinstall/install/postinstall，源码准备脚本只用于上游开发与打包，不从 Git 安装；Gradle 依赖已存在的 React Android。上游 Apache-2.0 与 MIT shader 许可随应用保留；更新前须重新检查命名捕获、自动平台路径和许可证。
 
 设备验收：Android 35 AVD 以离线高对比卡片截图，固定胶囊几何测 `compare_glass.mjs` ROI 随滑动是否有变化，用 `EXPO_PUBLIC_LIBRARY_GLASS=0` 对照静态控件并观察 FAB、前后台、转屏、深浅主题和掉帧；ARM64、ARMv7 用正式 Gradle ABI 任务验证原生构建，iOS 26 验证实际系统玻璃。TypeScript、Metro、Expo 自动链接不能替代设备截图或 GPU 帧时。
+
+离线设备测试补充：AI 输入框的单行、自然换行变高、到达四行上限、到达上限后仍可输入分开，以两次稳定的原生控件高度和准确文本同时验证；不能把中间布局的首次增长等作上限。仅收集三个合成输入区控件的原始边界、焦点和已知测试文本，不保留整棵界面树或设置输入。
