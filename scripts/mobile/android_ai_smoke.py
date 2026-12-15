@@ -307,8 +307,8 @@ def configure(pid):
 def exercise(pid):
     tap(pid, "#home-open-0", "#home-new")
     tap(pid, "#editor-ai", "#editor-back")
-    wait_for(pid, "#ai-chat-input", "#ai-chat-mode", "#ai-chat-menu",
-             absent=("发送范围", "服务器会话保存历史", "#ai-chat-history"))
+    wait_for(pid, "#ai-chat-page", "#ai-chat-back", "#ai-chat-input", "#ai-chat-mode", "#ai-chat-menu",
+             absent=("发送范围", "#panel-close", "#editor-back", "#ai-chat-history"))
     tap(pid, "#ai-chat-menu")
     wait_for(pid, "#ai-chat-device", "发送范围")
     tap(pid, "#ai-chat-menu")
@@ -347,7 +347,7 @@ def exercise(pid):
     wait_for(pid, "没有完成请求", "#ai-chat-send")
     observe_composer("offline-draft", draft, lambda height: height >= size["continued"] - 3, focused=False)
     screenshot("14-zh-ai-offline-error-draft-retained")
-    tap(pid, "#panel-close")
+    tap(pid, "#ai-chat-back")
     tap(pid, "#editor-back", "#editor-ai")
     wait_for(pid, "#home-open-0", "#home-new", absent=("#ai-chat-input",))
 

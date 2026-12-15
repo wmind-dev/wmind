@@ -97,3 +97,24 @@ test('assistant uses native text editing; no dedicated audio capture or permissi
   assert.doesNotMatch(manifest, /RECORD_AUDIO|NSMicrophoneUsageDescription|NSSpeechRecognitionUsageDescription/);
   assert.equal(existsSync('modules/wmind-dictation/expo-module.config.json'), false);
 });
+
+import { replayQuestion } from '../src/ai/replayQuestion';
+
+test('edit and re-ask copy user text, not operation IDs, replies or mutation permissions', () => {
+  const original = Object.freeze({ id: 'old-id', content: 'Rename the root', role: 'user' as const, allowEdits: true });
+  const ready = { locked: false, readOnly: false, draft: '' };
+  assert.deepEqual(replayQuestion(original, ready), { prompt: original.content, allowEdits: false });
+  assert.equal(replayQuestion({ ...original, role: 'assistant' }, ready), undefined);
+  for (const patch of [{ locked: true }, { readOnly: true }, { draft: 'unsent' }])
+    assert.equal(replayQuestion(original, { ...ready, ...patch }), undefined);
+  assert.equal(original.allowEdits, true);
+});
+
+test('full page chat retains the editor and keeps pending, message and summary controls distinct', () => {
+  const chat = readFileSync('src/ai/Assistant.tsx', 'utf8');
+  const editor = readFileSync('src/Editor.tsx', 'utf8');
+  assert.doesNotMatch(chat, /<Panel|<Modal/);
+  assert.match(editor, /const hideEditor = !!exportPreview \|\| assistant/);
+  for (const id of ['ai-chat-page', 'ai-chat-back', 'ai-chat-outgoing', 'ai-chat-reask-', 'ai-chat-edit-', 'ai-chat-summary-'])
+    assert.ok(chat.includes(id));
+});

@@ -168,13 +168,14 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     if (reorder) dispatch(moveTopicsCommand([topic.id],found.parent!.id,found.index+by));
     openInsert(null);
   }
+  const hideEditor = !!exportPreview || assistant;
   const sheetName = flow ? t.flow : bubble ? t.bubble : t[sheet.structure];
 
   return <View style={{ flex: 1 }}>
     {/* Keep editor state mounted, but not its native descendants in the visible hierarchy. */}
-    <View collapsable={false} style={{ flex: 1, display: exportPreview ? 'none' : 'flex' }}
-      accessibilityElementsHidden={!!exportPreview}
-      importantForAccessibility={exportPreview ? 'no-hide-descendants' : 'auto'} pointerEvents={exportPreview ? 'none' : 'auto'}>
+    <View collapsable={false} style={{ flex: 1, display: hideEditor ? 'none' : 'flex' }}
+      accessibilityElementsHidden={hideEditor}
+      importantForAccessibility={hideEditor ? 'no-hide-descendants' : 'auto'} pointerEvents={hideEditor ? 'none' : 'auto'}>
     {!reading && <View style={[s.glass, material, s.row, styles.top, { borderRadius: 20, marginHorizontal: 8, marginBottom: 5 }]}>
       <EditorMaterial radius={20} />
       <Button testID="editor-back" label={t.back} icon="chevron-left" action={back} />
@@ -251,7 +252,6 @@ export function Editor({ session, back }: { session: Session; back: () => void }
     </ScrollView>}
     {history === 'local' && <LocalHistory session={session} close={() => showHistory(null)} cloud={() => showHistory('cloud')} />}
     {history === 'cloud' && <MapHistory session={session} close={() => showHistory(null)} />}
-    {assistant && <Assistant session={session} close={() => showAssistant(false)} />}
     {insert && <InsertPanel session={session} topics={editable ? selectedTopics : []} initial={insert}
       readOnly={reading} jump={jump} close={() => openInsert(null)} actions={<Wrap>
         <Chip label={t.select} icon="check-square" onPress={() => {openInsert(null); setMulti(true);}} />
@@ -332,6 +332,7 @@ export function Editor({ session, back }: { session: Session; back: () => void }
       {outline.length > shown && <Pressable onPress={() => setShown(v => v + 100)} style={styles.chip}><Text style={s.body}>{t.more}</Text></Pressable>}
     </Panel>}
     </View>
+    {assistant && <Assistant session={session} close={() => showAssistant(false)} />}
     {exportPreview && <ExportPreview {...exportPreview} />}
   </View>;
 }
