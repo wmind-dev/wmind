@@ -86,5 +86,26 @@ done
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb install --no-streaming mobile/android/app/build/outputs/apk/release/app-release.apk
-python3 -B scripts/mobile/android_smoke.py
+smoke_status=0
+python3 -B scripts/mobile/android_smoke.py || smoke_status=$?
+if (( smoke_status != 0 )); then
+  # Independently gather the editor AI diagnostic if the earlier reopen
+  # checkpoint proved a synthetic map exists. Never clear or reseed its data
+  # and never convert the original failed main smoke into success.
+  if [[ -s dist/android-smoke/reopen-editor.png ]] &&
+     [[ "$(timeout 8 adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] &&
+     [[ "$(timeout 8 adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] &&
+     [[ "$(timeout 8 adb shell settings get global wifi_on | tr -d '\r')" == 0 ]] &&
+     timeout 8 adb shell am force-stop app.wmind.mobile &&
+     timeout 20 adb shell am start -W -n app.wmind.mobile/.MainActivity; then
+    echo 'Independent offline AI diagnostic; main Android smoke remains failed.'
+    echo 'Independent offline AI diagnostic after the main Android smoke failed.' >> dist/android-smoke/diagnostics.txt
+    if python3 -B scripts/mobile/android_ai_smoke.py; then
+      echo 'Independent offline AI diagnostic passed.' >> dist/android-smoke/diagnostics.txt
+    else
+      echo 'Independent offline AI diagnostic separately failed.' >> dist/android-smoke/diagnostics.txt
+    fi
+  fi
+  exit "$smoke_status"
+fi
 python3 -B scripts/mobile/android_ai_smoke.py

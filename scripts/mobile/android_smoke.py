@@ -364,15 +364,45 @@ def check_header_geometry(pid, *, quick):
     return toolbar
 
 
+def wait_compact_input(pid, value=None):
+    deadline = time.monotonic() + 16
+    focused = keyboard = valid_text = False
+    while time.monotonic() < deadline:
+        if shell(f"pidof {APP} || true") != pid:
+            raise RuntimeError("App restarted while opening the compact search")
+        try:
+            snapshot = ElementTree.fromstring(xml_dump())
+            box = next((node for node in snapshot.iter("node")
+                        if node.get("package") == APP and
+                        node.get("resource-id", "").rsplit("/", 1)[-1] == "home-search-compact-input"), None)
+            focused = box is not None and box.get("focused") == "true" and box.get("enabled") == "true"
+            valid_text = box is not None and (value is None or box.get("text") == value)
+            if focused:
+                keyboard = "mInputShown=true" in shell("dumpsys input_method | grep -F mInputShown= || true")
+                if keyboard and valid_text:
+                    print("Compact search native focus/IME verified", flush=True)
+                    return
+        except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(0.25)
+    raise RuntimeError(f"Compact search did not reach expected focus/IME/text: focused={focused}, "
+                       f"keyboard={keyboard}, value_matches={valid_text}")
+
+
 def compact_search(pid):
     tap(pid, "#home-search-quick", "#home-fab")
     wait_for(pid, "#home-search-compact-input", "#home-search-compact-scope", "#home-search-compact-close")
-    # No tap into TextInput: native input must already be focused by opening the pill.
+    # No tap into TextInput: opening the pill must focus it and show the real
+    # keyboard, even if the headless emulator is slow to finish the animation.
+    wait_compact_input(pid)
+    screenshot("11a-compact-search-autofocus")
     shell("input", "text", CHILD)
+    wait_compact_input(pid, CHILD)
     wait_for(pid, "搜索结果 (0)", "#home-search-compact-input")
     tap(pid, "#home-search-compact-scope")
     tap(pid, "#home-search-scope-content", "#home-search-scope-name")
-    wait_for(pid, "搜索结果 (1)", "#home-open-0", "#home-search-compact-input")
+    wait_for(pid, "搜索结果 (1)", "#home-open-0", "#home-search-compact-input", absent=("#home-search",))
+    wait_compact_input(pid, CHILD)
     screenshot("11a-scrolled-content-query")
     tap(pid, "#home-search-compact-clear")
     wait_for(pid, "最近导图 (13)")

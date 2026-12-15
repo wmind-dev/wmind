@@ -145,6 +145,34 @@ class AndroidSmokeTests(unittest.TestCase):
             smoke.restore_library_top("44", max_swipes=3)
         self.assertEqual(sum(c.args[:2] == ("input", "swipe") for c in shell.call_args_list), 3)
 
+    @patch("android_smoke.time.sleep")
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.shell")
+    def test_search_does_not_type_before_native_focus_and_ime(self, shell, xml, _sleep):
+        resource = smoke.APP + ":id/home-search-compact-input"
+        field = screen("搜索", resource=resource)
+        focused = field.replace('enabled="true"', 'enabled="true" focused="true"')
+        query = focused.replace("搜索", smoke.CHILD)
+        xml.side_effect = [field, focused, focused, query]
+        shell.side_effect = ["44", "44", "mInputShown=false", "44", "mInputShown=true",
+                             "44", "mInputShown=true"]
+        smoke.wait_compact_input("44")
+        self.assertEqual(xml.call_count, 3)
+        smoke.wait_compact_input("44", smoke.CHILD)
+        self.assertEqual(xml.call_count, 4)
+        self.assertFalse(any(c.args[0] == "input" for c in shell.call_args_list))
+
+    @patch("android_smoke.time.sleep")
+    @patch("android_smoke.time.monotonic", side_effect=[0, 1, 20])
+    @patch("android_smoke.xml_dump")
+    @patch("android_smoke.shell")
+    def test_search_does_not_fake_a_missing_focus_with_a_tap(self, shell, xml, _time, _sleep):
+        xml.return_value = screen("搜索", resource="home-search-compact-input")
+        shell.return_value = "44"
+        with self.assertRaisesRegex(RuntimeError, "focused=False"):
+            smoke.wait_compact_input("44")
+        shell.assert_called_once_with(f"pidof {smoke.APP} || true")
+
     def test_bounds_and_package_scope(self):
         self.assertEqual(smoke.labels(screen("新建导图", package="other")), [])
         self.assertEqual(smoke.labels(screen("完成", enabled="false")), [])
@@ -183,20 +211,23 @@ class AndroidSmokeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "height/center"):
             smoke.check_header_geometry("44", quick=True)
 
+    @patch("android_smoke.wait_compact_input")
     @patch("android_smoke.screenshot")
     @patch("android_smoke.wait_for")
     @patch("android_smoke.tap")
     @patch("android_smoke.shell")
-    def test_compact_search_types_without_tapping_input_and_filters_both_fields(self, shell, tap, wait, screenshot):
+    def test_compact_search_types_without_tapping_input_and_filters_both_fields(self, shell, tap, wait, screenshot, focused):
         smoke.compact_search("44")
         shell.assert_called_once_with("input", "text", smoke.CHILD)
         wait.assert_any_call("44", "搜索结果 (0)", "#home-search-compact-input")
-        wait.assert_any_call("44", "搜索结果 (1)", "#home-open-0", "#home-search-compact-input")
+        wait.assert_any_call("44", "搜索结果 (1)", "#home-open-0", "#home-search-compact-input", absent=("#home-search",))
+        self.assertEqual([call.args for call in focused.call_args_list], [("44",), ("44", smoke.CHILD), ("44", smoke.CHILD)])
         tap.assert_any_call("44", "#home-search-scope-content", "#home-search-scope-name")
         tap.assert_any_call("44", "#home-search-compact-clear")
         tap.assert_any_call("44", "#home-search-compact-close")
         self.assertNotIn(("44", "#home-search-compact-input"), [args.args for args in tap.call_args_list])
-        screenshot.assert_called_once_with("11a-scrolled-content-query")
+        self.assertEqual([call.args[0] for call in screenshot.call_args_list],
+                         ["11a-compact-search-autofocus", "11a-scrolled-content-query"])
 
     @patch("android_smoke.screenshot")
     @patch("android_smoke.shell")
@@ -550,6 +581,45 @@ printf '%s\\n' "$*" >> "$RUNNER_TEMP/sleeps"
                         self.assertIn("https://plugins.gradle.org/m2/", probe)
                 else:
                     self.assertFalse((root / "curl-calls").exists())
+
+    def test_independent_ai_diagnostic_never_masks_the_main_smoke_failure(self):
+        script = Path("scripts/mobile/run_smoke_avd.sh").read_text()
+        tail = "set -euo pipefail\nsmoke_status=0" + script.split("\nsmoke_status=0", 1)[1]
+        for main_status, ai_status, offline, expected, calls in (
+            (0, 0, "1", 0, True),
+            (0, 9, "1", 9, True),
+            (7, 0, "1", 7, True),
+            (7, 9, "1", 7, True),
+            (7, 0, "0", 7, False),
+        ):
+            with self.subTest(main=main_status, ai=ai_status, offline=offline), tempfile.TemporaryDirectory() as out:
+                root = Path(out)
+                (root / "dist/android-smoke").mkdir(parents=True)
+                (root / "dist/android-smoke/reopen-editor.png").write_bytes(b"synthetic")
+                for name, source in {
+                    "python3": """#!/bin/bash
+printf '%s\\n' "$*" >> Python.calls
+if [[ "$*" == *android_ai_smoke.py ]]; then exit "$AI_STATUS"; fi
+exit "$MAIN_STATUS"
+""",
+                    "adb": """#!/bin/bash
+case "$*" in
+  *ro.kernel.qemu) printf '1\\n';;
+  *airplane_mode_on) printf '%s\\n' "$OFFLINE";;
+  *wifi_on) printf '0\\n';;
+esac
+""",
+                }.items():
+                    file = root / name
+                    file.write_text(source)
+                    file.chmod(0o755)
+                run = subprocess.run(["bash", "-c", tail], cwd=root, capture_output=True, text=True,
+                                     env={"PATH": out + ":/usr/bin:/bin", "OFFLINE": offline,
+                                          "MAIN_STATUS": str(main_status), "AI_STATUS": str(ai_status)})
+                self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
+                argv = (root / "Python.calls").read_text()
+                self.assertIn("scripts/mobile/android_smoke.py", argv)
+                self.assertEqual("scripts/mobile/android_ai_smoke.py" in argv, calls)
 
     def test_dedicated_workflow_has_no_release_or_signing_access(self):
         workflow = Path(".github/workflows/mobile-smoke.yml").read_text()
