@@ -6,6 +6,7 @@ import { androidMaterial } from '../src/libraryGlassPolicy';
 test('Android lens uses pure refraction, while legacy and soft edge retain blur', () => {
   const source = readFileSync('src/LibraryGlass.tsx', 'utf8');
   assert.match(source, /<namedSource\.AndroidGlassView[^>]*blurRadius=\{0\}/);
+  assert.ok(source.includes("tintColor={colors.card + (colors.dark ? 'a8' : '58')}"));
   assert.ok(source.includes('<LibraryBackdrop mode="blur"'));
   assert.ok(readFileSync('src/LibraryHeader.tsx', 'utf8').includes('<LibraryBackdrop mode="header"'));
 });

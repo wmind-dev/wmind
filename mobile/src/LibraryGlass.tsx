@@ -51,7 +51,8 @@ export function LibrarySurface({ children, style, radius = 24, signal, testID }:
         <namedSource.AndroidGlassView style={StyleSheet.absoluteFill} backdropSource={name}
           blurRadius={0}
           cornerRadius={radius} cornerCurve="circular" theme={colors.dark ? 'dark' : 'light'}
-          glassEffectStyle="regular" tintColor={colors.card + '58'} fallbackColor={colors.card} />
+          glassEffectStyle="regular" tintColor={colors.card + (colors.dark ? 'a8' : '58')}
+          fallbackColor={colors.card} />
       </> : platform === 'blur' ? <>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.page }]} />
         <LibraryBackdrop mode="blur" signal={signal} />
