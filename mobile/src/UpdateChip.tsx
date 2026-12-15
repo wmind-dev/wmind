@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { supportedCpuArchitectures } from 'expo-device';
 import { nativeApplicationVersion } from 'expo-application';
 import Feather from '@expo/vector-icons/Feather';
 import { AISettings } from './ai/AISettings';
 import { BrandingLoader } from './BrandingLoader';
-import { BrandButton, Button, Panel, useUI, type Icon } from './ui';
+import { BrandButton, Button, GlassAlert, useUI, type Icon } from './ui';
 import { strings } from './strings';
 import { languageOptions } from './appearance';
 import { updateChecker, type Update } from './updates';
@@ -16,7 +16,7 @@ const version = nativeApplicationVersion;
 const check = Platform.OS === 'android' && version ? updateChecker(version, fetch, Date.now, 8500, supportedCpuArchitectures) : null;
 
 // Keep checks alive while editing. The settings sheet, unlike the check, is scoped to the library.
-export function useUpdateChip() {
+export function useAppUpdate() {
   const [update, show] = useState<Update | null>(null);
   useEffect(() => {
     if (!check) return;
@@ -31,7 +31,7 @@ export function useUpdateChip() {
     const state = AppState.addEventListener('change', status => { if (status === 'active') refresh(); });
     return () => { mounted = false; clearInterval(timer); state.remove(); };
   }, []);
-  return <Settings update={update} show={show} />;
+  return { update, show };
 }
 
 function Row({ icon, title, detail, action, testID, expanded }: {
@@ -50,16 +50,66 @@ function Row({ icon, title, detail, action, testID, expanded }: {
   </Pressable>;
 }
 
-function Settings({ update, show }: { update: Update | null; show: (next: Update | null) => void }) {
+export function SettingsButton({ update, open }: { update: Update | null; open: () => void }) {
+  const { lang, colors } = useUI();
+  const t = strings[lang];
+  return <View>
+    <Button testID="settings" label={update ? t.settings + ' · ' + t.available + ' ' + update.version : t.settings}
+      icon="settings" action={open} />
+    {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
+      top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
+  </View>;
+}
+
+function SettingsPage({ title, back, backLabel, testID, children }: {
+  title: string; back: () => void; backLabel: string; testID: string; children: ReactNode;
+}) {
+  const { s } = useUI();
+  return <View testID={testID} style={s.page} onAccessibilityEscape={back}>
+    <View style={[s.row, { padding: 8, gap: 6, width: '100%', maxWidth: 680, alignSelf: 'center' }]}>
+      <Button testID={testID + '-back'} icon="chevron-left" label={backLabel} action={back} />
+      <Text accessibilityRole="header" style={[s.h2, { flex: 1 }]}>{title}</Text>
+    </View>
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ alignSelf: 'center', width: '100%', maxWidth: 680, padding: 16, gap: 10 }}>
+      {children}
+    </ScrollView>
+  </View>;
+}
+
+export function AboutScreen({ back }: { back: () => void }) {
+  const { s, lang, colors } = useUI();
+  const t = strings[lang];
+  const links = [
+    { id: 'github', label: t.projectLink, url: 'https://github.com/getwmind/wmind', icon: 'github' },
+    { id: 'website', label: t.siteLink, url: 'https://getwmind.github.io/', icon: 'globe' },
+  ] as const;
+  return <SettingsPage title={t.about} back={back} backLabel={t.aboutBack} testID="about-page">
+    <View style={[s.card, { gap: 10, alignItems: 'center' }]}>
+      <Image accessible={false} source={require('../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 20 }} />
+      <Text style={s.body} testID="about-version">{t.installed} · {version ? 'Wmind ' + version : '—'}</Text>
+      <Text style={[s.small, { textAlign: 'center' }]}>{t.aboutText}</Text>
+    </View>
+    {links.map(link => <Pressable key={link.id} testID={'about-' + link.id} accessibilityRole="link"
+      accessibilityLabel={link.label} onPress={() => void Linking.openURL(link.url).catch(() => GlassAlert.toast(t.linkFailed))}
+      style={({ pressed }) => [s.row, s.card, { minHeight: 52, gap: 10, backgroundColor: pressed ? colors.pressed : colors.card }]}>
+      <Feather name={link.icon} color={colors.accent} size={20} />
+      <Text style={[s.body, { flex: 1 }]}>{link.label}</Text>
+      <Feather name="external-link" color={colors.dim} size={17} />
+    </Pressable>)}
+  </SettingsPage>;
+}
+
+export function SettingsScreen({ update, show, back, about }: {
+  update: Update | null; show: (next: Update | null) => void; back: () => void; about: () => void;
+}) {
   const { lang, mode, setMode, colors, s } = useUI();
   const [language, showLanguage] = useState(false);
+  const [ai, showAI] = useState(false);
   const t = strings[lang];
-  const [page, navigate] = useState<'closed' | 'settings' | 'dismissing' | 'ai'>('closed');
-  const aiQueued = useRef(false);
-  const [expanded, expand] = useState(false);
+  const [expanded, expand] = useState(!!update);
   const ready = useMemo(() => expanded && updaterReady(), [expanded]);
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'failed'>('idle');
-  const close = () => { showLanguage(false); expand(false); navigate('closed'); };
   const changed = update ? t.available + ' ' + update.version : '';
   async function manual() {
     if (!check || status === 'checking') return;
@@ -71,17 +121,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
     } catch { setStatus('failed'); }
   }
 
-  return <View>
-    <Button testID="settings" label={changed ? t.settings + ' · ' + changed : t.settings} icon="settings"
-      action={() => { showLanguage(false); expand(!!update); navigate('settings'); }} />
-    {update && <View pointerEvents="none" testID="settings-update-dot" style={{ position: 'absolute', right: 5,
-      top: 5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#f02b32', borderColor: colors.card, borderWidth: 1 }} />}
-    {(page === 'settings' || page === 'dismissing') && <Panel compact title={t.settings} close={close}
-      visible={page === 'settings'} canClose={() => !aiQueued.current} onDismiss={() => {
-        if (!aiQueued.current) return;
-        aiQueued.current = false;
-        navigate('ai');
-      }}>
+  return <SettingsPage title={t.settings} back={back} backLabel={t.back} testID="settings-page">
       <Row testID="language-settings" title={t.language} icon="globe" detail={t[mode]} expanded={language}
         action={() => { showLanguage(!language); expand(false); }} />
       {language && <View style={[s.card, { gap: 6 }]}>
@@ -95,7 +135,7 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
         </Pressable>)}
       </View>}
       <Row testID="settings-ai" title={t.aiSettings} icon="zap"
-        action={() => { if (!aiQueued.current) { aiQueued.current = true; navigate('dismissing'); } }} />
+        action={() => showAI(true)} />
       <Row testID="settings-update" title={t.software} icon="download-cloud" detail={changed}
         expanded={expanded} action={() => { showLanguage(false); expand(!expanded); }} />
       {expanded && <View style={[s.card, { gap: 12 }]}>
@@ -113,9 +153,9 @@ function Settings({ update, show }: { update: Update | null; show: (next: Update
         {!update && status === 'current' && <Text accessibilityLiveRegion="polite" style={s.body}>{t.current}</Text>}
         {update && <Release key={[update.url, update.digest, update.size].join(':')} update={update} ready={ready} />}
       </View>}
-    </Panel>}
-    {page === 'ai' && <AISettings close={close} />}
-  </View>;
+      <Row testID="settings-about" title={t.about} icon="info" action={about} />
+      {ai && <AISettings close={() => showAI(false)} />}
+  </SettingsPage>;
 }
 
 type Notice = 'failedDownload' | 'failedCheck' | 'invalidPackage' | 'cannotInstall' | 'installPermission' | 'resumeInstall';

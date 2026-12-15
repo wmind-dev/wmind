@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AccountButton, CloudProvider, SynchronizationButton } from './Cloud';
 import { LibraryScreen } from './Library';
-import { useUpdateChip } from './UpdateChip';
+import { AboutScreen, SettingsButton, SettingsScreen, useAppUpdate } from './UpdateChip';
 import { Editor } from './Editor';
 import { insertAndOpenCopy, openLibrary, type Session } from './library';
 import { loadFile, message, share } from './files';
@@ -22,7 +22,8 @@ import { libraryStep } from './diagnostics';
 function Workspace() {
   const { s, lang } = useUI();
   const t = strings[lang];
-  const update = useUpdateChip();
+  const updates = useAppUpdate();
+  const [page, setPage] = useState<'home' | 'settings' | 'about'>('home');
   const [library] = useState(() => libraryStep('db-open', () => openLibrary(openDatabaseSync('wmind.db'))));
   const [list, refresh] = useState(() => libraryStep('db-read', library.list));
   const [session, setSession] = useState<Session>();
@@ -35,6 +36,7 @@ function Workspace() {
   const switchTo = useCallback((next?: Session) => {
     current.current?.close();
     setSession(next);
+    setPage('home');
     current.current = next;
     if (!next) protect(() => refresh(library.list()));
   }, [library, protect]);
@@ -78,7 +80,11 @@ function Workspace() {
   }, [lang, t, library, protect, switchTo]);
 
   // Rebind language-dependent callbacks without reopening the initial file or closing the live store.
-  const onBack = useEffectEvent(back);
+  const onBack = useEffectEvent(() => {
+    if (page === 'about') { setPage('settings'); return true; }
+    if (page === 'settings') { setPage('home'); return true; }
+    return back();
+  });
   const onOpen = useEffectEvent(load);
   useEffect(() => {
     let live = true;
@@ -115,8 +121,10 @@ function Workspace() {
   return <CloudProvider library={library} refresh={() => refresh(library.list())}>
     <SafeAreaView style={s.page}>
       {session ? <Boundary area="editor" key={session.key} recover={back}><Editor session={session} back={back} /></Boundary>
-        : <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
-            update={update} list={list} load={() => void load()} preview={library.preview}
+        : <View style={s.page} pointerEvents={page === 'home' ? 'auto' : 'none'}
+          accessibilityElementsHidden={page !== 'home'} importantForAccessibility={page === 'home' ? 'auto' : 'no-hide-descendants'}>
+          <LibraryScreen account={<AccountButton />} sync={entry => <SynchronizationButton entry={entry} />}
+            update={<SettingsButton update={updates.update} open={() => setPage('settings')} />} list={list} load={() => void load()} preview={library.preview}
             create={create}
             open={open}
             rename={(entry, title) => protect(() => { library.rename(entry, title); refresh(library.list()); })}
@@ -127,7 +135,14 @@ function Workspace() {
               void share(doc, lang).catch(e => Alert.alert(t.exportFailed, message(e, lang)))
                 .finally(() => { loading.current = false; });
             })}
-            remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />}
+            remove={entry => protect(() => { library.remove(entry); refresh(library.list()); })} />
+        </View>}
+      {!session && page !== 'home' && <View style={{ position: 'absolute', inset: 0 }}>
+        <SafeAreaView style={s.page} edges={[]}>
+          {page === 'about' ? <AboutScreen back={() => setPage('settings')} />
+            : <SettingsScreen {...updates} back={() => setPage('home')} about={() => setPage('about')} />}
+        </SafeAreaView>
+      </View>}
       {busy && <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
         <View style={[s.glass, { padding: 22 }]}><BrandingLoader label={t[busy]} /></View>
       </View>}

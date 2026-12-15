@@ -234,7 +234,7 @@ def appearance(pid):
     tap(pid, "#settings")
     tap(pid, "#language-settings", "#settings-ai", "#settings-update")
     tap(pid, "#language-zh", "#language-system", "#language-en", "简体中文")
-    tap(pid, "#panel-close", "#language-settings", "简体中文", "AI 设置")
+    tap(pid, "#settings-page-back", "#language-settings", "简体中文", "AI 设置")
     home(pid, "03-zh-dark-narrow", "zh", dark=True)
     viewport(wide=True)
     home(pid, "04-zh-dark-wide", "zh", dark=True, wide=True)
@@ -244,13 +244,16 @@ def appearance(pid):
     home(pid, "06-zh-light-phone", "zh", dark=False)
 
 
-def signed_out_ai(pid):
+def signed_out_ai(pid, from_settings=False):
     # This clean offline AVD has no account. Do not enter a URL, request a model,
     # expose credentials or take screenshots of the authentication form.
     tap(pid, "#ai-mode-server", "#ai-mode-local", "选择 AI 服务")
     wait_for(pid, "连接自托管服务", "只连接你信任的 Wmind 服务器。")
     shell("input", "keyevent", "KEYCODE_BACK")
-    wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
+    if from_settings:
+        wait_for(pid, "#settings-page-back", "#settings-ai", absent=("连接自托管服务",))
+    else:
+        wait_for(pid, "#home-new", "#settings", absent=("连接自托管服务",))
 
 
 def settings(pid):
@@ -263,14 +266,15 @@ def settings(pid):
              absent=("#update-unavailable", "此构建不支持应用内安装", "#update-install"))
     screenshot("06a-zh-settings")
     tap(pid, "#settings-ai")
-    signed_out_ai(pid)
-    tap(pid, "#settings", "设置")
+    signed_out_ai(pid, from_settings=True)
     tap(pid, "#settings-ai", "#settings-update", "AI 设置")
     tap(pid, "#ai-mode-local", "#ai-mode-server", "选择 AI 服务")
     wait_for(pid, "#ai-local-baseUrl", "#ai-local-model", "#ai-local-apiKey", "API 地址（仅 HTTPS）",
              absent=("连接自托管服务",))
     shell("input", "keyevent", "KEYCODE_BACK")
-    wait_for(pid, "#home-new", "#settings", absent=("#ai-local-apiKey",))
+    wait_for(pid, "#settings-page-back", "#settings-ai", absent=("#ai-local-apiKey",))
+    tap(pid, "#settings-page-back")
+    wait_for(pid, "#home-new", "#settings", absent=("#settings-page",))
 
 
 def animated_panels(pid):
@@ -279,13 +283,13 @@ def animated_panels(pid):
     shell("settings", "put", "global", "transition_animation_scale", "1")
     try:
         tap(pid, "#settings")
-        wait_for(pid, "#settings-update", "#panel-close")
-        # Narrow/portrait fixture: x=8 is outside the panel's 9 dp side inset.
-        shell("input", "tap", "8", "300")
-        wait_for(pid, "#home-new", "#settings", absent=("#settings-update",))
-        tap(pid, "#settings")
-        tap(pid, "#panel-close", "#settings-update")
-        wait_for(pid, "#home-new", "#settings", absent=("#settings-update",))
+        tap(pid, "#settings-about", "#settings-page-back")
+        wait_for(pid, "#about-page-back", "#about-version", "#about-github", "#about-website", "关于 Wmind",
+                 absent=("#settings-about", "#home-new", "#panel-close"))
+        screenshot("06d-zh-about")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        tap(pid, "#settings-page-back", "#settings-about")
+        wait_for(pid, "#home-new", "#settings", absent=("#settings-page-back",))
         settings(pid)
     finally:
         shell("settings", "put", "global", "transition_animation_scale", "0")

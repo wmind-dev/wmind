@@ -30,7 +30,7 @@ class AndroidSmokeTests(unittest.TestCase):
         version = (Path(smoke.__file__).resolve().parents[2] / "VERSION").read_text().strip()
         home = "<root>" + screen("设置", resource="settings") + screen("新建", resource="home-new") + "</root>"
         rows = screen("AI 设置", resource="settings-ai") + screen("软件更新", resource="settings-update")
-        menu = "<root>" + rows + "</root>"
+        menu = "<root>" + rows + screen("返回文件库", resource="settings-page-back") + "</root>"
         details = ("<root>" + rows + screen("当前版本 · Wmind " + version, resource="update-version")
                    + screen("检查更新", resource="update-check") + "</root>")
         login = "<root>" + screen("连接自托管服务") + screen("只连接你信任的 Wmind 服务器。") + "</root>"
@@ -49,9 +49,9 @@ class AndroidSmokeTests(unittest.TestCase):
             return "44"
 
         shell.side_effect = respond
-        frames = iter([home, menu, details, details, modes, login, home, home, menu, modes, local_settings, home])
+        frames = iter([home, menu, details, details, modes, login, menu, menu, modes, local_settings, menu, menu, home])
         smoke.settings("44")
-        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "keyevent", "tap", "tap", "tap", "keyevent"])
+        self.assertEqual(commands, ["tap", "tap", "tap", "tap", "keyevent", "tap", "tap", "keyevent", "tap"])
         shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
         screenshot.assert_called_once()
         unavailable = details.replace("</root>", screen("此构建不支持应用内安装。", resource="update-unavailable") + "</root>")
@@ -59,17 +59,18 @@ class AndroidSmokeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "update-unavailable"):
             smoke.settings("44")
 
+    @patch("android_smoke.screenshot")
     @patch("android_smoke.settings")
     @patch("android_smoke.wait_for")
     @patch("android_smoke.tap")
     @patch("android_smoke.shell")
-    def test_panel_smoke_enables_motion_temporarily(self, shell, tap, wait, settings):
+    def test_panel_smoke_enables_motion_temporarily(self, shell, tap, wait, settings, screenshot):
         smoke.animated_panels("44")
-        shell.assert_any_call("input", "tap", "8", "300")
+        shell.assert_any_call("input", "keyevent", "KEYCODE_BACK")
         self.assertEqual(shell.call_args_list[0].args, ("settings", "put", "global", "transition_animation_scale", "1"))
         self.assertEqual(shell.call_args_list[-1].args, ("settings", "put", "global", "transition_animation_scale", "0"))
-        tap.assert_any_call("44", "#panel-close", "#settings-update")
-        wait.assert_called_with("44", "#home-new", "#settings", absent=("#settings-update",))
+        tap.assert_any_call("44", "#settings-about", "#settings-page-back")
+        wait.assert_called_with("44", "#home-new", "#settings", absent=("#settings-page-back",))
         settings.assert_called_once_with("44")
 
     def test_bounds_and_package_scope(self):

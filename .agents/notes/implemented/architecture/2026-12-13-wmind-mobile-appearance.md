@@ -57,3 +57,9 @@ Android 离线冒烟检查模板只在新建里出现、取消模板不创建文
 Android 每块玻璃只采样同尺寸的红橙装饰，不包住导图列表、文字、账号信息或 Skia，避免全屏实时重录或循环采样。自动质量上限 3 块，Android 13+ 设备可由库选择 AGSL，12/12L 使用原生模糊或降级；iOS 由系统选择玻璃或模糊。系统减少透明度/高对比度、低内存设备、Android 11 及以下、缺失原生模块或构建开关关闭时沿用已有样式。仅材质层切换，不重挂控件。未使用全局背景截图：虽能折射实际文件内容，却增加隐私和 GPU 负担。
 
 验证需区分 Metro 导出、原生自动链接与设备渲染：后两者不能通过 TypeScript 推断。Android CI 需保留 ARM64/ARMv7/通用包构建及离线重开冒烟；实机另查 24/31/33+、深浅色、屏幕阅读器、节能及滚动帧时间。EXPO_PUBLIC_LIBRARY_GLASS=0 可对照关闭材质，不移除自动链接；编译层回退需撤回独立试验提交。
+
+## 设置导航与关于
+
+首页、设置、关于使用同一原生页面栈。设置用普通页面滚动和标准返回，关于是设置的下一级，系统返回和页面返回同路。首页保留实例和列表位置。语言/更新保留原控件，仍只在设置触发网络检查；账号入口不变。AI 步骤已有独立退出语义，继续作为原生面板流程。关于只读取安装包自己的版本号，外链只在用户点击后交给系统。未保留设置 Modal，因为取消滑动或屏幕旋转不应被解释为页面导航。
+
+统一遵循 Apple [Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views)、[Materials](https://developer.apple.com/design/human-interface-guidelines/materials)、[Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) 及 [Applying Liquid Glass to custom views](https://developer.apple.com/documentation/SwiftUI/Applying-Liquid-Glass-to-custom-views)：单一柔和滚动边缘、材质用于导航和控件而非文档、正文可读且不叠录玻璃；原生能力可用时优先使用，减少动态、减少透明度与高对比切换保留语义和操作。
