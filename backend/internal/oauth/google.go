@@ -28,6 +28,7 @@ const googleToken = "https://oauth2.googleapis.com/token"
 const callbackPath = "/api/v1/auth/oauth/google/callback"
 
 type Google struct {
+	Provider     string
 	ClientID     string
 	ClientSecret string
 	Revision     string
@@ -45,9 +46,22 @@ func (g Google) redirect() (string, error) {
 		g.ClientID == "" || g.ClientSecret == "" {
 		return "", ErrUnavailable
 	}
-	return g.Origin + callbackPath, nil
+	switch g.Name() {
+	case "google":
+		return g.Origin + callbackPath, nil
+	case "linuxdo":
+		return g.Origin + "/api/v1/auth/oauth/linuxdo/callback", nil
+	default:
+		return "", ErrUnavailable
+	}
 }
 
+func (g Google) Name() string {
+	if g.Provider == "" {
+		return "google"
+	}
+	return g.Provider
+}
 func opaque(input string) bool {
 	if len(input) < 43 || len(input) > 128 {
 		return false
@@ -67,6 +81,10 @@ func (g Google) Authorize(state, nonce, verifier string) (string, error) {
 	}
 	if !opaque(state) || !opaque(nonce) || !opaque(verifier) {
 		return "", ErrIdentity
+	}
+	if g.Name() == "linuxdo" {
+		q := url.Values{"client_id": {g.ClientID}, "redirect_uri": {redirect}, "response_type": {"code"}, "scope": {"user"}, "state": {state}}
+		return linuxAuthorize + "?" + q.Encode(), nil
 	}
 	hash := sha256.Sum256([]byte(verifier))
 	q := url.Values{"client_id": {g.ClientID}, "redirect_uri": {redirect},
@@ -91,6 +109,10 @@ func (g Google) Exchange(ctx context.Context, code, nonce, verifier string) (str
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {g.ClientID},
 		"client_secret": {g.ClientSecret}, "redirect_uri": {redirect}, "code": {code}, "code_verifier": {verifier}}
+	if g.Name() == "linuxdo" {
+		form.Del("code_verifier") // Provider docs do not assert vendor PKCE support.
+		return g.linuxSubject(ctx, form)
+	}
 	var result struct {
 		IDToken string `json:"id_token"`
 	}
@@ -116,6 +138,9 @@ func (g Google) Exchange(ctx context.Context, code, nonce, verifier string) (str
 }
 
 func (g Google) request(ctx context.Context, endpoint string, form url.Values, out any) error {
+	return g.requestWithBearer(ctx, endpoint, form, "", out)
+}
+func (g Google) requestWithBearer(ctx context.Context, endpoint string, form url.Values, bearer string, out any) error {
 	method := http.MethodGet
 	var body io.Reader
 	if form != nil {
@@ -128,6 +153,9 @@ func (g Google) request(ctx context.Context, endpoint string, form url.Values, o
 	}
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 	client := http.Client{Transport: g.transport, Timeout: 8 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -185,7 +213,7 @@ func (g Google) ConfigIdentity() (string, error) {
 	if _, err := g.redirect(); err != nil {
 		return "", err
 	}
-	encoded, _ := json.Marshal([]string{g.ClientID, g.ClientSecret, g.Origin, g.Revision})
+	encoded, _ := json.Marshal([]string{g.Name(), g.ClientID, g.ClientSecret, g.Origin, g.Revision})
 	digest := sha256.Sum256(encoded)
 	return base64.RawURLEncoding.EncodeToString(digest[:]), nil
 }

@@ -232,3 +232,138 @@ func TestGoogleWebOAuthRoute(t *testing.T) {
 		t.Fatal("disabled provider reached exchange")
 	}
 }
+
+func TestLinuxDOConfidentialWebOAuth(t *testing.T) {
+	const origin = "https://wmind.example"
+	const prefix = "/api/v1/auth/oauth/linuxdo"
+	s := newAuthTestServerWithOAuth(t, origin)
+	token := s.loginAs(testAdminEmail, testAdminPassword)
+	do := func(method, path, bearer string, body any, cookie *http.Cookie) (*httptest.ResponseRecorder, map[string]any) {
+		t.Helper()
+		var raw []byte
+		if body != nil {
+			raw, _ = json.Marshal(body)
+		}
+		req := httptest.NewRequest(method, origin+path, bytes.NewReader(raw))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "application/json")
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		out := httptest.NewRecorder()
+		s.router.ServeHTTP(out, req)
+		var v struct{ Data map[string]any }
+		_ = json.Unmarshal(out.Body.Bytes(), &v)
+		return out, v.Data
+	}
+	_, unavailable := do("GET", prefix, "", nil, nil)
+	if unavailable["available"] != false || unavailable["nativeAvailable"] != false {
+		t.Fatal("Linux DO was not disabled by default")
+	}
+	adminCfg := map[string]any{"enabled": true, "clientId": "ld-fixture", "secret": "fixture-only"}
+	cfg, data := do("PUT", "/api/v1/admin/oauth/linuxdo", token, adminCfg, nil)
+	if cfg.Code != 200 || data["callback"] != origin+prefix+"/callback" || strings.Contains(cfg.Body.String(), "fixture-only") {
+		t.Fatalf("config error %d", cfg.Code)
+	}
+	_, google := do("GET", "/api/v1/auth/oauth/google", "", nil, nil)
+	if google["available"] != false {
+		t.Fatal("Linux DO configuration also enabled Google")
+	}
+
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	active := true
+	calls := 0
+	http.DefaultTransport = googleFixtureTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Hostname() == "127.0.0.1" {
+			return old.RoundTrip(r)
+		}
+		var body string
+		switch r.URL.String() {
+		case "https://connect.linux.do/oauth2/token":
+			calls++
+			if err := r.ParseForm(); err != nil || r.Method != "POST" || r.Form.Get("client_secret") != "fixture-only" ||
+				r.Form.Get("client_id") != "ld-fixture" || r.Form.Get("redirect_uri") != origin+prefix+"/callback" ||
+				r.Form.Has("code_verifier") || r.URL.RawQuery != "" {
+				t.Fatal("incorrect confidential exchange")
+			}
+			body = `{"access_token":"fixture-access-token","token_type":"Bearer"}`
+		case "https://connect.linux.do/api/user":
+			if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer fixture-access-token" {
+				t.Fatal("userinfo missing token")
+			}
+			if active {
+				body = `{"id":42,"active":true,"username":"renamable","email":"admin@example.com","api_key":"must-not-be-stored"}`
+			} else {
+				body = `{"id":42,"active":false}`
+			}
+		default:
+			t.Fatalf("unexpected endpoint %s", r.URL.Host)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	start := func(action, auth string, body any) (string, *http.Cookie) {
+		t.Helper()
+		reply, data := do("POST", prefix+action, auth, body, nil)
+		if reply.Code != 200 {
+			t.Fatalf("start %d: %s", reply.Code, reply.Body.String())
+		}
+		u, err := url.Parse(data["location"].(string))
+		if err != nil || u.Scheme != "https" || u.Host != "connect.linux.do" || u.Path != "/oauth2/authorize" || u.Query().Get("scope") != "user" || u.Query().Has("code_challenge") {
+			t.Fatal("incorrect Linux DO authorization endpoint")
+		}
+		c := reply.Result().Cookies()[0]
+		if c.Name != "__Host-wmind_linuxdo_attempt" || !c.Secure || !c.HttpOnly {
+			t.Fatal("cookie is not provider isolated")
+		}
+		return prefix + "/callback?state=" + u.Query().Get("state") + "&code=fake-code&next=https://untrusted.example", c
+	}
+	path, c := start("/start", "", struct{}{})
+	unbound, _ := do("GET", path, "", nil, c)
+	if unbound.Header().Get("Location") != "/login?linuxdo=failed" {
+		t.Fatal("unbound login matched local user email")
+	}
+	path, c = start("/bind", token, s.encryptedLogin(testAdminEmail, testAdminPassword))
+	before := calls
+	swap, _ := do("GET", strings.Replace(path, "/linuxdo", "/google", 1), "", nil, c)
+	if swap.Header().Get("Location") != "/login?google=failed" || calls != before {
+		t.Fatal("cross-provider callback advanced")
+	}
+	bind, _ := do("GET", path, "", nil, c)
+	if bind.Header().Get("Location") != "/" {
+		t.Fatal("binding rejected")
+	}
+	var subject string
+	if err := s.db.QueryRow("SELECT subject FROM oauth_identities WHERE provider='linuxdo'").Scan(&subject); err != nil || subject != "42" {
+		t.Fatalf("unstable or no provider ID: %q %v", subject, err)
+	}
+	active = false
+	path, c = start("/start", "", struct{}{})
+	disabledUser, _ := do("GET", path, "", nil, c)
+	if disabledUser.Header().Get("Location") != "/login?linuxdo=failed" {
+		t.Fatal("inactive Linux DO profile accepted")
+	}
+	active = true
+	path, c = start("/start", "", struct{}{})
+	ok, _ := do("GET", path, "", nil, c)
+	if ok.Header().Get("Location") != "/" {
+		t.Fatal("linked login failed")
+	}
+	found := false
+	for _, c := range ok.Result().Cookies() {
+		if c.Name == "wmind_refresh" {
+			found = c.Secure && c.HttpOnly && c.Value != ""
+		}
+	}
+	if !found {
+		t.Fatal("missing regular Wmind Web session")
+	}
+	before = calls
+	replay, _ := do("GET", path, "", nil, c)
+	if replay.Header().Get("Location") != "/login?linuxdo=failed" || calls != before {
+		t.Fatal("replay reached provider")
+	}
+}

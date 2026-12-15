@@ -39,6 +39,7 @@ type Deps struct {
 	// Auth 处理认证接口；Sessions 提供 RequireAuth 需要的令牌校验。
 	Auth     *handler.AuthHandler
 	Google   *handler.GoogleHandler
+	LinuxDO  *handler.GoogleHandler
 	Sessions *service.AuthService
 	// RegistrationOpen 报告站点是否开放注册。为 nil 时视为开放。
 	//
@@ -322,6 +323,9 @@ func registerAdmin(v1 *gin.RouterGroup, deps Deps) {
 	if deps.Google != nil {
 		deps.Google.RegisterAdmin(g)
 	}
+	if deps.LinuxDO != nil {
+		deps.LinuxDO.RegisterAdmin(g)
+	}
 	if deps.AdminSettings != nil {
 		g.GET("/settings", deps.AdminSettings.Get)
 		g.PUT("/settings", deps.AdminSettings.Update)
@@ -355,6 +359,9 @@ func registerAuth(v1 *gin.RouterGroup, deps Deps, limiters authLimiters) {
 	if deps.Google != nil {
 		deps.Google.RegisterPublic(g)
 	}
+	if deps.LinuxDO != nil {
+		deps.LinuxDO.RegisterPublic(g)
+	}
 	// 顺序是刻意的：先判「注册是否开放」，再进限流器。
 	//
 	// 反过来写的话，关站期间的每次探测都会消耗 3 次/小时的注册配额——用户点
@@ -377,6 +384,9 @@ func registerAuth(v1 *gin.RouterGroup, deps Deps, limiters authLimiters) {
 		g.GET("/me", middleware.RequireAuth(deps.Sessions), deps.Auth.Me)
 		if deps.Google != nil {
 			deps.Google.RegisterUser(g.Group("", middleware.RequireAuth(deps.Sessions)))
+		}
+		if deps.LinuxDO != nil {
+			deps.LinuxDO.RegisterUser(g.Group("", middleware.RequireAuth(deps.Sessions)))
 		}
 		devices := g.Group("/sessions", middleware.RequireAuth(deps.Sessions))
 		devices.GET("", deps.Auth.ListSessions)

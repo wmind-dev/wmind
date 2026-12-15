@@ -15,19 +15,23 @@ import (
 type GoogleOAuth struct {
 	auth     *AuthService
 	repo     domain.OAuthRepository
+	name     string
 	config   func(context.Context) (oauth.Google, bool)
 	exchange func(context.Context, oauth.Google, string, string, string) (string, error)
 }
 
 func NewGoogleOAuth(auth *AuthService, repo domain.OAuthRepository, config func(context.Context) (oauth.Google, bool)) *GoogleOAuth {
-	return &GoogleOAuth{auth: auth, repo: repo, config: config, exchange: func(ctx context.Context, g oauth.Google, code, nonce, verifier string) (string, error) {
+	return NewProviderOAuth("google", auth, repo, config)
+}
+func NewProviderOAuth(name string, auth *AuthService, repo domain.OAuthRepository, config func(context.Context) (oauth.Google, bool)) *GoogleOAuth {
+	return &GoogleOAuth{name: name, auth: auth, repo: repo, config: config, exchange: func(ctx context.Context, g oauth.Google, code, nonce, verifier string) (string, error) {
 		return g.Exchange(ctx, code, nonce, verifier)
 	}}
 }
 
 func (s *GoogleOAuth) current(ctx context.Context) (oauth.Google, string, error) {
 	g, enabled := s.config(ctx)
-	if !enabled {
+	if !enabled || g.Name() != s.name {
 		return g, "", oauth.ErrUnavailable
 	}
 	id, err := g.ConfigIdentity()
@@ -81,7 +85,7 @@ func (s *GoogleOAuth) start(ctx context.Context, sid string, userID int64) (Goog
 		return GoogleStart{}, err
 	}
 	now := s.auth.now()
-	state, browser, a := oauth.NewAttempt("google", cfg, sid, userID, now)
+	state, browser, a := oauth.NewAttempt(s.name, cfg, sid, userID, now)
 	location, err := g.Authorize(state, a.Nonce, a.Verifier)
 	if err != nil {
 		return GoogleStart{}, err
@@ -110,7 +114,7 @@ func (s *GoogleOAuth) redeem(ctx context.Context, state, browser, code, sid stri
 	if err != nil {
 		return g, "", "", err
 	}
-	k, err := oauth.AttemptKey(state, browser, "google", cfg, sid, userID)
+	k, err := oauth.AttemptKey(state, browser, s.name, cfg, sid, userID)
 	if err != nil {
 		return g, "", "", err
 	}
@@ -143,7 +147,7 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 	if err != nil {
 		return nil, err
 	}
-	id, err := s.repo.Owner(ctx, "google", g.ClientID, sub)
+	id, err := s.repo.Owner(ctx, s.name, g.ClientID, sub)
 	if err != nil {
 		return nil, oauth.ErrIdentity
 	}
@@ -156,7 +160,7 @@ func (s *GoogleOAuth) FinishLogin(ctx context.Context, state, browser, code stri
 		if err := s.stillEnabled(ctx, cfg); err != nil {
 			return err
 		}
-		owner, err := s.repo.Owner(ctx, "google", g.ClientID, sub)
+		owner, err := s.repo.Owner(ctx, s.name, g.ClientID, sub)
 		if err != nil || owner != u.ID {
 			return oauth.ErrIdentity
 		}
@@ -199,7 +203,7 @@ func (s *GoogleOAuth) FinishBinding(ctx context.Context, state, browser, code, u
 		if err := s.checkSession(ctx, u.ID, sid); err != nil {
 			return err
 		}
-		err := s.repo.Bind(ctx, "google", g.ClientID, sub, u.ID)
+		err := s.repo.Bind(ctx, s.name, g.ClientID, sub, u.ID)
 		if err != nil {
 			return apperr.New(apperr.CodeAuthInvalidCredentials, "")
 		}
@@ -212,7 +216,7 @@ func (s *GoogleOAuth) Bound(ctx context.Context, clientID, uid string) (bool, er
 	if err != nil {
 		return false, err
 	}
-	_, err = s.repo.Subject(ctx, "google", clientID, u.ID)
+	_, err = s.repo.Subject(ctx, s.name, clientID, u.ID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return false, nil
 	}
@@ -237,11 +241,11 @@ func (s *GoogleOAuth) Unbind(ctx context.Context, clientID, uid, sid, password, 
 				return s.auth.factorFailure("manage-2fa:" + uid)
 			}
 		}
-		sub, err := s.repo.Subject(ctx, "google", clientID, u.ID)
+		sub, err := s.repo.Subject(ctx, s.name, clientID, u.ID)
 		if err != nil {
 			return err
 		}
-		if err := s.repo.Unbind(ctx, "google", clientID, sub, u.ID); err != nil {
+		if err := s.repo.Unbind(ctx, s.name, clientID, sub, u.ID); err != nil {
 			return err
 		}
 		if state.Enabled {

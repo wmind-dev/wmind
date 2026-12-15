@@ -471,9 +471,14 @@ func (a *App) assemble(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("initialize Google OAuth: %w", err)
 	}
+	linuxdo, err := handler.NewProviderHandler("linuxdo", authHandler, authSvc, oauthRepo, settingsRepo, txManager, factorKey, settingsSvc.SiteBaseURL)
+	if err != nil {
+		return fmt.Errorf("initialize Linux DO OAuth: %w", err)
+	}
+
 	a.Handler = httpapi.NewRouter(httpapi.Deps{
 		Config: cfg, Logger: log, Ready: ready,
-		Auth: authHandler, Sessions: authSvc, Google: google,
+		Auth: authHandler, Sessions: authSvc, Google: google, LinuxDO: linuxdo,
 		// 关闭注册时让 /auth/register 在限流器之前就返回 403：关站期间的
 		// 探测不该消耗 IP 的注册配额，也不该报成「请求太频繁」。
 		RegistrationOpen: settingsSvc.RegistrationEnabled,

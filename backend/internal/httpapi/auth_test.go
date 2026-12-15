@@ -202,9 +202,13 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 	aiHandler := handler.NewAIHandler(aiSvc, adminSvc)
 	aiHandler.History = aiHistory
 	authHandler := handler.NewAuthHandler(svc, cookie, nil, loginEncryption)
-	var google *handler.GoogleHandler
+	var google, linuxdo *handler.GoogleHandler
 	if origin != "" {
 		google, err = handler.NewGoogleHandler(authHandler, svc, sqlite.NewOAuthRepository(db), sqlite.NewSettingsRepository(db), txManager, "http-test-encryption-key-long-enough", func() string { return origin })
+		if err != nil {
+			t.Fatal(err)
+		}
+		linuxdo, err = handler.NewProviderHandler("linuxdo", authHandler, svc, sqlite.NewOAuthRepository(db), sqlite.NewSettingsRepository(db), txManager, "http-test-encryption-key-long-enough", func() string { return origin })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +222,7 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 			Storage: config.Storage{Dir: uploads},
 		},
 		Logger: logger,
-		Auth:   authHandler, Google: google,
+		Auth:   authHandler, Google: google, LinuxDO: linuxdo,
 		Sessions:         svc,
 		RegistrationOpen: settingsSvc.RegistrationEnabled,
 		Users:            handler.NewUserHandler(userSvc, svc, cookie, service.DefaultMaxAvatarBytes),

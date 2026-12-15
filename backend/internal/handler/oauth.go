@@ -20,10 +20,10 @@ import (
 	"github.com/woliubang256/wmind/backend/internal/service"
 )
 
-const googleSetting = "auth.google_oauth_private"
-const googlePath = "/api/v1/auth/oauth/google"
-const attemptCookie = "__Host-wmind_google_attempt"
-const factorCookie = "__Host-wmind_google_factor"
+func (g *GoogleHandler) settingKey() string    { return "auth." + g.name + "_oauth_private" }
+func (g *GoogleHandler) path() string          { return "/api/v1/auth/oauth/" + g.name }
+func (g *GoogleHandler) attemptCookie() string { return "__Host-wmind_" + g.name + "_attempt" }
+func (g *GoogleHandler) factorCookie() string  { return "__Host-wmind_" + g.name + "_factor" }
 
 type GoogleHandler struct {
 	h        *AuthHandler
@@ -32,6 +32,7 @@ type GoogleHandler struct {
 	tx       domain.TxManager
 	cipher   *auth.TwoFactorCipher
 	origin   func() string
+	name     string
 }
 
 type googleConfig struct {
@@ -43,14 +44,21 @@ type googleConfig struct {
 
 func NewGoogleHandler(h *AuthHandler, svc *service.AuthService, store domain.OAuthRepository, settings domain.SettingsRepo,
 	tx domain.TxManager, key string, origin func() string) (*GoogleHandler, error) {
+	return NewProviderHandler("google", h, svc, store, settings, tx, key, origin)
+}
+func NewProviderHandler(name string, h *AuthHandler, svc *service.AuthService, store domain.OAuthRepository, settings domain.SettingsRepo, tx domain.TxManager, key string, origin func() string) (*GoogleHandler, error) {
+	if name != "google" && name != "linuxdo" {
+		return nil, oauth.ErrUnavailable
+	}
+
 	cipher, err := auth.NewTwoFactorCipher(key)
 	if err != nil {
 		return nil, err
 	}
 	safe := *h
 	safe.cookie.Secure = true
-	g := &GoogleHandler{h: &safe, settings: settings, tx: tx, cipher: cipher, origin: origin}
-	g.svc = service.NewGoogleOAuth(svc, store, func(ctx context.Context) (oauth.Google, bool) {
+	g := &GoogleHandler{name: name, h: &safe, settings: settings, tx: tx, cipher: cipher, origin: origin}
+	g.svc = service.NewProviderOAuth(name, svc, store, func(ctx context.Context) (oauth.Google, bool) {
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		config, err := g.read(ctx)
@@ -70,7 +78,7 @@ func (g *GoogleHandler) read(ctx context.Context) (googleConfig, error) {
 	}
 	var cfg googleConfig
 	for _, row := range rows {
-		if row.Key == googleSetting {
+		if row.Key == g.settingKey() {
 			err := json.Unmarshal([]byte(row.Value), &cfg)
 			return cfg, err
 		}
@@ -78,23 +86,23 @@ func (g *GoogleHandler) read(ctx context.Context) (googleConfig, error) {
 	return cfg, nil
 }
 func (g *GoogleHandler) provider(cfg googleConfig) (oauth.Google, error) {
-	key, err := g.cipher.Decrypt(cfg.Secret, googleSetting)
+	key, err := g.cipher.Decrypt(cfg.Secret, g.settingKey())
 	if err != nil {
 		return oauth.Google{}, oauth.ErrUnavailable
 	}
-	o := oauth.Google{Origin: g.origin(), ClientID: cfg.ClientID, ClientSecret: key, Revision: cfg.Revision}
+	o := oauth.Google{Provider: g.name, Origin: g.origin(), ClientID: cfg.ClientID, ClientSecret: key, Revision: cfg.Revision}
 	_, err = o.ConfigIdentity()
 	return o, err
 }
 func (g *GoogleHandler) view(cfg googleConfig) gin.H {
 	_, err := g.provider(cfg)
-	return gin.H{"enabled": cfg.Enabled, "available": cfg.Enabled && err == nil, "clientId": cfg.ClientID, "configuredSecret": cfg.Secret != "", "callback": g.origin() + googlePath + "/callback"}
+	return gin.H{"enabled": cfg.Enabled, "available": cfg.Enabled && err == nil, "clientId": cfg.ClientID, "configuredSecret": cfg.Secret != "", "callback": g.origin() + g.path() + "/callback"}
 }
 func (g *GoogleHandler) availability(c *gin.Context) {
 	cfg, err := g.read(c.Request.Context())
 	_, providerErr := g.provider(cfg)
 	c.Header("Cache-Control", "no-store")
-	response.OK(c, gin.H{"available": err == nil && providerErr == nil && cfg.Enabled && g.sameHost(c)})
+	response.OK(c, gin.H{"nativeAvailable": false, "available": err == nil && providerErr == nil && cfg.Enabled && g.sameHost(c)})
 }
 func (g *GoogleHandler) sameHost(c *gin.Context) bool {
 	u, err := url.Parse(g.origin())
@@ -126,7 +134,7 @@ func (g *GoogleHandler) startLogin(c *gin.Context) {
 		googleFailure(c)
 		return
 	}
-	putGoogleCookie(c, attemptCookie, start.Browser, 300)
+	putGoogleCookie(c, g.attemptCookie(), start.Browser, 300)
 	response.OK(c, gin.H{"location": start.Location})
 }
 func (g *GoogleHandler) secretInput(c *gin.Context) (string, string, bool) {
@@ -162,7 +170,7 @@ func (g *GoogleHandler) startBind(c *gin.Context) {
 		googleFailure(c)
 		return
 	}
-	putGoogleCookie(c, attemptCookie, start.Browser+"."+uid+"."+sid, 300)
+	putGoogleCookie(c, g.attemptCookie(), start.Browser+"."+uid+"."+sid, 300)
 	response.OK(c, gin.H{"location": start.Location})
 }
 func (g *GoogleHandler) binding(c *gin.Context) {
@@ -230,7 +238,7 @@ func (g *GoogleHandler) saveConfig(c *gin.Context) {
 			in.Secret = ""
 		}
 		if posted != "" {
-			in.Secret, err = g.cipher.Encrypt(posted, googleSetting)
+			in.Secret, err = g.cipher.Encrypt(posted, g.settingKey())
 			if err != nil {
 				return err
 			}
@@ -248,7 +256,7 @@ func (g *GoogleHandler) saveConfig(c *gin.Context) {
 			return err
 		}
 		saved = in
-		return g.settings.Upsert(ctx, googleSetting, string(value), middleware.UserDBID(c), time.Now().UTC())
+		return g.settings.Upsert(ctx, g.settingKey(), string(value), middleware.UserDBID(c), time.Now().UTC())
 	})
 	if err != nil {
 		response.Fail(c, apperr.New(apperr.CodeBadRequest, ""))
@@ -259,13 +267,13 @@ func (g *GoogleHandler) saveConfig(c *gin.Context) {
 func (g *GoogleHandler) callback(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("Referrer-Policy", "no-referrer")
-	fail := func() { c.Redirect(http.StatusSeeOther, "/login?google=failed") }
+	fail := func() { c.Redirect(http.StatusSeeOther, "/login?"+g.name+"=failed") }
 	if !g.sameHost(c) || c.GetHeader(NativeClientHeader) != "" {
 		googleFailure(c)
 		return
 	}
-	browser, err := c.Cookie(attemptCookie)
-	putGoogleCookie(c, attemptCookie, "", -1)
+	browser, err := c.Cookie(g.attemptCookie())
+	putGoogleCookie(c, g.attemptCookie(), "", -1)
 	query := c.Request.URL.Query()
 	if err != nil || len(query["state"]) != 1 || len(query["code"]) != 1 || query.Get("error") != "" {
 		fail()
@@ -299,8 +307,8 @@ func (g *GoogleHandler) callback(c *gin.Context) {
 			fail()
 			return
 		}
-		putGoogleCookie(c, factorCookie, fingerprint+"~"+result.ChallengeToken, 300)
-		c.Redirect(http.StatusSeeOther, "/login?google=mfa")
+		putGoogleCookie(c, g.factorCookie(), fingerprint+"~"+result.ChallengeToken, 300)
+		c.Redirect(http.StatusSeeOther, "/login?"+g.name+"=mfa")
 		return
 	}
 	if err := g.h.setRefreshCookie(c, result); err != nil {
@@ -319,13 +327,13 @@ func (g *GoogleHandler) verify(c *gin.Context) {
 	if !bindAuthJSON(c, &in) {
 		return
 	}
-	value, err := c.Cookie(factorCookie)
+	value, err := c.Cookie(g.factorCookie())
 	id, token, ok := strings.Cut(value, "~")
 	cfg, e := g.read(c.Request.Context())
 	p, pe := g.provider(cfg)
 	current, fe := p.ConfigIdentity()
 	if err != nil || e != nil || pe != nil || fe != nil || !ok || id != current || !cfg.Enabled {
-		putGoogleCookie(c, factorCookie, "", -1)
+		putGoogleCookie(c, g.factorCookie(), "", -1)
 		googleFailure(c)
 		return
 	}
@@ -334,7 +342,7 @@ func (g *GoogleHandler) verify(c *gin.Context) {
 		response.Fail(c, err)
 		return
 	}
-	putGoogleCookie(c, factorCookie, "", -1)
+	putGoogleCookie(c, g.factorCookie(), "", -1)
 	if err := g.h.setRefreshCookie(c, res); err != nil {
 		response.Fail(c, err)
 		return
@@ -343,17 +351,17 @@ func (g *GoogleHandler) verify(c *gin.Context) {
 }
 
 func (g *GoogleHandler) RegisterPublic(group *gin.RouterGroup) {
-	group.GET("/oauth/google", g.availability)
-	group.POST("/oauth/google/start", middleware.NewRateLimiter(12, time.Minute, 12).Middleware(middleware.ClientIPKey), g.startLogin)
-	group.GET("/oauth/google/callback", middleware.NewRateLimiter(30, time.Minute, 30).Middleware(middleware.ClientIPKey), g.callback)
-	group.POST("/oauth/google/verify", middleware.NewRateLimiter(10, time.Minute, 10).Middleware(middleware.ClientIPKey), g.verify)
+	group.GET("/oauth/"+g.name, g.availability)
+	group.POST("/oauth/"+g.name+"/start", middleware.NewRateLimiter(12, time.Minute, 12).Middleware(middleware.ClientIPKey), g.startLogin)
+	group.GET("/oauth/"+g.name+"/callback", middleware.NewRateLimiter(30, time.Minute, 30).Middleware(middleware.ClientIPKey), g.callback)
+	group.POST("/oauth/"+g.name+"/verify", middleware.NewRateLimiter(10, time.Minute, 10).Middleware(middleware.ClientIPKey), g.verify)
 }
 func (g *GoogleHandler) RegisterUser(group *gin.RouterGroup) {
-	group.POST("/oauth/google/bind", g.startBind)
-	group.GET("/oauth/google/binding", g.binding)
-	group.POST("/oauth/google/unbind", g.unbind)
+	group.POST("/oauth/"+g.name+"/bind", g.startBind)
+	group.GET("/oauth/"+g.name+"/binding", g.binding)
+	group.POST("/oauth/"+g.name+"/unbind", g.unbind)
 }
 func (g *GoogleHandler) RegisterAdmin(group *gin.RouterGroup) {
-	group.GET("/oauth/google", g.getConfig)
-	group.PUT("/oauth/google", g.saveConfig)
+	group.GET("/oauth/"+g.name, g.getConfig)
+	group.PUT("/oauth/"+g.name, g.saveConfig)
 }
