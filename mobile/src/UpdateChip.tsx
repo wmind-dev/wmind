@@ -151,7 +151,7 @@ export function SettingsScreen({ update, show, back, about }: {
           {!!check && <Pressable testID="update-check" accessibilityRole="button" disabled={status === 'checking'}
             accessibilityState={{ busy: status === 'checking' }} onPress={manual}
             style={[s.row, { minHeight: 44, gap: 6, flexShrink: 1 }]}>
-            {status === 'checking' && <BrandingLoader size="inline" label={t.checking} />}
+            {status === 'checking' && <BrandingLoader size="inline" decorative />}
             <Text style={[s.body, { color: colors.accent, flexShrink: 1 }]}>{status === 'checking' ? t.checking : t.checkUpdates}</Text>
           </Pressable>}
         </View>
