@@ -12,6 +12,7 @@ import type { Entry, Library } from '../library';
 import { BrandButton, Button, GlassAlert, Panel, useUI, type Icon } from '../ui';
 import { CloudClient, CloudError, ensure, type ErrorCode } from './client';
 import type { AutoState } from './auto';
+import { syncSummary } from './syncSummary';
 import { type CloudMap, type Conflict, type Decision, type Outcome, pageSize, type Sync } from './sync';
 import {
   createLink, devices, generate, links, restoreMap, revokeDevice, revokeLink, security, trash,
@@ -26,11 +27,11 @@ type Props = Partial<AIEntry> & {
 };
 type TextKey = keyof typeof cloudStrings.en;
 
-function Line({ icon, label, detail, action, danger, disabled }: {
-  icon: Icon; label: string; detail?: string; action: () => void; danger?: boolean; disabled?: boolean;
+function Line({ icon, label, detail, action, danger, disabled, testID }: {
+  icon: Icon; label: string; detail?: string; action: () => void; danger?: boolean; disabled?: boolean; testID?: string;
 }) {
   const { s, colors } = useUI();
-  return <Pressable disabled={disabled} accessibilityRole="button" accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
+  return <Pressable testID={testID} disabled={disabled} accessibilityRole="button" accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
     accessibilityState={{ disabled }} onPress={action} style={({ pressed }) => [s.row, { paddingHorizontal: 14, paddingVertical: 10,
       minHeight: 48, borderRadius: 18, gap: 12, backgroundColor: pressed ? colors.pressed : colors.field }]}>
     <Feather name={icon} size={20} color={danger ? colors.red : colors.accent} />
@@ -361,6 +362,7 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     const state = sync.status(item);
     const localOnly = state === 'unbound' || state === 'pending';
     const binding = localOnly || state === 'other' ? undefined : sync.owned(item.key);
+    const summary = syncSummary(state, binding, locale);
     const resolve = (snapshot: Conflict, choice: Decision) => {
       const title = choice === 'local' ? t.localChoice : choice === 'cloud' ? t.cloudChoice : t.copyChoice;
       const note = choice === 'local' ? t.localHint : choice === 'cloud' ? t.cloudHint : t.copyHint;
@@ -369,10 +371,13 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     };
     return <>
       {card(<>
-        <Text style={s.label}>{t.local} · {t[state]}</Text>
-        <Text style={s.body}>{item.title}</Text>
-        <Text style={s.small}>{item.nodes} {t.nodes} · {date(item.updated)}</Text>
-        {!!binding?.syncedAt && <Text style={s.small}>{t.lastSync} · v{binding.version} · {date(binding.syncedAt)}</Text>}
+        <Text accessibilityRole="header" style={s.h2}>{item.title}</Text>
+        <Text testID="cloud-map-status" style={[s.body, (state === 'conflict' || state === 'removedRemote') && { color: colors.red }]}>
+          {t[state]}
+        </Text>
+        {state !== 'other' && <Text testID="cloud-map-last-sync" style={s.small}>
+          {t.lastSync}: {summary.lastSync ?? (localOnly ? t.neverSynced : t.syncUnknown)}
+        </Text>}
       </>)}
       {state === 'other' ? <Text style={s.small}>{t.wrongAccount}</Text> : state === 'removedRemote' ? <>
         <Text style={s.small}>{t.missing}</Text>
@@ -387,14 +392,15 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
         <Line icon="upload-cloud" label={t.localChoice} detail={t.localHint} action={() => resolve(conflict, 'local')} />
         <Line icon="download-cloud" label={t.cloudChoice} detail={t.cloudHint} action={() => resolve(conflict, 'cloud')} />
       </> : <>
-        <Text style={s.small}>{localOnly ? t.uploadHint : t.syncHint}</Text>
-        <BrandButton icon={localOnly ? 'upload-cloud' : 'refresh-cw'} label={localOnly ? t.upload : t.sync} action={() => {
+        {localOnly && <Text style={s.small}>{t.uploadHint}</Text>}
+        {state === 'conflict' && <Text style={s.small}>{t.reviewConflict}</Text>}
+        <BrandButton testID="cloud-map-sync" icon={localOnly ? 'upload-cloud' : 'refresh-cw'} label={localOnly ? t.upload : t.sync} action={() => {
           const doSync = () => run(async () => showResult(await sync.sync(item.key, localOnly)));
           if (localOnly) confirm(t.upload, item.title + '\n' + user?.server + '\n' + t.uploadHint, doSync);
           else doSync();
         }} />
       </>}
-      {!!binding?.version && state !== 'removedRemote' && <Line icon="link" label={t.links} action={() => loadShares(item.key)} />}
+      {summary.canOpenShares && <Line testID="cloud-map-shares" icon="link" label={t.links} action={() => loadShares(item.key)} />}
     </>;
   }
 
@@ -505,12 +511,17 @@ export function CloudSheet({ library, client, sync, initial, refresh, close, aiE
     }
   }
   const back = page === 'ai' && aiEntry === 'aiSettings' ? 'aiSettings' : page === 'newLink' ? 'links' : page === 'links' ? 'sync' : 'account';
-  return <Panel compact={!!user && (page === 'account' || page === 'recent')} title={!user ? t.connect : t[page]} close={leave} canClose={() => !lock.current}>
+  return <Panel compact={!!user && (page === 'account' || page === 'recent' || page === 'sync' && !conflict)} title={!user ? t.connect : t[page]} close={leave} canClose={() => !lock.current}>
     {user && <View style={[s.row, { gap: 8 }]}>
       {page !== 'account' && page !== aiEntry && !busy && <Button icon="arrow-left" label={t.back} action={() => navigate(back)} />}
       <View style={{ flex: 1 }}>
-        <Text style={s.body}>{user.username}</Text>
-        <Text style={s.small}>{user.server}</Text>
+        {page === 'sync' ? <Text numberOfLines={1} ellipsizeMode="middle"
+          accessibilityLabel={user.username + ', ' + user.server} style={s.small}>
+          {user.username} · {user.server.replace(/^https:\/\//, '')}
+        </Text> : <>
+          <Text style={s.body}>{user.username}</Text>
+          <Text style={s.small}>{user.server}</Text>
+        </>}
       </View>
     </View>}
     {client.loginMemoryError && <Text accessibilityRole="alert" style={[s.body, { color: colors.red }]}>{t.memoryError}</Text>}
