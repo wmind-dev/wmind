@@ -85,6 +85,7 @@ type MapRevision struct {
 	Document  []byte
 	CreatedBy *int64
 	CreatedAt pgtype.Timestamptz
+	Title     *string
 }
 
 type OauthAttempt struct {

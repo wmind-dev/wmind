@@ -1421,3 +1421,11 @@ func (s *MapService) Save(ctx context.Context, in SaveInput) (*Map, error) {
 - 原 `POST /api/v1/ai/generate` 对成功的服务器模型调用归档提示摘要和生成结果，仍返回原来的根节点对象。
 编辑请求可选 `context: {sheetId,selectedIds,truncated,nodes:[{id,parent,title}]}`，最多 160 项且限于当前草稿所属画布；父级可为 null；此字段只用于本轮，不落库、不改服务器图。若上下文截断，模型不得移动或删除节点。客户端应用前仍须比对自己的本地文档修订。
 编辑消息的 `result` 为 `{reply?:string,operations:[...]}`。请求可传 `allowEdits:false` 表示只问答，结果必须含纯文本答复及空操作数组；不能用问答模式写入导图。
+
+### 导图历史版本
+
+所有接口仅限本人未删除的导图。默认保留 10 个历史版本（不含当前），后台 `maps.history_limit` 支持 1–30，每图历史总量上限为 64 MiB。减少设置后既有历史保持到下次真正变更；相同内容、视角调整和缩略图写入不会淘汰历史。ID 不跨导图空间。
+
+- `GET /api/v1/maps/:uid/revisions?page=1&page_size=20` 返回 `{items:[{version,title,createdAt,sizeBytes}],retention,currentVersion,hasMore}`。
+- `GET /api/v1/maps/:uid/revisions/:version` 返回同版本信息和 `document`。不会更改文档。
+- `POST /api/v1/maps/:uid/revisions/:version/restore` 输入 `{expectedVersion}`，成功后为新递增版本，旧当前归入历史；返回与普通保存相同。409 需先重新加载当前版本，不能静默覆盖。

@@ -139,6 +139,15 @@ export const SETTING_GROUPS: SettingGroup[] = [
         max: 1024,
         unitKey: 'admin.settings.unitMb',
       },
+      {
+        key: 'maps.history_limit',
+        width: 'full',
+        labelKey: 'admin.settings.fieldMapHistoryLimit',
+        kind: 'int',
+        min: 1,
+        max: 30,
+        hintKey: 'admin.settings.hintMapHistoryLimit',
+      },
     ],
   },
   {

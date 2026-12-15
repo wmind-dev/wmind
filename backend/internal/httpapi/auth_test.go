@@ -234,6 +234,7 @@ func newAuthTestServerWithOAuth(t *testing.T, origin string) *authTestServer {
 		Maintenance:      backups.Gate(),
 		Admin:            handler.NewAdminHandler(adminSvc),
 		Maps:             handler.NewMapHandler(mapSvc),
+		MapHistory:       handler.NewMapHistoryHandler(mapSvc, db, false),
 		Themes:           handler.NewThemeHandler(themeSvc),
 		Templates:        handler.NewTemplateHandler(templateSvc),
 		Files:            handler.NewFileHandler(fileSvc),

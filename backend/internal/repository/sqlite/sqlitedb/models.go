@@ -79,6 +79,7 @@ type MapRevision struct {
 	Document  string
 	CreatedBy *int64
 	CreatedAt string
+	Title     *string
 }
 
 type OauthAttempt struct {

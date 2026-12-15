@@ -1619,6 +1619,8 @@
     "audit.recordedAt": "Recorded at",
     "audit.recordId": "Entry number",
     "settings.groupTrashTitle": "Trash",
+    "settings.fieldMapHistoryLimit": "Map history retention",
+    "settings.hintMapHistoryLimit": "Excludes the current version; each map has a 64 MiB history limit. Lowering the count only removes older versions after the next content change.",
     "settings.fieldTrashRetentionDays": "Trash retention period",
     "settings.hintTrashRetentionDays": "Applies to all maps from the time they enter Trash (1–3650 days). Changes affect existing items; shortening the period may permanently delete expired maps at the next cleanup. Cleanup runs on startup and hourly.",
     "mcp": {

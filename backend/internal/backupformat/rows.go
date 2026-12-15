@@ -58,7 +58,9 @@ func Read(ctx context.Context, dir, table string, columns []string, consume func
 	if err = json.Unmarshal(scanner.Bytes(), &header); err != nil {
 		return err
 	}
-	if !slices.Equal(header.Columns, columns) {
+	legacyRevision := table == "map_revisions" && len(columns) > 0 && columns[len(columns)-1] == "title" &&
+		slices.Equal(header.Columns, columns[:len(columns)-1])
+	if !legacyRevision && !slices.Equal(header.Columns, columns) {
 		return fmt.Errorf("%s: incompatible columns", table)
 	}
 	for scanner.Scan() {
@@ -69,13 +71,16 @@ func Read(ctx context.Context, dir, table string, columns []string, consume func
 		if err = json.Unmarshal(scanner.Bytes(), &row); err != nil {
 			return fmt.Errorf("%s: invalid row: %w", table, err)
 		}
-		if len(row) != len(columns) {
+		if len(row) != len(header.Columns) {
 			return fmt.Errorf("%s: invalid row columns", table)
 		}
-		for _, col := range columns {
+		for _, col := range header.Columns {
 			if _, ok := row[col]; !ok {
 				return fmt.Errorf("%s: missing column %s", table, col)
 			}
+		}
+		if legacyRevision {
+			row["title"] = json.RawMessage("null")
 		}
 		if consume != nil {
 			if err = consume(row); err != nil {

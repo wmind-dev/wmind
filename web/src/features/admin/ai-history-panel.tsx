@@ -17,7 +17,7 @@ const date = (seconds: number) => formatDateTime(new Date(seconds * 1_000).toISO
 
 export function AIHistoryPanel() {
   const { t } = useTranslation();
-  const tr = (k: string) => { const key = 'admin.aiHistory.' + k; return t(key); };
+  const tr = (k: string) => t(`admin.aiHistory.${k}`);
   const [search, setSearch] = useState('');
   const [draftKind, setDraftKind] = useState('');
   const [filter, setFilter] = useState({ page: 1, q: '', kind: '' });

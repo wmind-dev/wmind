@@ -115,10 +115,11 @@ type CreateMapInput struct {
 
 // SaveMapInput 是全量保存的入参。
 type SaveMapInput struct {
-	ViewOnly bool
-	Version  int
-	Title    string
-	Document []byte
+	ForceVersion bool // Only the authenticated revision restore path can set this.
+	ViewOnly     bool
+	Version      int
+	Title        string
+	Document     []byte
 }
 
 // MapLimits 是 MapService 需要从站点设置里读的限制。
@@ -406,7 +407,7 @@ func (s *MapService) Save(ctx context.Context, uid string, ownerID int64, in Sav
 	}
 
 	title := normalizeTitle(in.Title)
-	viewOnly := in.ViewOnly || (current.Title == title && DocumentHash(current.Document) == DocumentHash(in.Document))
+	viewOnly := in.ViewOnly || (!in.ForceVersion && current.Title == title && DocumentHash(current.Document) == DocumentHash(in.Document))
 	saved, err := s.maps.UpdateWithVersion(ctx, domain.UpdateMapInput{
 		UID:             uid,
 		OwnerID:         ownerID,

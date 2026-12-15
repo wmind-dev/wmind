@@ -810,6 +810,7 @@ func (q *Queries) SoftDeleteMap(ctx context.Context, arg SoftDeleteMapParams) (i
 const updateMapMeta = `-- name: UpdateMapMeta :one
 UPDATE maps
 SET title = ?1,
+    version = CASE WHEN title = ?1 THEN version ELSE version + 1 END,
     updated_at = ?2
 WHERE uid = ?3 AND owner_id = ?4 AND deleted_at IS NULL
 RETURNING id, uid, owner_id, title, document, version, thumbnail_url, node_count, size_bytes, deleted_at, created_at, updated_at

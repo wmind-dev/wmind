@@ -58,7 +58,8 @@ type Deps struct {
 	// Admin 处理管理后台的用户、统计与审计接口。
 	Admin *handler.AdminHandler
 	// Maps 处理导图的增删改查与回收站。
-	Maps *handler.MapHandler
+	Maps       *handler.MapHandler
+	MapHistory *handler.MapHistoryHandler
 	// MCP 处理 /mcp（AI 客户端的 Model Context Protocol 端点）；为 nil 时不挂载。
 	MCP *handler.MCPHandler
 	// Themes 处理用户自定义主题的增删改查。
@@ -190,6 +191,11 @@ func registerMaps(v1 *gin.RouterGroup, deps Deps) {
 	g.POST("", deps.Maps.Create)
 	g.GET("/:uid", deps.Maps.Get)
 	g.PUT("/:uid", deps.Maps.Save)
+	if deps.MapHistory != nil {
+		g.GET("/:uid/revisions", deps.MapHistory.List)
+		g.GET("/:uid/revisions/:version", deps.MapHistory.View)
+		g.POST("/:uid/revisions/:version/restore", deps.MapHistory.Restore)
+	}
 	g.PATCH("/:uid", deps.Maps.Rename)
 	g.PUT("/:uid/thumbnail", deps.Maps.UpdateThumbnail)
 	g.DELETE("/:uid", deps.Maps.Delete)

@@ -89,6 +89,7 @@ RETURNING *;
 -- name: UpdateMapMeta :one
 UPDATE maps
 SET title = sqlc.arg(title),
+    version = CASE WHEN title = sqlc.arg(title) THEN version ELSE version + 1 END,
     updated_at = sqlc.arg(updated_at)
 WHERE uid = sqlc.arg(uid) AND owner_id = sqlc.arg(owner_id) AND deleted_at IS NULL
 RETURNING *;

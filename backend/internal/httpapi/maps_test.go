@@ -352,7 +352,7 @@ func TestMapListSearchRenameAndDuplicate(t *testing.T) {
 		t.Fatalf("搜 %% 应无命中（LIKE 通配符要转义），实际 %d 条", len(body.Items))
 	}
 
-	// 4. 重命名：不动 document，版本号也不变（它不是内容修改）。
+	// 4. 重命名：不动 document，但真实标题变化是待同步元数据。
 	status, body = s.do(http.MethodPatch, "/api/v1/maps/"+first, token, map[string]any{"title": "产品规划 2026"})
 	if status != http.StatusOK {
 		t.Fatalf("重命名 = %d %#v", status, body.Error)
@@ -360,8 +360,8 @@ func TestMapListSearchRenameAndDuplicate(t *testing.T) {
 	if body.Data["title"] != "产品规划 2026" {
 		t.Fatalf("重命名后标题 = %#v", body.Data["title"])
 	}
-	if version, _ := body.Data["version"].(float64); version != 1 {
-		t.Fatalf("重命名不该改版本号，实际 %#v", body.Data["version"])
+	if version, _ := body.Data["version"].(float64); version != 2 {
+		t.Fatalf("新标题应推进版本号，实际 %#v", body.Data["version"])
 	}
 
 	// 5. 复制：新 uid、版本号 1、标题加后缀、内容一致。

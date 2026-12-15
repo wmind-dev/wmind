@@ -180,6 +180,7 @@ func (a *App) assemble(ctx context.Context) error {
 		backupProtectedPaths []string
 		backupRepo           domain.BackupRepository
 		aiHistory            *aisessionrepo.Store
+		revisionsDB          *sql.DB
 		factorRepo           domain.TwoFactorRepo
 		loginChallengeRepo   domain.LoginChallengeRepo
 		statsRepo            domain.AdminStatsRepo
@@ -218,6 +219,7 @@ func (a *App) assemble(ctx context.Context) error {
 		ready = append(ready, httpapi.ReadyCheck{Name: "database", Ping: sqliterepo.Check(db)})
 		backupRepo = sqliterepo.NewBackupRepository(db)
 		aiHistory = aisessionrepo.New(db)
+		revisionsDB = db
 		backupProtectedPaths = append(backupProtectedPaths, cfg.DB.SQLitePath)
 		statsRepo = sqliterepo.NewAdminStatsRepository(db)
 		factorRepo = sqliterepo.NewTwoFactorRepository(db)
@@ -243,6 +245,7 @@ func (a *App) assemble(ctx context.Context) error {
 		historyDB := stdlib.OpenDBFromPool(pool)
 		a.closeDatabase = func() { _ = historyDB.Close(); pool.Close() }
 		aiHistory = aisessionrepo.New(historyDB)
+		revisionsDB = historyDB
 		migrationDB, err := postgresrepo.OpenForMigration(cfg.DB.URL)
 		if err != nil {
 			return err
@@ -491,6 +494,7 @@ func (a *App) assemble(ctx context.Context) error {
 		Maintenance:      backups.Gate(),
 		Admin:            handler.NewAdminHandler(adminSvc),
 		Maps:             handler.NewMapHandler(mapSvc),
+		MapHistory:       handler.NewMapHistoryHandler(mapSvc, revisionsDB, cfg.DB.Driver == config.DriverPostgres),
 		MCP:              handler.NewMCPHandler(settingsSvc, mapSvc, userRepo, config.Version, log),
 		Themes:           handler.NewThemeHandler(themeSvc),
 		Templates:        handler.NewTemplateHandler(templateSvc),
