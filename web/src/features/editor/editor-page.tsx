@@ -1357,7 +1357,8 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                 「另存为模板」只在允许用户模板时出现。它是把当前导图复制一份存起来，
                 属于写操作；站点关掉用户模板后还留一个必然 403 的按钮没有意义。
               */}
-              {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} onClick={() => showAssistant(true)}>
+              {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} aria-expanded={assistantOpen} aria-controls="editor-ai-sidebar"
+                onClick={() => showAssistant(value => !value)}>
                 <Icon name="sparkles" className="size-4" />
               </ToolbarButton>}
               {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('mapHistory.title')} onClick={() => showHistory(true)}>
@@ -1545,7 +1546,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                   onPrev={() => stepSearch(-1)}
                   onClose={closeSearch}
                   inputRef={searchInputRef}
-                  className={!preview && !panelOpen && !zen ? 'right-11 top-2' : 'right-3 top-3'}
+                  className={!preview && !panelOpen && !assistantOpen && !zen ? 'right-11 top-2' : 'right-3 top-3'}
                 />
               ) : null}
               {newBlank && !preview && !zen && !searchOpen && !editingId && pastCount === 0 ? (
@@ -1558,7 +1559,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
               只读预览不挂面板：验收标准 8 要求页面上不存在可编辑元素，
               面板里全是可编辑控件，留在 DOM 里就算视觉上藏起来也算存在。
             */}
-            {!preview && panelOpen && !zen ? (
+            {!preview && panelOpen && !assistantOpen && !zen ? (
               <CanvasPanel
                 tab={panelTab}
                 onTab={setPanelTab}
@@ -1629,7 +1630,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                 ) : null}
               </CanvasPanel>
             ) : null}
-            {!preview && !panelOpen && !zen ? (
+            {!preview && !panelOpen && !assistantOpen && !zen ? (
               <ToolbarButton ref={panelToggleRef} variant="ghost" size="icon"
                 aria-label={t('editor.panel.show')} aria-expanded={false} aria-controls="editor-canvas-panel"
                 onClick={togglePanel}
@@ -1641,6 +1642,8 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         ) : (
           <EditorSkeleton label={t('editor.loadingFonts')} />
         )}
+        {!preview && !zen && assistantOpen && <EditorAssistant key={uid + ':' + sheetId} uid={uid}
+          close={() => { showAssistant(false); requestAnimationFrame(() => canvasRef.current?.focus({ preventScroll: true })); }} />}
       </div>
 
       {/*
@@ -1743,7 +1746,6 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         分享对话框不按需加载：它只有几个表单控件，比一次动态 import 的
         往返还轻。导出对话框不同，它带着字体分片与栅格化，必须懒加载。
       */}
-      {assistantOpen && <EditorAssistant uid={uid} close={() => showAssistant(false)} />}
       {historyOpen && <MapHistory uid={uid} draftPending={!!draft} reload={autosave.reload} close={() => showHistory(false)} />}
       <ShareDialog open={shareOpen} mapUid={uid} mapTitle={doc.title} onClose={() => setShareOpen(false)} />
       <SaveTemplateDialog

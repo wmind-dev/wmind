@@ -38,6 +38,7 @@ run(async () => {
         const input = route.request().postDataJSON(); requests.push(input);
         const topic = input.context.nodes.find(n => n.title === 'Release branch');
         data = { requestId: input.requestId, sequence: ++sequence, mapVersion: input.expectedMapVersion, prompt: input.prompt,
+          reasoningSummary: sequence === 1 ? 'Public summary from provider.' : undefined,
           status: topic ? 'pending_confirmation' : 'ready',
           result: { reply: topic ? 'Remove the branch after confirmation.' : input.allowEdits ? 'Added one branch.' : 'Read-only answer.',
             operations: topic ? [{ op: 'delete', id: topic.id }] : input.allowEdits
@@ -51,7 +52,10 @@ run(async () => {
     await page.goto(BASE + '/maps/' + uid);
     await waitForCanvas(page);
     await page.getByRole('button', { name: 'AI assistant', exact: true }).click();
-    const form = page.getByRole('dialog', { name: 'AI assistant' });
+    const form = page.getByRole('complementary', { name: 'AI assistant' });
+    await form.waitFor();
+    check('the assistant is docked alongside the visible canvas, not a modal', await page.getByRole('dialog').count() === 0 &&
+      (await page.locator('#editor-canvas-surface').boundingBox()).width + (await form.boundingBox()).width <= 1441);
     const text = form.getByRole('textbox', { name: 'Message for the assistant' });
     const send = async prompt => {
       await text.fill(prompt);
@@ -62,7 +66,18 @@ run(async () => {
     check('defaults to read-only and only sends the current topic text', requests[0].allowEdits === false &&
       Object.keys(requests[0].context).sort().join(',') === 'nodes,selectedIds,sheetId,truncated' &&
       Object.keys(requests[0].context.nodes[0]).sort().join(',') === 'id,parent,title');
-    await form.getByRole('checkbox', { name: 'Edit the map (off: read-only chat)' }).check();
+    await form.getByText('Reasoning summary', { exact: true }).click();
+    check('only a provider summary appears on demand', await form.getByText('Public summary from provider.').isVisible());
+    await form.getByRole('button', { name: 'Edit message' }).click();
+    check('editing restores the prompt without sending', await text.inputValue() === 'Summarize this map' && requests.length === 1);
+    await send('A shorter answer please');
+    await form.getByText('Read-only answer.', { exact: true }).nth(1).waitFor();
+    await form.getByRole('button', { name: 'Ask again' }).first().click();
+    await form.getByText('Read-only answer.', { exact: true }).nth(2).waitFor();
+    check('editing and replay append fresh read-only turns, never overwrite earlier history',
+      requests.length === 3 && requests[1].prompt === 'A shorter answer please' && requests[2].prompt === requests[0].prompt &&
+      !requests[2].allowEdits && new Set(requests.map(r => r.requestId)).size === 3);
+    await form.getByRole('button', { name: 'Edit the map (off: read-only chat)' }).click();
     await Promise.all([
       page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/maps/' + uid)),
       page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes('/messages/')),

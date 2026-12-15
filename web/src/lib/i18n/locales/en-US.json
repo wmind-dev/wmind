@@ -1,9 +1,9 @@
 {
   "editorAssistant": {
     "title": "AI assistant",
-    "privacy": "Sending shares only topic text and structure for the current canvas or selection. Server chat history can be audited by administrators.",
-    "selection": "Context: selected branches",
-    "canvas": "Context: current canvas",
+    "privacy": "Only topics and structure in scope are sent. Admins can audit chats.",
+    "selection": "Selected branches",
+    "canvas": "Current canvas",
     "history": "History",
     "new": "New conversation",
     "empty": "No conversations here yet.",
@@ -19,7 +19,22 @@
     "stale": "The map, selection or account changed. No edit was applied.",
     "changed": "Map edited. Undo in the editor if needed.",
     "markFailed": "Map edited, but the history could not be updated.",
-    "readOnly": "This history cannot be continued."
+    "readOnly": "This history cannot be continued.",
+    "welcome": "How can I help with this map?",
+    "suggest": "Summarize this map",
+    "close": "Close assistant",
+    "older": "Earlier messages",
+    "summary": "Reasoning summary",
+    "editMessage": "Edit message",
+    "resend": "Ask again",
+    "cancelEdit": "Cancel edit",
+    "modify": "Edit",
+    "ask": "Ask",
+    "placeholder": "Message…",
+    "working": "Replying…",
+    "cancelled": "Edit cancelled",
+    "applied": "Applied",
+    "pending_confirmation": "Awaiting confirmation"
   },
   "oauthAdmin": {
     "checkOrigin": "Use HTTPS and confirm the site URL matches this origin.",
