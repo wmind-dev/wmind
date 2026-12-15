@@ -111,9 +111,10 @@ export function BrandButton({ label, action, disabled, icon, testID }: Omit<Butt
   </Pressable>;
 }
 
-export function Panel({ title, close, children, visible = true, onDismiss, compact = false, canClose }: {
+export function Panel({ title, close, children, visible = true, onDismiss, compact = false, canClose, headerAction, footer, scrollRef, onBodyContentSizeChange }: {
   title: string; close: () => void; children: ReactNode; visible?: boolean; onDismiss?: () => void;
-  compact?: boolean; canClose?: () => boolean;
+  compact?: boolean; canClose?: () => boolean; headerAction?: ReactNode; footer?: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>; onBodyContentSizeChange?: () => void;
 }) {
   const inset = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -208,15 +209,20 @@ export function Panel({ title, close, children, visible = true, onDismiss, compa
             }]}>
             <View style={[s.row, { marginVertical: compact ? 4 : 8 }]}>
               <Text numberOfLines={2} style={[s.h2, { flex: 1 }]}>{title}</Text>
+              {headerAction}
               <Button testID="panel-close" action={dismiss} icon="x" label={strings[lang].close} />
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={scroll} showsVerticalScrollIndicator={scroll}
+            <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" scrollEnabled={scroll} showsVerticalScrollIndicator={scroll}
               style={compact && { flexGrow: 0, flexShrink: 1 }} alwaysBounceVertical={compact ? false : undefined}
               onLayout={compact ? event => setViewport(event.nativeEvent.layout.height) : undefined}
-              onContentSizeChange={compact ? (_, size) => setContent(size) : undefined}
+              onContentSizeChange={compact || onBodyContentSizeChange ? (_, size) => {
+                if (compact) setContent(size);
+                onBodyContentSizeChange?.();
+              } : undefined}
               contentContainerStyle={{ gap: compact ? 6 : 10, paddingBottom: compact ? 4 : 8 }}>
               {children}
             </ScrollView>
+            {footer}
           </Animated.View>
         </KeyboardAvoidingView>
       </View>
