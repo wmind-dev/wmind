@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/icon';
+import { LoadingState } from '@/components/ui/loading-state';
 import { Textarea } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { captureAIEdit, prepareAIEdit } from '@/editor/commands/ai-edit';
@@ -259,9 +260,9 @@ export function EditorAssistant({ uid, close }: { uid: string; close: () => void
               && !(pending && turn === turns.at(-1)) && !(notice === 'changed' && turn === turns.at(-1)) &&
               <p className="text-xs text-muted-foreground">{tr(turn.status === 'running' ? 'working' : turn.status)}</p>}
           </li>)}
-          {!!outgoing && <li role="status" className="space-y-3">
+          {!!outgoing && <li className="space-y-3">
             <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-muted px-3.5 py-2.5 [overflow-wrap:anywhere]">{outgoing}</p>
-            <p className="flex items-center gap-2 text-muted-foreground"><Icon name="sparkles" className="size-4 motion-safe:animate-pulse" />{tr('working')}</p>
+            <LoadingState inline label={tr('working')} />
           </li>}
         </ol>
       </>}
