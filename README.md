@@ -35,7 +35,7 @@ AI 功能默认关闭，在「网站设置 → AI」配置 OpenAI 兼容 Provide
 
 ## 下载桌面版
 
-在 [桌面版 1.3.9](https://github.com/getwmind/wmind/releases/tag/desktop-v1.3.9) 下载对应安装包：
+在 [桌面版 1.4.0](https://github.com/getwmind/wmind/releases/tag/desktop-v1.4.0) 下载对应安装包：
 
 | 平台 | 安装包 |
 | --- | --- |
@@ -49,7 +49,7 @@ Linux 版依赖系统 WebView：`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 
 ## 下载 Android 版
 
-[Android 1.3.9](https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.9) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.9/Wmind-1.3.9-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.9/Wmind-1.3.9-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.9/Wmind-1.3.9-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/getwmind/wmind/releases/download/mobile-v1.3.9/SHA256SUMS)。
+[Android 1.4.0](https://github.com/getwmind/wmind/releases/tag/mobile-v1.4.0) 支持 Android 7.0 及以上。按设备处理器选择 [ARM64](https://github.com/getwmind/wmind/releases/download/mobile-v1.4.0/Wmind-1.4.0-android-arm64-v8a.apk) 或 [ARMv7](https://github.com/getwmind/wmind/releases/download/mobile-v1.4.0/Wmind-1.4.0-android-armeabi-v7a.apk)，不确定时选 [通用 APK](https://github.com/getwmind/wmind/releases/download/mobile-v1.4.0/Wmind-1.4.0-android-release.apk)。安装前可核对 [SHA256SUMS](https://github.com/getwmind/wmind/releases/download/mobile-v1.4.0/SHA256SUMS)。
 
 从旧版升级时请覆盖安装同签名的 APK，不要先卸载。仍使用旧仓地址的 Android 版本（包括原 1.3.3）可能无法发现迁移后的新版；有新版时请从[官网](https://getwmind.github.io/#mobile)或[新仓 Releases](https://github.com/getwmind/wmind/releases)下载并校验。迁移后的构建可在「设置 → 软件更新」检查新版。覆盖前请备份本机导图；如安装器报告签名不匹配，不要卸载正式应用。详见[移动端指南](./mobile/README.md)，本次不发布 iOS 安装包。
 
@@ -134,9 +134,9 @@ node scripts/build-desktop.mjs --skip-frontend       # 只重新编译 Go 侧
 
 ### 部署
 
-> 1.3.6 未完成统一发行；请使用 1.3.9 的正式安装包和镜像。
+> 1.3.6、1.3.9 未完成统一发行；请使用 1.4.0 的正式安装包和镜像。
 
-从 [服务端 v1.3.9](https://github.com/getwmind/wmind/releases/tag/v1.3.9) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级前先验证数据库、上传文件和密钥备份，保留原有配置和数据卷，不要重建 `.env`。AI 会话、云端历史和第三方登录需要升级服务器。
+从 [服务端 v1.4.0](https://github.com/getwmind/wmind/releases/tag/v1.4.0) 下载并[校验部署包](./docs/07-部署与运维.md)，解压后进入包目录。首次部署设置独立密钥和管理员密码；升级前先验证数据库、上传文件和密钥备份，保留原有配置和数据卷，不要重建 `.env`。AI 会话、云端历史和第三方登录需要升级服务器。
 
 ```bash
 cd deploy
@@ -145,7 +145,7 @@ docker compose pull           # 拉取发布镜像（私有包需先 docker logi
 docker compose up -d --no-build # 默认 SQLite，两个容器
 ```
 
-**镜像迁移说明：** 服务端 v1.3.3 已发布的 API/Web 镜像仍在 `ghcr.io/woliubang256`，请使用该版部署包或已验证的同版旧镜像。升级到 v1.3.9 时使用新版部署包中的编排，保留原项目名、卷和 `.env`，只更新经核对的镜像配置 `WMIND_IMAGE_OWNER=getwmind`、`WMIND_VERSION=v1.3.9`。用 `docker compose config --images` 检查 API 和 Web 都是同一固定版本。
+**镜像迁移说明：** 服务端 v1.3.3 已发布的 API/Web 镜像仍在 `ghcr.io/woliubang256`，请使用该版部署包或已验证的同版旧镜像。升级到 v1.4.0 时使用新版部署包中的编排，保留原项目名、卷和 `.env`，只更新经核对的镜像配置 `WMIND_IMAGE_OWNER=getwmind`、`WMIND_VERSION=v1.4.0`。用 `docker compose config --images` 检查 API 和 Web 都是同一固定版本。
 
 需要 PostgreSQL 时换一套编排：
 
