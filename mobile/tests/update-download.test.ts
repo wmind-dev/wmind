@@ -5,7 +5,7 @@ import { findUpdate, type Update } from '../src/updates';
 import { checksum, prepareApk, type UpdateCache } from '../src/updateDownload';
 
 const tag = 'mobile-v1.4.1';
-const prefix = 'https://github.com/getwmind/wmind/releases/download/' + tag + '/';
+const prefix = 'https://github.com/wmind-dev/wmind/releases/download/' + tag + '/';
 const arm64 = 'Wmind-1.4.1-android-arm64-v8a.apk';
 const other = 'Wmind-1.4.1-android-armeabi-v7a.apk';
 const apk = Buffer.from('signed package placeholder for hash tests');

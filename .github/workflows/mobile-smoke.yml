@@ -15,9 +15,9 @@ concurrency:
 jobs:
   smoke:
     if: >-
-      github.repository == 'getwmind/wmind' &&
-      github.actor == 'woliubang256' &&
-      github.triggering_actor == 'woliubang256' &&
+      github.repository == 'wmind-dev/wmind' &&
+      github.actor == 'wmind-dev' &&
+      github.triggering_actor == 'wmind-dev' &&
       github.event.deleted != true &&
       (github.ref == 'refs/heads/feat/mobile-native' ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))

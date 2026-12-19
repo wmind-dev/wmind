@@ -12,7 +12,7 @@
 - 点左下角画布名称切换或增删画布，点顶部标题改名。更改自动写入应用内 SQLite；撤销、重做只在本次编辑中有效。写入失败可点提示重试，或返回时选「先导出」抢救当前副本。超限副本请先在桌面端拆分。卸载前请导出备份。
 - 安卓首页右上角「设置 → 软件更新」可查看更新内容并手动检查，新版以齿轮红点提醒。启动、回到前台和使用期间自动检查（成功后 6 小时内不重复请求，失败后 15 分钟再试，超时 8.5 秒）。只读 GitHub 公共 Releases 的最近 100 条记录，不发送文档或设备标识；仅匹配更高版本的正式 mobile-vX.Y.Z 标签及同一仓库已上传的 APK。仅在本机读取 Android 首选 ABI，优先精确匹配 Wmind-X.Y.Z-android-arm64-v8a.apk 或 Wmind-X.Y.Z-android-armeabi-v7a.apk；架构未知、匹配的分包缺失或旧版只有通用包时，回退 Wmind-X.Y.Z-android-release.apk。草稿、预发布、服务端和桌面版均不触发提示。点击「下载并安装」后在应用内下载至私有缓存，可查看进度、取消或重试；校验同一标签的 SHA256SUMS、大小、包名、递增构建号与正式签名。不跳转浏览器，不需要外部存储权限。首次安装可按提示为 Wmind 开启「允许来自此来源」，返回后再次点击安装并在系统确认，切勿卸载原应用。该方式仅用于同签名正式包；iOS 自编译版须重新编译签名。
 
-已发布的 Android 1.3.3 仍内置旧仓更新地址。组织迁移后若看不到已经发布的新版，请从[新仓 Releases](https://github.com/getwmind/wmind/releases)下载更新的正式 APK，核对同版校验文件，直接覆盖安装，不要先卸载。迁移后的构建仍只接受新仓同一正式发布中的 APK，并继续校验其签名和校验和。
+迁移前已发布的 Android 版本仍内置旧仓更新地址。新仓发布后若看不到已经发布的新版，请从[新仓 Releases](https://github.com/wmind-dev/wmind/releases)下载更新的正式 APK，核对同版校验文件，直接覆盖安装，不要先卸载。迁移后的构建仍只接受新仓同一正式发布中的 APK，并继续校验其签名和校验和。
 
 ## 连接自己的 Wmind 服务器（可选）
 
@@ -60,7 +60,7 @@
     npx expo prebuild --platform android --no-install --clean
     npm run android
 
-最后两步需要相应原生开发环境。Android 和 iOS 原生工程由 Expo 生成，不提交。应用版本始终取根目录 VERSION，CI 将递增构建号放入 WMIND_BUILD_NUMBER；本地默认 1。移动图标使用 assets/ 下的不透明满幅图和 Android 自适应分层，不复用带留白的桌面图。仅在源图 docs/wmind_logo.png 更新时，需从仓库根目录执行 `node scripts/mobile/build-icons.mjs`（ImageMagick 7）并检查圆形和圆角方形预览。不要将签名凭证写进工程或提交到 Git。
+最后两步需要相应原生开发环境。Android 和 iOS 原生工程由 Expo 生成，不提交。应用版本始终取根目录 VERSION，CI 将 10000 加上递增运行号后放入 WMIND_BUILD_NUMBER；本地默认 1。移动图标使用 assets/ 下的不透明满幅图和 Android 自适应分层，不复用带留白的桌面图。仅在源图 docs/wmind_logo.png 更新时，需从仓库根目录执行 `node scripts/mobile/build-icons.mjs`（ImageMagick 7）并检查圆形和圆角方形预览。不要将签名凭证写进工程或提交到 Git。
 
 自动化覆盖双语模板跨端回读、触控多选与撤销、分支复制、概要及联系线、SQLite 重开和过期写入保护、格式转换、八种格式导出、文件写入异常、正式版更新过滤及超时。1,000 节点用例使用含图片尺寸、混合长文本和多层分支的导图，测量 Node 环境下解析、布局及重排时间，不代表手机上的 Skia 帧率。
 

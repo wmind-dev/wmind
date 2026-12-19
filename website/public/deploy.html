@@ -6,25 +6,25 @@
   <title>Wmind 自托管部署指南 · Docker、Compose 与 systemd</title>
   <meta name="description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
   <meta name="theme-color" content="#ffffff">
-  <link rel="canonical" href="https://getwmind.github.io/deploy.html">
-  <link rel="alternate" hreflang="zh-CN" href="https://getwmind.github.io/deploy.html">
-  <link rel="alternate" hreflang="en" href="https://getwmind.github.io/en/deploy.html">
-  <link rel="alternate" hreflang="x-default" href="https://getwmind.github.io/deploy.html">
+  <link rel="canonical" href="https://wmind-dev.github.io/deploy.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://wmind-dev.github.io/deploy.html">
+  <link rel="alternate" hreflang="en" href="https://wmind-dev.github.io/en/deploy.html">
+  <link rel="alternate" hreflang="x-default" href="https://wmind-dev.github.io/deploy.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Wmind">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:url" content="https://getwmind.github.io/deploy.html">
+  <meta property="og:url" content="https://wmind-dev.github.io/deploy.html">
   <meta property="og:title" content="Wmind 自托管部署指南 · Docker、Compose 与 systemd">
   <meta property="og:description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
-  <meta property="og:image" content="https://getwmind.github.io/assets/editor.webp">
+  <meta property="og:image" content="https://wmind-dev.github.io/assets/editor.webp">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Wmind 自托管部署指南 · Docker、Compose 与 systemd">
   <meta name="twitter:description" content="在 Linux 上用 Docker Compose、独立 Docker 容器或二进制文件部署 Wmind。配置 SQLite 或 PostgreSQL、HTTPS 反向代理、数据备份和升级。">
-  <meta name="twitter:image" content="https://getwmind.github.io/assets/editor.webp">
+  <meta name="twitter:image" content="https://wmind-dev.github.io/assets/editor.webp">
   <meta name="twitter:image:alt" content="Wmind 编辑器中的产品发布计划导图与六个分支">
   <link rel="icon" type="image/webp" href="./assets/wmind.webp">
   <link rel="stylesheet" href="./style.css">
@@ -40,7 +40,7 @@
       <a href="./guide.html">使用说明</a>
       <a href="./deploy.html" aria-current="page">部署说明</a>
     </nav>
-    <a class="github" href="https://github.com/getwmind/wmind" aria-label="GitHub 源码">
+    <a class="github" href="https://github.com/wmind-dev/wmind" aria-label="GitHub 源码">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
         <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
       </svg>
@@ -64,6 +64,7 @@
     </nav>
     <article>
       <h1>部署 Wmind 服务端</h1>
+      <p>Wmind 1.4.1 正在迁移下载渠道；新仓发布对应安装包后，下载链接才会可用。</p>
         <p class="lead">在一台 Linux 主机上部署自托管思维导图。推荐 Docker Compose；也可用 Docker CLI 单独运行两个容器，或直接用 systemd 管理服务端二进制。只想离线画图，可跳过部署。</p>
 
       <details class="manual-contents">
@@ -82,8 +83,8 @@
       <aside>首次安装只选一种方式，先确认示例端口、路径、网段和服务名未被占用。随包 Compose 默认项目名是 <code>wmind</code>，先用 <code>docker compose ls -a</code> 检查，避免误用其他实例。已有部署请直接看<a href="#upgrade">升级步骤</a>。</aside>
       <section id="package">
         <h2>下载并校验</h2>
-        <p>以下步骤对应<a href="https://github.com/getwmind/wmind/releases/tag/v1.3.8">服务端 v1.3.8</a>。下载包含 Linux 二进制、Web 静态文件和部署配置；GitHub Pages 只能托管官网，不能运行服务端。</p>
-        <div class="packages"><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/wmind-v1.3.8-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/wmind-v1.3.8-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/getwmind/wmind/releases/download/v1.3.8/SHA256SUMS">SHA256SUMS</a></div>
+        <p>以下步骤对应<a href="https://github.com/wmind-dev/wmind/releases/tag/v1.4.1">服务端 v1.4.1</a>。下载包含 Linux 二进制、Web 静态文件和部署配置；GitHub Pages 只能托管官网，不能运行服务端。</p>
+        <div class="packages"><a href="https://github.com/wmind-dev/wmind/releases/download/v1.4.1/wmind-v1.4.1-linux-amd64.tar.gz">Linux x64</a><a href="https://github.com/wmind-dev/wmind/releases/download/v1.4.1/wmind-v1.4.1-linux-arm64.tar.gz">Linux ARM64</a><a href="https://github.com/wmind-dev/wmind/releases/download/v1.4.1/SHA256SUMS">SHA256SUMS</a></div>
         <p>把选定的压缩包和校验文件放在同一空目录。以下命令会按主机架构选择文件，校验失败时不解压。</p>
         <pre><code>(
   set -eu
@@ -92,7 +93,7 @@
     aarch64|arm64) arch=arm64 ;;
     *) printf '%s\n' 'Unsupported architecture' &gt;&amp;2; exit 1 ;;
   esac
-  pkg="wmind-v1.3.8-linux-$arch"
+  pkg="wmind-v1.4.1-linux-$arch"
   grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
   tar -xzf "$pkg.tar.gz"
 )</code></pre>
@@ -104,12 +105,12 @@
       </section>
       <section id="start">
         <h2>Docker Compose</h2>
-        <p>使用 Docker Engine 与 Compose v2。在解压出的 <code>wmind-v1.3.8-linux-…/deploy</code> 目录执行。以下复制配置仅用于首次部署。</p>
+        <p>使用 Docker Engine 与 Compose v2。在解压出的 <code>wmind-v1.4.1-linux-…/deploy</code> 目录执行。以下复制配置仅用于首次部署。</p>
         <pre><code>umask 077
 [ -e .env ] || cp .env.example .env
 chmod 600 .env
 ${EDITOR:-vi} .env</code></pre>
-        <p>设置上面的密钥和管理员值，保留部署包指定的 <code>v1.3.8</code>：<code>WMIND_VERSION=v1.3.8</code> 与 <code>WMIND_IMAGE_OWNER=getwmind</code>。设置 <code>HTTP_PORT=127.0.0.1:8080</code>，只在本机暴露 Web，供同机 HTTPS 代理使用。SQLite 默认仅两个容器，<code>data</code> 卷保存数据库及上传文件。配置完成后运行：</p>
+        <p>设置上面的密钥和管理员值，保留部署包指定的 <code>v1.4.1</code>：<code>WMIND_VERSION=v1.4.1</code> 与 <code>WMIND_IMAGE_OWNER=wmind-dev</code>。设置 <code>HTTP_PORT=127.0.0.1:8080</code>，只在本机暴露 Web，供同机 HTTPS 代理使用。SQLite 默认仅两个容器，<code>data</code> 卷保存数据库及上传文件。配置完成后运行：</p>
         <pre><code>docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
@@ -138,11 +139,11 @@ docker compose -f docker-compose.postgres.yml ps</code></pre></details>
   } &gt; api.env
 )
 ${EDITOR:-vi} api.env</code></pre>
-        <p>v1.3.8 的 API 和 Web 镜像位于 <code>ghcr.io/getwmind/</code>。如果仍在用<a href="https://github.com/getwmind/wmind/releases/tag/v1.3.3">旧版 v1.3.3</a>，继续使用原 <code>ghcr.io/woliubang256/</code> 镜像地址。</p>
+        <p>v1.4.1 的 API 和 Web 镜像位于 <code>ghcr.io/wmind-dev/</code>。如果仍在用旧版 v1.3.3，继续使用原 <code>ghcr.io/woliubang256/</code> 镜像地址；历史 v1.3.4 至 v1.4.0 镜像继续使用 <code>ghcr.io/getwmind/</code>。</p>
         <pre><code>(
   set -eu
-  api=ghcr.io/getwmind/wmind-api:v1.3.8
-  web=ghcr.io/getwmind/wmind-web:v1.3.8
+  api=ghcr.io/wmind-dev/wmind-api:v1.4.1
+  web=ghcr.io/wmind-dev/wmind-web:v1.4.1
   docker pull "$api"
   docker pull "$web"
   if docker volume inspect wmind-run-data &gt;/dev/null 2&gt;&amp;1; then
@@ -251,7 +252,7 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 sudo systemctl reload caddy
 curl -fsS http://127.0.0.1:8080/api/v1/health/ready
 curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
-        <p>本机就绪检查应成功，HTTPS 站点的 <code>version</code> 应是 <code>v1.3.8</code>。域名端请求需替换成你的真实域名。打开该 HTTPS 站点登录，修改初始密码、检查注册设置，用一张非敏感导图测试保存和刷新，再按<a href="./guide.html#sync">同步与分享</a>连接桌面或 Android。</p>
+        <p>本机就绪检查应成功，HTTPS 站点的 <code>version</code> 应是 <code>v1.4.1</code>。域名端请求需替换成你的真实域名。打开该 HTTPS 站点登录，修改初始密码、检查注册设置，用一张非敏感导图测试保存和刷新，再按<a href="./guide.html#sync">同步与分享</a>连接桌面或 Android。</p>
         <p>在网站设置的「会话有效期」中，分别调整网页、桌面端和移动端的访问令牌与刷新令牌。默认分别为 15 分钟 / 7 天、30 分钟 / 30 天及 15 分钟 / 30 天（旧环境配置可覆盖未保存的值）。更改在下次签发或续签时生效，无需重启；移除登录设备仍会立即撤销该会话。</p>
       </section>
       <section id="storage">
@@ -259,12 +260,12 @@ curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
         <p>Compose SQLite 用 <code>data</code> 卷，Docker CLI 用 <code>wmind-run-data</code>，二进制使用 <code>/var/lib/wmind</code>。PostgreSQL 使用 <code>pgdata</code> 和 <code>uploads</code>。不要在运行时直接复制 SQLite 主文件，不要用 <code>docker compose down -v</code> 升级。</p>
         <ol><li>管理员在「网站设置 → 备份与恢复」执行并验证一次手动备份，再启用定时计划。可使用独立 S3 或 WebDAV 存储。</li><li>另行加密保存环境文件和实际使用的密钥，记录服务版本和数据库类型。后台 ZIP 不包含这些密钥。不要把备份放到静态站点。</li><li>在相同数据库类型、迁移版本和原有效加密密钥的隔离实例演练恢复。恢复会覆盖目标并撤销会话，务必预检；抽查导图和图片。</li></ol>
         <aside>独立挂载 <code>/data/uploads</code> 时，恢复过程中替换目录可能失败。尤其是 PostgreSQL，另保留数据库和上传卷的独立备份。后台 ZIP 与命令行脚本产物不能混用。</aside>
-        <p>详见<a href="https://github.com/getwmind/wmind/blob/main/docs/admin-backup.md">后台备份与恢复手册</a>。</p>
+        <p>详见<a href="https://github.com/wmind-dev/wmind/blob/main/docs/admin-backup.md">后台备份与恢复手册</a>。</p>
       </section>
       <section id="upgrade">
         <h2>升级与排错</h2>
-        <p>先暂停写入、验证升级前备份，保留原有环境文件、卷、数据库类型、项目名和稳定的密钥。从旧版升级时，默认自动补上尚未执行的迁移，包括 <code>0007_login_sessions</code>（登录设备）、<code>0008_ai_sessions</code>（AI 会话）、<code>0009_oauth_identities</code>（OAuth 身份）、<code>0010_map_history</code>（导图历史）和 <code>0011_oauth_native_relays</code>（原生客户端 OAuth 中继），已完成的迁移不会重复执行；自 1.3.7 升级到 1.3.8 不新增数据库迁移。API 和 Web 要一起更新，不要混跑旧 API 实例。失败时先在隔离环境恢复旧版本的备份，不能简单把旧程序接回已迁移的库。</p>
-        <ul><li>Compose：换用 v1.3.8 部署包中对应数据库类型的编排文件，保留原项目名和 <code>.env</code>。设置 <code>WMIND_VERSION=v1.3.8</code> 与 <code>WMIND_IMAGE_OWNER=getwmind</code>，先用 <code>docker compose config --images</code> 核对两个镜像，再运行 <code>pull</code>、<code>up -d --no-build</code>。</li><li>Docker CLI：先拉取同标签的两份镜像，停止并移除旧容器（不要删卷或网络），复用原环境、网络和数据卷重建容器。</li><li>二进制：停止服务后替换可执行文件和完整静态目录，不覆盖 <code>/var/lib/wmind</code> 和 <code>/etc/wmind</code>；重启后做就绪和版本检查。</li></ul>
+        <p>先暂停写入、验证升级前备份，保留原有环境文件、卷、数据库类型、项目名和稳定的密钥。从旧版升级时，默认自动补上尚未执行的迁移，包括 <code>0007_login_sessions</code>（登录设备）、<code>0008_ai_sessions</code>（AI 会话）、<code>0009_oauth_identities</code>（OAuth 身份）、<code>0010_map_history</code>（导图历史）和 <code>0011_oauth_native_relays</code>（原生客户端 OAuth 中继），已完成的迁移不会重复执行；自 1.3.8 升级到 1.4.1 不新增数据库迁移。API 和 Web 要一起更新，不要混跑旧 API 实例。失败时先在隔离环境恢复旧版本的备份，不能简单把旧程序接回已迁移的库。</p>
+        <ul><li>Compose：换用 v1.4.1 部署包中对应数据库类型的编排文件，保留原项目名和 <code>.env</code>。设置 <code>WMIND_VERSION=v1.4.1</code> 与 <code>WMIND_IMAGE_OWNER=wmind-dev</code>，先用 <code>docker compose config --images</code> 核对两个镜像，再运行 <code>pull</code>、<code>up -d --no-build</code>。</li><li>Docker CLI：先拉取同标签的两份镜像，停止并移除旧容器（不要删卷或网络），复用原环境、网络和数据卷重建容器。</li><li>二进制：停止服务后替换可执行文件和完整静态目录，不覆盖 <code>/var/lib/wmind</code> 和 <code>/etc/wmind</code>；重启后做就绪和版本检查。</li></ul>
         <p>镜像拉取失败时检查主机能否访问 <code>ghcr.io</code>，需要私有镜像权限时执行 <code>docker login ghcr.io</code>。登录或上传失败时，检查 HTTPS、路径代理、Web 与 API 版本和上传大小限制。分享日志前移除敏感信息。</p>
       </section>
     </article>
@@ -272,10 +273,10 @@ curl -fsS https://mind.example.com/api/v1/site/config</code></pre>
 
   <footer class="wrap">
     <a class="brand" href="./"><img src="./assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
-    <a href="https://github.com/getwmind/wmind/blob/main/LICENSE">MIT 许可证</a>
+    <a href="https://github.com/wmind-dev/wmind/blob/main/LICENSE">MIT 许可证</a>
     <a href="./guide.html">使用说明</a>
     <a href="./deploy.html">部署说明</a>
-    <a href="https://github.com/getwmind/wmind/issues">反馈问题</a>
+    <a href="https://github.com/wmind-dev/wmind/issues">反馈问题</a>
     <a href="#top">回到顶部 ↑</a>
   </footer>
 </body>

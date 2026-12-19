@@ -4,9 +4,9 @@
 
 ## 版本与发布
 
-正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署用发行包中的固定版本和镜像所有者。旧版 v1.3.3 保留已发布的 `ghcr.io/woliubang256` 镜像，迁移后的发行在 `ghcr.io/getwmind` 发布；不要假定两边同一标签都存在。源码本地构建可运行 `WMIND_IMAGE_OWNER=getwmind WMIND_VERSION=dev docker compose up -d --build`，避免覆盖正式本机镜像标签。
+正式版本以根目录 [VERSION](../VERSION) 为准，个人设置入口右侧显示正在运行的后端版本；直接 `go run` 的开发服务显示 `dev`。部署用发行包中的固定版本和镜像所有者。旧版 v1.3.3 保留已发布的 `ghcr.io/woliubang256` 镜像，v1.3.4–v1.4.0 发行保留在 `ghcr.io/getwmind`；新发行在 `ghcr.io/wmind-dev` 发布，不假定旧镜像随仓库迁移。源码本地构建可运行 `WMIND_IMAGE_OWNER=wmind-dev WMIND_VERSION=dev docker compose up -d --build`，避免覆盖正式本机镜像标签。
 
-[静态官网](../website/README.md)部署自组织根站点仓库 `getwmind/getwmind.github.io`，该仓库只读检出本仓 `main` 的公开静态源。本仓 Pages 相关工作流只跑校验，不再部署项目路径。普通提交和 PR 不触发正式版本发布。Web 应用与服务端由 `vX.Y.Z` 标签执行完整校验，发布页包含按版本整理的更新日志、Linux amd64/arm64 部署压缩包、SHA256SUMS，以及对应的 GHCR API/Web 多架构镜像。压缩包只包含二进制、静态前端、示例配置与部署脚本，使用方式见包内 RELEASE.md；解压前可执行 `sha256sum -c SHA256SUMS` 校验。
+[静态官网](../website/README.md)部署自独立根站点仓库 `wmind-dev/wmind-dev.github.io`，该仓库只包含经过校验的公开静态文件。本仓 Pages 相关工作流只跑校验，不再部署项目路径。普通提交和 PR 不触发正式版本发布。Web 应用与服务端由 `vX.Y.Z` 标签执行完整校验，发布页包含按版本整理的更新日志、Linux amd64/arm64 部署压缩包、SHA256SUMS，以及对应的 GHCR API/Web 多架构镜像。压缩包只包含二进制、静态前端、示例配置与部署脚本，使用方式见包内 RELEASE.md；解压前可执行 `sha256sum -c SHA256SUMS` 校验。
 
 桌面端由独立的 `desktop-vX.Y.Z` 标签触发 Desktop release，生成三端安装包、更新归档与六个平台的签名更新清单。`v*` 工作流中的 Desktop client 作业只构建验证，上传到 Actions 的 artifact 不会更新桌面下载页或应用内更新。涉及桌面功能的发布需要两条工作流都成功；先同步 `desktop/mygo.json` 的版本和 `desktop/CHANGELOG.md`，再将两个标签指向同一版本代码提交。补发漏掉的桌面版时沿用已发布版本与代码提交，不重复升版。
 
@@ -46,10 +46,10 @@ CI 在依赖安装和构建前校验整理稿；缺稿、版本错误、未知�
 
 ### 仓库迁移的兼容性
 
-源码和下载入口使用 [getwmind/wmind](https://github.com/getwmind/wmind)，官网使用 [getwmind.github.io](https://getwmind.github.io/)。现有本机克隆可主动更换地址：
+源码和下载入口使用 [wmind-dev/wmind](https://github.com/wmind-dev/wmind)，官网使用 [wmind-dev.github.io](https://wmind-dev.github.io/)。现有本机克隆可主动更换地址：
 
 ```bash
-git remote set-url origin https://github.com/getwmind/wmind.git
+git remote set-url origin https://github.com/wmind-dev/wmind.git
 ```
 
 保留旧仓的 GitHub 重定向，不在旧命名空间重建同名仓库。Go 的包导入路径及链接时版本符号保留原前缀；它们不是联网下载地址。也不要为迁移更换 app ID、APK 签名、桌面更新公钥或修改已发布附件。Android 旧版如果不能自动识别新地址，用新仓的未来同签名正式包覆盖安装，不卸载；桌面旧版无法更新时亦从新仓下载对应安装包。

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
 
@@ -77,8 +80,8 @@ test('两个固定镜像构建成功后才晋升 latest，最后创建正式 Rel
   for (const name of ['api', 'web']) {
     const command = commands.find(line => line.includes(`wmind-${name}:latest`));
     assert.ok(command, `${name} 缺少 latest 晋升`);
-    assert.ok(command.includes(`--tag "ghcr.io/getwmind/wmind-${name}:latest"`));
-    assert.ok(command.includes(`"ghcr.io/getwmind/wmind-${name}:$GITHUB_REF_NAME"`), `${name} 必须从同标签固定镜像晋升`);
+    assert.ok(command.includes(`--tag "ghcr.io/wmind-dev/wmind-${name}:latest"`));
+    assert.ok(command.includes(`"ghcr.io/wmind-dev/wmind-${name}:$GITHUB_REF_NAME"`), `${name} 必须从同标签固定镜像晋升`);
   }
 });
 
@@ -150,24 +153,54 @@ test('组织迁移后主仓只校验官网；Android 发布没有扩大签名角
   assert.doesNotMatch(pages, /id-token: write|pages: write|upload-pages-artifact|deploy-pages/);
   for (const file of ['mobile-build.yml', 'mobile-smoke.yml']) {
     const workflow = readFileSync(new URL('../.github/workflows/' + file, import.meta.url), 'utf8');
-    assert.match(workflow, /github\.repository == 'getwmind\/wmind'/);
-    assert.match(workflow, /github\.actor == 'woliubang256'/);
-    assert.match(workflow, /github\.triggering_actor == 'woliubang256'/);
+    assert.match(workflow, /github\.repository == 'wmind-dev\/wmind'/);
+    assert.match(workflow, /github\.actor == 'wmind-dev'/);
+    assert.match(workflow, /github\.triggering_actor == 'wmind-dev'/);
     assert.doesNotMatch(workflow, /github\.repository_owner/);
   }
 });
 
 test('源代码的部署示例与版本同步，并从组织命名空间拉取配套镜像', () => {
   const config = JSON.parse(readFileSync(new URL('../desktop/mygo.json', import.meta.url), 'utf8'));
-  assert.equal(config.updates.github, 'getwmind/wmind');
+  assert.equal(config.updates.github, 'wmind-dev/wmind');
   assert.equal(config.updates.tagPrefix, 'desktop-v');
   for (const file of ['docker-compose.yml', 'docker-compose.postgres.yml']) {
     const compose = readFileSync(new URL('../deploy/' + file, import.meta.url), 'utf8');
-    for (const part of ['api', 'web']) assert.ok(compose.includes('ghcr.io/${WMIND_IMAGE_OWNER:-getwmind}/wmind-' + part + ':${WMIND_VERSION:-latest}'));
+    for (const part of ['api', 'web']) assert.ok(compose.includes('ghcr.io/${WMIND_IMAGE_OWNER:-wmind-dev}/wmind-' + part + ':${WMIND_VERSION:-latest}'));
   }
   const sample = readFileSync(new URL('../deploy/.env.example', import.meta.url), 'utf8');
   const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
   assert.equal(config.version, version);
-  assert.equal(sample.match(/^WMIND_IMAGE_OWNER=(.*)$/m)?.[1], 'getwmind');
+  assert.equal(sample.match(/^WMIND_IMAGE_OWNER=(.*)$/m)?.[1], 'wmind-dev');
   assert.equal(sample.match(/^WMIND_VERSION=(.*)$/m)?.[1], 'v' + version);
+});
+
+test('迁移后的正式移动构建号不会从 1 重置', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/mobile-build.yml', import.meta.url), 'utf8');
+  const base = workflow.match(/^  WMIND_BUILD_NUMBER_BASE: '([0-9]+)'$/m)?.[1];
+  assert.equal(base, '10000');
+  const script = workflow.match(/run: \|\n((?: {10}[^\n]+\n)+) {10}python3 -B scripts\/mobile\/test_packages\.py/)?.[1];
+  assert.ok(script);
+  const run = number => {
+    const dir = mkdtempSync(join(tmpdir(), 'wmind-mobile-build-number-'));
+    const output = join(dir, 'github-output');
+    try {
+      writeFileSync(output, '');
+      execFileSync('bash', ['-euc', script], {
+        env: { ...process.env, WMIND_BUILD_NUMBER_BASE: base, WMIND_RUN_NUMBER: number, GITHUB_OUTPUT: output },
+        encoding: 'utf8',
+      });
+      return readFileSync(output, 'utf8').trim();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  assert.equal(run('1'), 'build_number=10001');
+  assert.equal(run('2'), 'build_number=10002');
+  for (const input of ['0', '02', '1+2', '2099990001', '12345678901234567890']) {
+    assert.throws(() => run(input), input);
+  }
+  for (const job of ['android', 'sign', 'ios']) {
+    assert.ok(jobSection(workflow, job).includes('WMIND_BUILD_NUMBER: $' + '{{ needs.check.outputs.build_number }}'));
+  }
 });

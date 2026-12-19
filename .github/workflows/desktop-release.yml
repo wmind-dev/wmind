@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   packages:
-    if: github.repository == 'getwmind/wmind'
+    if: github.repository == 'wmind-dev/wmind'
     name: Build packages (ubuntu)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -109,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   dmg:
-    if: github.repository == 'getwmind/wmind'
+    if: github.repository == 'wmind-dev/wmind'
     name: Build DMGs (macOS)
     # latest 已指向 ARM runner，容量不足会排队后取消且没有构建日志。
     # 固定 Intel 池；Go/mygo 仍交叉生成 Apple Silicon 与 Intel 两种应用。
@@ -161,7 +161,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.repository == 'getwmind/wmind'
+    if: github.repository == 'wmind-dev/wmind'
     name: Publish release
     needs: [packages, dmg]
     runs-on: ubuntu-24.04

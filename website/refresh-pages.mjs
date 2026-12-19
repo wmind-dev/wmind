@@ -2,8 +2,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const root = new URL('./public/', import.meta.url)
-const base = 'https://getwmind.github.io/'
-const repo = 'https://github.com/getwmind/wmind'
+const base = 'https://wmind-dev.github.io/'
+const repo = 'https://github.com/wmind-dev/wmind'
 const pages = {
   'index.html': {
     zh: ['Wmind · 免费开源思维导图，离线编辑与自托管同步', '在 Windows、macOS、Linux 和 Android 上用 Wmind 离线绘制思维导图与流程图。导入 XMind 文件，选择 22 套模板，或连接自己的服务器同步与分享。'],
@@ -63,7 +63,7 @@ function render(file, en, source) {
   <title>${title}</title>
   <meta name="description" content="${description}">
   <meta name="theme-color" content="#ffffff">
-  ${home && !en ? '<meta name="google-site-verification" content="x_ScVjMpB7UkGDMsQWVylaCLxHcGj8Fzo8N1l3iIIhc" />\n  ' : ''}<link rel="canonical" href="${url}">
+  <link rel="canonical" href="${url}">
   <link rel="alternate" hreflang="zh-CN" href="${address(file, false)}">
   <link rel="alternate" hreflang="en" href="${address(file, true)}">
   <link rel="alternate" hreflang="x-default" href="${address(file, false)}">

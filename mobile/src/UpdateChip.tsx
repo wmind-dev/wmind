@@ -88,8 +88,8 @@ export function AboutScreen({ back }: { back: () => void }) {
   const { s, lang, colors } = useUI();
   const t = strings[lang];
   const links = [
-    { id: 'github', label: t.projectLink, url: 'https://github.com/getwmind/wmind', icon: 'github' },
-    { id: 'website', label: t.siteLink, url: 'https://getwmind.github.io/', icon: 'globe' },
+    { id: 'github', label: t.projectLink, url: 'https://github.com/wmind-dev/wmind', icon: 'github' },
+    { id: 'website', label: t.siteLink, url: 'https://wmind-dev.github.io/', icon: 'globe' },
   ] as const;
   return <SettingsPage title={t.about} back={back} backLabel={t.aboutBack} testID="about-page">
     <View style={[s.card, { gap: 10, alignItems: 'center' }]}>

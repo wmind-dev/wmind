@@ -72,8 +72,8 @@ func (a *api) loadLastConnection() lastConnection {
 // 刻意不接受前端传 URL：`Shell.OpenExternal` 能打开任意 scheme，一旦可以传参
 // 就等于把「打开浏览器」做成开放跳转。这里只暴露两个写死的地址。
 const (
-	projectURL = "https://github.com/woliubang256/wmind"
-	docsURL    = "https://github.com/woliubang256/wmind/blob/main/docs/07-%E9%83%A8%E7%BD%B2%E4%B8%8E%E8%BF%90%E7%BB%B4.md"
+	projectURL = "https://github.com/wmind-dev/wmind"
+	docsURL    = "https://github.com/wmind-dev/wmind/blob/main/docs/07-%E9%83%A8%E7%BD%B2%E4%B8%8E%E8%BF%90%E7%BB%B4.md"
 )
 
 // UpdateInfo 是检查更新的结果。

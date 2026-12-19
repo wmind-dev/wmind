@@ -1,4 +1,4 @@
-const owner = 'getwmind/wmind';
+const owner = 'wmind-dev/wmind';
 const endpoint = 'https://api.github.com/repos/' + owner + '/releases?per_page=100';
 const valid = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const partList = (v: string) => v.split('.').map(Number);

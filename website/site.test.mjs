@@ -11,7 +11,7 @@ const page = new URL('./public/index.html', import.meta.url)
 const html = readFileSync(page, 'utf8')
 const css = readFileSync(new URL('./style.css', page), 'utf8')
 const script = readFileSync(new URL('./downloads.js', page), 'utf8')
-const repo = 'https://github.com/getwmind/wmind'
+const repo = 'https://github.com/wmind-dev/wmind'
 const links = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => match[1])
 const packages = links.filter(href => href.includes('/releases/download/desktop-v'))
 const guide = readFileSync(new URL('./guide.html', page), 'utf8')
@@ -22,10 +22,8 @@ const androidPinned = androidTag?.split('mobile-v')[1]
 const tag = links.find(href => href.includes('/releases/tag/desktop-v'))
 const pinned = tag.split('desktop-v')[1]
 
-test('Google Search Console 验证标签保持在中文首页的 head 内', () => {
-  const mark = '<meta name="google-site-verification" content="x_ScVjMpB7UkGDMsQWVylaCLxHcGj8Fzo8N1l3iIIhc" />'
-  assert.ok(html.split('</head>')[0].includes(mark))
-  assert.equal(html.split(mark).length, 2)
+test('新根域不带旧站的 Google 验证标识', () => {
+  assert.doesNotMatch(html, /google-site-verification/)
 })
 
 test('各平台独立固定到已核对的发布记录，部署说明和下载页使用同版服务端', () => {
@@ -44,7 +42,7 @@ test('各平台独立固定到已核对的发布记录，部署说明和下载�
   }
 })
 
-const base = 'https://getwmind.github.io/'
+const base = 'https://wmind-dev.github.io/'
 const pages = ['', 'en/'].flatMap(prefix => ['index.html', 'guide.html', 'deploy.html'].map(name => ({
   name, prefix,
   source: readFileSync(new URL(prefix + name, page), 'utf8'),
@@ -79,14 +77,20 @@ test('所有锚点、资源和文档在根域与离线路径均可正常解析',
   }
 })
 
+test('迁移完成前六页下载入口提示新附件尚未就绪', () => {
+  for (const p of pages) {
+    assert.match(p.source, p.prefix ? /downloads will be available once the new release assets are published/ : /新仓发布对应安装包后，下载链接才会可用/);
+  }
+});
+
 test('双语页面互联且 canonical、语言变体、分享信息和 sitemap 都采用正式项目地址', () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../refresh-pages.mjs', page)), '--check'])
   const map = readFileSync(new URL('sitemap.xml', page), 'utf8')
   const robots = readFileSync(new URL('robots.txt', page), 'utf8')
   assert.equal(robots, 'User-agent: *\nSitemap: ' + base + 'sitemap.xml\n')
-  assert.equal(base, 'https://getwmind.github.io/')
+  assert.equal(base, 'https://wmind-dev.github.io/')
   for (const value of [map, robots, script, ...pages.map(item => item.source)]) {
-    assert.doesNotMatch(value, /https:\/\/(?:woliubang256\.github\.io|(?:api\.)?github\.com\/(?:repos\/)?woliubang256\/wmind|getwmind\.github\.io\/wmind\/)/)
+    assert.doesNotMatch(value, /https:\/\/(?:woliubang256\.github\.io|(?:api\.)?github\.com\/(?:repos\/)?(?:woliubang256|getwmind)\/wmind|(?:getwmind\.github\.io|wmind-dev\.github\.io\/wmind\/))/)
   }
   assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(), pages.map(p => p.url).sort())
   const titles = new Set()
@@ -129,7 +133,7 @@ test('双语页面互联且 canonical、语言变体、分享信息和 sitemap �
 test('两种语言保持相同下载、锚点和可复制命令；自签不等同于官方 iOS 下载', () => {
   for (const { name, source } of pages.filter(p => !p.prefix)) {
     const english = pages.find(p => p.path === 'en/' + name).source
-    for (const pattern of [/\bid="([^"]+)"/g, /href="(https:\/\/github\.com\/getwmind\/wmind\/releases[^"]*)"/g, /<pre><code>([\s\S]+?)<\/code><\/pre>/g]) {
+    for (const pattern of [/\bid="([^"]+)"/g, /href="(https:\/\/github\.com\/wmind-dev\/wmind\/releases[^"]*)"/g, /<pre><code>([\s\S]+?)<\/code><\/pre>/g]) {
       const fields = html => [...html.matchAll(pattern)].map(m => m[1])
       assert.deepEqual(fields(english), fields(source), name)
     }
@@ -268,7 +272,7 @@ test('一次 HTTPS 请求独立挑选正式 APK 与桌面全套安装包，跳�
   let calls = 0
   const result = await simulate((url, options) => {
     calls++
-    assert.equal(url, 'https://api.github.com/repos/getwmind/wmind/releases?per_page=20')
+    assert.equal(url, 'https://api.github.com/repos/wmind-dev/wmind/releases?per_page=20')
     assert.equal(options.credentials, 'omit')
     assert.equal(options.referrerPolicy, 'no-referrer')
     return { ok: true, json: () => [
@@ -382,12 +386,13 @@ test('双语指南中的自编译标签和部署镜像与相应的固定下载�
     const setup = readFileSync(new URL(prefix + 'deploy.html', page), 'utf8')
     const manual = readFileSync(new URL(prefix + 'guide.html', page), 'utf8')
     assert.ok(setup.includes('WMIND_VERSION=' + server + '</code>'))
-    assert.ok(setup.includes('<code>WMIND_IMAGE_OWNER=getwmind</code>'))
-    assert.ok(setup.includes(repo + '/releases/tag/v1.3.3'))
+    assert.ok(setup.includes('<code>WMIND_IMAGE_OWNER=wmind-dev</code>'))
+    assert.doesNotMatch(setup, /\/releases\/tag\/v1\.3\.3/)
+    assert.ok(setup.includes('<code>ghcr.io/getwmind/</code>'))
     assert.ok(setup.includes('<code>ghcr.io/woliubang256/</code>'))
     assert.ok(setup.includes('<code>docker compose config --images</code>'))
     for (const image of ['api', 'web']) {
-      assert.ok(setup.split('\n').some(line => line.trim() === image + '=ghcr.io/getwmind/wmind-' + image + ':' + server))
+      assert.ok(setup.split('\n').some(line => line.trim() === image + '=ghcr.io/wmind-dev/wmind-' + image + ':' + server))
     }
     assert.ok(setup.includes('0007_login_sessions'))
     assert.ok(manual.includes('git clone --branch mobile-v' + androidPinned + ' ' + repo + '.git'))

@@ -6,25 +6,25 @@
   <title>Wmind user guide · Installation, import, export and sync</title>
   <meta name="description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
   <meta name="theme-color" content="#ffffff">
-  <link rel="canonical" href="https://getwmind.github.io/en/guide.html">
-  <link rel="alternate" hreflang="zh-CN" href="https://getwmind.github.io/guide.html">
-  <link rel="alternate" hreflang="en" href="https://getwmind.github.io/en/guide.html">
-  <link rel="alternate" hreflang="x-default" href="https://getwmind.github.io/guide.html">
+  <link rel="canonical" href="https://wmind-dev.github.io/en/guide.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://wmind-dev.github.io/guide.html">
+  <link rel="alternate" hreflang="en" href="https://wmind-dev.github.io/en/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://wmind-dev.github.io/guide.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Wmind">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
-  <meta property="og:url" content="https://getwmind.github.io/en/guide.html">
+  <meta property="og:url" content="https://wmind-dev.github.io/en/guide.html">
   <meta property="og:title" content="Wmind user guide · Installation, import, export and sync">
   <meta property="og:description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
-  <meta property="og:image" content="https://getwmind.github.io/assets/editor.webp">
+  <meta property="og:image" content="https://wmind-dev.github.io/assets/editor.webp">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="Wmind editor showing a project plan with six branches">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Wmind user guide · Installation, import, export and sync">
   <meta name="twitter:description" content="Learn to edit maps on desktop and Android, import XMind files, share links and resolve sync conflicts. Build Wmind for your own iPhone or iPad on a Mac.">
-  <meta name="twitter:image" content="https://getwmind.github.io/assets/editor.webp">
+  <meta name="twitter:image" content="https://wmind-dev.github.io/assets/editor.webp">
   <meta name="twitter:image:alt" content="Wmind editor showing a project plan with six branches">
   <link rel="icon" type="image/webp" href="../assets/wmind.webp">
   <link rel="stylesheet" href="../style.css">
@@ -40,7 +40,7 @@
       <a href="./guide.html" aria-current="page">Guide</a>
       <a href="./deploy.html">Self-host</a>
     </nav>
-    <a class="github" href="https://github.com/getwmind/wmind" aria-label="Source on GitHub">
+    <a class="github" href="https://github.com/wmind-dev/wmind" aria-label="Source on GitHub">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
         <path d="M12 .5A11.8 11.8 0 0 0 8.3 23.5c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7 0-.7 0-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.8 1.3 3.5 1a2.6 2.6 0 0 1 .8-1.6c-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.8 11.8 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.7.3 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.8 11.8 0 0 0 12 .5Z"/>
       </svg>
@@ -63,6 +63,7 @@
     </nav>
     <article>
       <h1>User guide</h1>
+      <p>Wmind 1.4.1 downloads will be available once the new release assets are published.</p>
       <p class="lead">Start with a single mind map. Edit offline on a computer or Android device, or connect to your own server to use Wmind in a browser.</p>
 
       <details class="manual-contents">
@@ -109,11 +110,11 @@
 
       <section id="android">
         <h2>Edit on Android</h2>
-        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.3.8 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
+        <p>Get a signed APK from the <a href="./#mobile">mobile downloads</a>. Confirm that it comes from the Wmind GitHub Release and follow the Android installation prompts. Wmind 1.4.1 supports ARM64 and ARMv7 devices on Android 7.0 (API 24) or later. There is no official iOS installer.</p>
         <p>If Android 1.3.3 does not show an update after the repository move, download and verify the matching APK above, then install it over the existing app. Do not uninstall first.</p>
         <details>
-          <summary>Verify the Android 1.3.8 installer</summary>
-          <p>The <a href="https://github.com/getwmind/wmind/releases/tag/mobile-v1.3.8">1.3.8 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/getwmind/wmind/releases/download/mobile-v1.3.8/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
+          <summary>Verify the Android 1.4.1 installer</summary>
+          <p>The <a href="https://github.com/wmind-dev/wmind/releases/tag/mobile-v1.4.1">1.4.1 release</a> offers ARM64, ARMv7, and universal APKs. Choose the universal APK if you do not know your architecture. The package name is <code>app.wmind.mobile</code>. Compare the file's SHA-256 with the <a href="https://github.com/wmind-dev/wmind/releases/download/mobile-v1.4.1/SHA256SUMS">checksum list for the same release</a>. Do not install if they differ.</p>
           <p>For your first test, create a map, exit, reopen it, and try exporting. Input, touch, and upgrade behavior still need verification on individual devices.</p>
         </details>
         <ol>
@@ -143,9 +144,9 @@
         <p>There is no official iOS installer. The iOS source uses Expo SDK 58 and React Native, and the app configuration enables iPad support. Expo SDK 58 requires iOS or iPadOS 16.4 or later. These steps install a development-signed build on your own device; they are not App Store publishing instructions or a claim of device certification.</p>
         <ol>
           <li>Use a Mac that can run Xcode 26.4 or newer. Install Xcode, its iOS platform support, and CocoaPods. Open Xcode once to accept the license and install required components. In Xcode → Settings → Locations, select its Command Line Tools. Install Node.js 24 (the repository requires 22.18 or newer) and Git.</li>
-          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.3.8 mobile source:</li>
+          <li>Clone the <strong>whole repository</strong>, not just <code>mobile/</code>. The build also reads the root <code>VERSION</code> file and shared source code. Run these commands where there is no existing directory named <code>wmind</code> to use the 1.4.1 mobile source:</li>
         </ol>
-        <pre><code>git clone --branch mobile-v1.3.8 https://github.com/getwmind/wmind.git
+        <pre><code>git clone --branch mobile-v1.4.1 https://github.com/wmind-dev/wmind.git
 cd wmind/mobile
 npm ci
 npx expo prebuild --platform ios --no-install
@@ -200,17 +201,17 @@ open Wmind.xcworkspace</code></pre>
           <summary>No sign-up button, or forgot your password?</summary>
           <p>Ask your site administrator to create an account or reset the password in User management. Sign in with the temporary password and change it in Personal settings.</p>
         </details>
-        <p>For more shortcuts, AI settings, and site administration, see the <a href="https://github.com/getwmind/wmind/blob/main/docs/10-用户使用手册.md">web manual (Chinese)</a>. For mobile format limits and development details, see the <a href="https://github.com/getwmind/wmind/blob/main/mobile/README.md">mobile app notes (Chinese)</a>.</p>
+        <p>For more shortcuts, AI settings, and site administration, see the <a href="https://github.com/wmind-dev/wmind/blob/main/docs/10-用户使用手册.md">web manual (Chinese)</a>. For mobile format limits and development details, see the <a href="https://github.com/wmind-dev/wmind/blob/main/mobile/README.md">mobile app notes (Chinese)</a>.</p>
       </section>
     </article>
   </main>
 
   <footer class="wrap">
     <a class="brand" href="./"><img src="../assets/wmind.webp" alt="" width="30" height="30">Wmind</a>
-    <a href="https://github.com/getwmind/wmind/blob/main/LICENSE">MIT license</a>
+    <a href="https://github.com/wmind-dev/wmind/blob/main/LICENSE">MIT license</a>
     <a href="./guide.html">Guide</a>
     <a href="./deploy.html">Self-host</a>
-    <a href="https://github.com/getwmind/wmind/issues">Report an issue</a>
+    <a href="https://github.com/wmind-dev/wmind/issues">Report an issue</a>
     <a href="#top">Back to top ↑</a>
   </footer>
 </body>

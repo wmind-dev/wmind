@@ -253,8 +253,8 @@ class SigningTests(unittest.TestCase):
         android = self.workflow.split("\n  android:\n")[1].split("\n  sign:\n")[0]
         self.assertIn("bash ../../scripts/mobile/build_smoke_apk.sh", android)
         self.assertNotIn("secrets.", android)
-        self.assertIn("github.actor == 'woliubang256'", self.workflow)
-        self.assertIn("github.triggering_actor == 'woliubang256'", self.workflow)
+        self.assertIn("github.actor == 'wmind-dev'", self.workflow)
+        self.assertIn("github.triggering_actor == 'wmind-dev'", self.workflow)
         self.assertEqual(self.workflow.count("secrets."), 4)
         step = self.signing_job.split("- name: Sign with")[1].split("- name: Verify")[0]
         self.assertEqual(step.count("secrets.WMIND_ANDROID_"), 4)

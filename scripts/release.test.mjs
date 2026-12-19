@@ -145,7 +145,7 @@ test('部署包白名单排除配置、Git凭据与数据，并固定镜像版�
   assert.equal(readFileSync(join(destination, 'CHANGELOG.md'), 'utf8'), changelog('v1.0.0', root));
   assert.equal(readFileSync(join(destination, 'web/dist/assets/app.js'), 'utf8'), 'safe');
   for (const file of ['.git', '.env', 'backend/.env', 'deploy/.env', 'backend/data', 'web/node_modules']) assert.equal(existsSync(join(destination, file)), false, file);
-  assert.match(readFileSync(join(destination, 'deploy/.env.example'), 'utf8'), /^WMIND_VERSION=v1.0.0\nWMIND_IMAGE_OWNER=getwmind\n/);
+  assert.match(readFileSync(join(destination, 'deploy/.env.example'), 'utf8'), /^WMIND_VERSION=v1.0.0\nWMIND_IMAGE_OWNER=wmind-dev\n/);
   const packaged = readFileSync(join(destination, 'deploy/docker-compose.yml'), 'utf8');
   assert.doesNotMatch(packaged, /^\s+(?:build|context|dockerfile|VERSION|args):/m);
   assert.match(packaged, /WMIND_VERSION:-v1.0.0/);

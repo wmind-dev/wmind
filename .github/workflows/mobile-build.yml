@@ -24,16 +24,16 @@ concurrency:
 
 env:
   EXPO_NO_TELEMETRY: '1'
-  # Increases with each new run of this workflow, including same-version rebuilds.
-  WMIND_BUILD_NUMBER: ${{ github.run_number }}
+  # New repository run numbers restart; reserve a disjoint range above old builds.
+  WMIND_BUILD_NUMBER_BASE: '10000'
 
 jobs:
   check:
     name: Check root VERSION, native config and tests
     if: >-
-      github.repository == 'getwmind/wmind' &&
-      github.actor == 'woliubang256' &&
-      github.triggering_actor == 'woliubang256' &&
+      github.repository == 'wmind-dev/wmind' &&
+      github.actor == 'wmind-dev' &&
+      github.triggering_actor == 'wmind-dev' &&
       github.event.deleted != true &&
       (github.ref == 'refs/heads/feat/mobile-native' ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -42,6 +42,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       version: ${{ steps.info.outputs.version }}
+      build_number: ${{ steps.info.outputs.build_number }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -52,7 +53,13 @@ jobs:
           package-manager-cache: false
       - name: Validate version and packaging contracts
         id: info
+        env:
+          WMIND_RUN_NUMBER: ${{ github.run_number }}
         run: |
+          [[ "$WMIND_RUN_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]]
+          build_number=$((WMIND_BUILD_NUMBER_BASE + WMIND_RUN_NUMBER))
+          [[ "$build_number" -gt "$WMIND_BUILD_NUMBER_BASE" && "$build_number" -le 2100000000 ]]
+          printf 'build_number=%s\n' "$build_number" >> "$GITHUB_OUTPUT"
           python3 -B scripts/mobile/test_packages.py
           python3 scripts/mobile/packages.py metadata >> "$GITHUB_OUTPUT"
       - name: Install and test app
@@ -67,6 +74,8 @@ jobs:
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      WMIND_BUILD_NUMBER: ${{ needs.check.outputs.build_number }}
     outputs:
       transfer: ${{ steps.transfer.outputs.artifact-id }}
     steps:
@@ -113,11 +122,12 @@ jobs:
   sign:
     name: Sign and verify Android release
     needs: [check, android]
-    if: github.triggering_actor == 'woliubang256'
+    if: github.triggering_actor == 'wmind-dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
+      WMIND_BUILD_NUMBER: ${{ needs.check.outputs.build_number }}
       VERSION: ${{ needs.check.outputs.version }}
       # Public certificate only. A new certificate is NOT an in-place update.
       CERT_SHA256: e72412c2630a4c1482e527e0c510085f27f9acdf7d3db538a9613e7ac8ae9dfa
@@ -241,9 +251,11 @@ jobs:
   ios:
     name: Build unsigned iPhone IPA (manual opt-in only)
     needs: check
-    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true && github.triggering_actor == 'woliubang256'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true && github.triggering_actor == 'wmind-dev'
     runs-on: macos-26
     timeout-minutes: 75
+    env:
+      WMIND_BUILD_NUMBER: ${{ needs.check.outputs.build_number }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

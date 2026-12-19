@@ -15,7 +15,7 @@ concurrency:
 jobs:
   desktop:
     name: Desktop client (macOS / Windows / Linux)
-    if: github.repository == 'getwmind/wmind'
+    if: github.repository == 'wmind-dev/wmind'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -71,7 +71,7 @@ jobs:
 
   verify:
     name: Verify and publish release
-    if: github.repository == 'getwmind/wmind'
+    if: github.repository == 'wmind-dev/wmind'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -94,7 +94,7 @@ jobs:
     env:
       WMIND_TEST_DATABASE_URL: postgres://wmind:wmind_ci_password@localhost:5432/wmind_test?sslmode=disable
       WMIND_VERSION: ${{ github.ref_name }}
-      WMIND_IMAGE_OWNER: getwmind
+      WMIND_IMAGE_OWNER: wmind-dev
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -223,7 +223,7 @@ jobs:
           push: true
           build-args: VERSION=${{ github.ref_name }}
           tags: |
-            ghcr.io/getwmind/wmind-api:${{ github.ref_name }}
+            ghcr.io/wmind-dev/wmind-api:${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -241,7 +241,7 @@ jobs:
           docker volume create "$volume_name" >/dev/null
           docker run --rm --pull=always --platform linux/amd64 \
             --mount "type=volume,source=$volume_name,target=/data/uploads" \
-            --entrypoint /bin/sh "ghcr.io/getwmind/wmind-api:$GITHUB_REF_NAME" -ec '
+            --entrypoint /bin/sh "ghcr.io/wmind-dev/wmind-api:$GITHUB_REF_NAME" -ec '
               test "$(id -u)" -eq 10001
               touch /data/uploads/.wmind-permission-probe
               rm /data/uploads/.wmind-permission-probe
@@ -255,7 +255,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/getwmind/wmind-web:${{ github.ref_name }}
+            ghcr.io/wmind-dev/wmind-web:${{ github.ref_name }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -323,8 +323,8 @@ jobs:
 
       - name: Promote both images to latest
         run: |
-          docker buildx imagetools create --tag "ghcr.io/getwmind/wmind-api:latest" "ghcr.io/getwmind/wmind-api:$GITHUB_REF_NAME"
-          docker buildx imagetools create --tag "ghcr.io/getwmind/wmind-web:latest" "ghcr.io/getwmind/wmind-web:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag "ghcr.io/wmind-dev/wmind-api:latest" "ghcr.io/wmind-dev/wmind-api:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag "ghcr.io/wmind-dev/wmind-web:latest" "ghcr.io/wmind-dev/wmind-web:$GITHUB_REF_NAME"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

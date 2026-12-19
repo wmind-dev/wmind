@@ -1,7 +1,7 @@
 // “Latest” belongs to Web. Match each distribution independently, never use
 // a repository-wide version, and do not trust arbitrary URLs from the API.
-const releases = 'https://github.com/getwmind/wmind/releases'
-const api = 'https://api.github.com/repos/getwmind/wmind/releases?per_page=20'
+const releases = 'https://github.com/wmind-dev/wmind/releases'
+const api = 'https://api.github.com/repos/wmind-dev/wmind/releases?per_page=20'
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
 function findRelease(list, prefix, current, filenames) {

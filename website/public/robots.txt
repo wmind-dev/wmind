@@ -1,2 +1,2 @@
 User-agent: *
-Sitemap: https://getwmind.github.io/sitemap.xml
+Sitemap: https://wmind-dev.github.io/sitemap.xml
