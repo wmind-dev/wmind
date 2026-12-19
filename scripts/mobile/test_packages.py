@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
@@ -44,6 +45,28 @@ module.exports = ({config}) => ({
 });
 """)
         return mobile, dict(GITHUB_REF="refs/tags/mobile-v2.9.9", WMIND_BUILD_NUMBER="15")
+
+    def test_ci_preflight_passes_calculated_build_to_metadata_in_a_fresh_runner(self):
+        _, env = self.version_fixture()
+        env.pop("WMIND_BUILD_NUMBER")
+        tools = self.root / "scripts/mobile"
+        tools.mkdir()
+        (tools / "packages.py").write_bytes(Path(packages.__file__).read_bytes())
+        # The real suite is this parent process; keep the job's nested invocation inert.
+        (tools / "test_packages.py").touch()
+        workflow = Path(".github/workflows/mobile-build.yml").read_text()
+        step = workflow.split("- name: Validate version and packaging contracts\n", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        script = textwrap.dedent(step.split("\n        run: |\n", 1)[1])
+        output = self.root / "github-output"
+        result = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+            cwd=self.root, capture_output=True, text=True,
+            env=dict(env, PATH=os.environ["PATH"], GITHUB_OUTPUT=str(output),
+                     WMIND_RUN_NUMBER="1", WMIND_BUILD_NUMBER_BASE="10000"),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(output.read_text().splitlines(), ["build_number=10001", "version=2.9.9"])
 
     def test_mobile_follows_root_version_without_a_separate_bump(self):
         mobile, env = self.version_fixture()

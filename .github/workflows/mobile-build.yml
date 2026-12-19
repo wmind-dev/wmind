@@ -61,7 +61,7 @@ jobs:
           [[ "$build_number" -gt "$WMIND_BUILD_NUMBER_BASE" && "$build_number" -le 2100000000 ]]
           printf 'build_number=%s\n' "$build_number" >> "$GITHUB_OUTPUT"
           python3 -B scripts/mobile/test_packages.py
-          python3 scripts/mobile/packages.py metadata >> "$GITHUB_OUTPUT"
+          WMIND_BUILD_NUMBER="$build_number" python3 scripts/mobile/packages.py metadata >> "$GITHUB_OUTPUT"
       - name: Install and test app
         working-directory: mobile
         run: |
