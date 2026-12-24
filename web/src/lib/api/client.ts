@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import i18n from '@/lib/i18n';
 import { ApiError, type ApiErrorEnvelope } from './errors';
 import type { Paged, Pagination } from './types';
@@ -22,7 +23,7 @@ declare global {
   }
 }
 
-const desktopRuntime = typeof window === 'undefined' ? undefined : window.__WMIND__;
+const desktopRuntime = isDemo || typeof window === 'undefined' ? undefined : window.__WMIND__;
 
 const API_BASE = desktopRuntime?.apiBase ?? '/api/v1';
 let accessToken: string | null = desktopRuntime?.authToken ?? null;
@@ -91,7 +92,7 @@ export async function refreshSession(): Promise<AuthSession | null> {
       // Cookie rotation is shared by all web tabs on this origin. Wait for the
       // previous response so fetch uses its new Cookie, not an already spent one.
       const locks = !desktopRuntime && typeof navigator !== 'undefined' ? navigator.locks : undefined;
-      const session = await (locks?.request ? locks.request('wmind:cookie-refresh', refresh) : refresh());
+      const session = await (locks?.request ? locks.request(isDemo ? 'wmind:demo-refresh' : 'wmind:cookie-refresh', refresh) : refresh());
       if (generation !== sessionGeneration) return null;
       if (typeof session?.accessToken !== 'string' || session.accessToken.length === 0
         || typeof session.user?.uid !== 'string' || session.user.uid.length === 0) {
@@ -127,6 +128,10 @@ function isBodyInit(body: RequestOptions['body']): body is BodyInit {
 }
 
 async function requestEnvelope<T>(path: string, options: RequestOptions = {}): Promise<ApiEnvelope<T>> {
+  if (isDemo) {
+    const { requestDemo } = await import('@/lib/demo/adapter');
+    return await requestDemo(path, options) as ApiEnvelope<T>;
+  }
   const { auth = true, retryAuth = true, headers: inputHeaders, body, base = API_BASE, ...init } = options;
   const headers = new Headers(inputHeaders);
   headers.set('Accept', 'application/json');

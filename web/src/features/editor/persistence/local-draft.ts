@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 /**
  * 本地草稿（docs/05 §7.4）。
  *
@@ -18,7 +19,7 @@
 import { parseDocument } from '@/editor/model/validate';
 import type { WmindDocument } from '@/editor/model/types';
 
-export const DRAFT_PREFIX = 'wmind:draft:';
+export const DRAFT_PREFIX = isDemo ? 'wmind:demo-draft:' : 'wmind:draft:';
 export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface LocalDraft {

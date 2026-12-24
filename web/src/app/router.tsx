@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { LoadingState } from '@/components/ui/loading-state';
 import { AuthLayout, PublicLayout, RequireAdmin, RequireAuth } from './layouts';
@@ -72,15 +73,15 @@ export const router = createBrowserRouter([
       {
         element: <AuthLayout />,
         children: [
-          { path: '/login', element: <LoginPage /> },
-          { path: '/register', element: <RegisterPage /> },
+          { path: '/login', element: isDemo ? <Navigate to="/" replace /> : <LoginPage /> },
+          { path: '/register', element: isDemo ? <Navigate to="/" replace /> : <RegisterPage /> },
         ],
       },
       {
         element: <PublicLayout />,
         // 公开分享页：**不套 RequireAuth**。访客通常没有账号，安全边界由
         // 令牌与可选的访问密码承担，见 features/share/public-share-page.tsx。
-        children: [{ path: '/s/:token', element: <PublicSharePage /> }],
+        children: [{ path: '/s/:token', element: isDemo ? <Navigate to="/" replace /> : <PublicSharePage /> }],
       },
       {
         element: <RequireAuth />,
@@ -93,10 +94,10 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', element: <RecentPage /> },
               { path: '/templates', element: <TemplatesPage /> },
-              { path: '/shares', element: <SharesPage /> },
+              { path: '/shares', element: isDemo ? <Navigate to="/" replace /> : <SharesPage /> },
               { path: '/trash', element: <TrashPage /> },
-              { path: '/account', element: <AccountPage /> },
-              { element: <RequireAdmin />, children: adminRoutes },
+              { path: '/account', element: isDemo ? <Navigate to="/" replace /> : <AccountPage /> },
+              ...(isDemo ? [] : [{ element: <RequireAdmin />, children: adminRoutes }]),
               {
                 path: '/maps/:uid',
                 lazy: async () => ({ Component: (await import('@/features/editor/editor-page')).EditorPage }),

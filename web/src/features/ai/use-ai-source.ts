@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { useQuery } from '@tanstack/react-query';
 import { fetchDesktopStatus, isDesktop } from '@/lib/desktop';
 import { siteKeys } from '@/features/site/use-site-config';
@@ -24,5 +25,5 @@ export function useAISource(localEnabled: boolean) {
     enabled: !!target, staleTime: 10_000, retry: false,
   });
   const key = target?.scope ?? (local ? 'local' : undefined);
-  return { key, target, enabled: target ? !remote.isError && remote.data === true : local && localEnabled };
+  return { key, target, enabled: !isDemo && (target ? !remote.isError && remote.data === true : local && localEnabled) };
 }

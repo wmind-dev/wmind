@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { isDesktop } from '@/lib/desktop';
 import { OfflineBanner } from './offline-banner';
 import { useState, type PropsWithChildren } from 'react';
@@ -21,7 +22,7 @@ export function Providers({ children }: PropsWithChildren) {
     <QueryClientProvider client={queryClient}>
       <SiteHead />
       {children}
-      {!isDesktop() && <OfflineBanner />}
+      {!isDemo && !isDesktop() && <OfflineBanner />}
       <Toaster position="bottom-right" richColors />
     </QueryClientProvider>
   );

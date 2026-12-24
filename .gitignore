@@ -12,6 +12,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!web/.env.demo
 
 # ── Go ───────────────────────────────────────────────
 backend/bin/
@@ -21,6 +22,7 @@ coverage.out
 # ── Node ─────────────────────────────────────────────
 node_modules/
 dist/
+dist-demo/
 .vite/
 *.tsbuildinfo
 

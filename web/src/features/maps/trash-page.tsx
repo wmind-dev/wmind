@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 /**
  * 回收站（`/trash`）。
  *
@@ -119,6 +120,7 @@ export function TrashPage() {
                 map={map}
                 busy={busy}
                 meta={(() => {
+                  if (isDemo) return t('demo.trashRetention');
                   const days = trashDaysRemaining(map.expiresAt, now);
                   return days === null ? t('trash.expiryUnavailable') : days === 0 ? t('trash.deletingSoon') : t('trash.daysUntilDeletion', { count: days });
                 })()}

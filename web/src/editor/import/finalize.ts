@@ -1,3 +1,4 @@
+import { isEmbeddedImage } from '../model/embedded-image';
 /**
  * 导入的收尾：把解析阶段攒下的图片传到服务端，再把文档里的占位符换成真实 URL。
  *
@@ -24,6 +25,8 @@ export type AssetUploader = (asset: ImportAsset) => Promise<{ url: string }>;
 
 export interface FinalizeOptions {
   upload: AssetUploader;
+  /** Static browser demo may only use self-contained resources. Native/normal callers omit this. */
+  localOnly?: boolean;
   /** 每处理完一张（成功或失败）回调一次，用来更新进度文案。 */
   onProgress?: (done: number, total: number) => void;
 }
@@ -90,7 +93,7 @@ function mergeImageSkipped(warnings: readonly ImportWarning[], extra: number): I
 export async function finalizeImport(result: ImportResult, options: FinalizeOptions): Promise<FinalizeOutcome> {
   const { document } = result;
 
-  if (result.assets.length === 0) {
+  if (!options.localOnly && result.assets.length === 0) {
     return { result, uploaded: 0, skipped: 0 };
   }
 
@@ -124,11 +127,13 @@ export async function finalizeImport(result: ImportResult, options: FinalizeOpti
   // 已经是服务端 URL 的都不在里面，不能因为查不到映射就把它们摘掉。
   const placeholders = new Set(result.assets.map((asset) => asset.ref));
   let hasImage = false;
+  let externalSkipped = 0;
 
   eachTopic(document, (topic) => {
     const image = topic.image;
     if (image === null) return;
     if (!placeholders.has(image.src)) {
+      if (options.localOnly && !isEmbeddedImage(image.src)) { topic.image = null; externalSkipped += 1; return; }
       // 外链图片：本来就不用上传，照旧算「已还原」。
       hasImage = true;
       return;
@@ -154,12 +159,12 @@ export async function finalizeImport(result: ImportResult, options: FinalizeOpti
       // 原地改的是 `document`（解析器刚产出、只属于这一次导入），但结果对象
       // 换新的：调用方可能还持有旧引用做对比，就地改会让人看不出发生了什么。
       document,
-      warnings: mergeImageSkipped(result.warnings, skipped),
+      warnings: mergeImageSkipped(result.warnings, skipped + externalSkipped),
       summary,
       // 字节已经传完，留着只是继续占内存（可能上百 MB）。
       assets: [],
     },
     uploaded,
-    skipped,
+    skipped: skipped + externalSkipped,
   };
 }

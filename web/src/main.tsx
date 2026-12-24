@@ -1,3 +1,4 @@
+import { isDemo } from './lib/demo/mode';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
@@ -14,7 +15,7 @@ import './styles.css';
  * 在首帧前就打上标记，样式表据此预留红绿灯区域——等 React 挂载后再加类，
  * 首帧会把品牌 logo 画到红绿灯底下，然后跳一下。
  */
-if (typeof window !== 'undefined' && window.__WMIND__) {
+if (!isDemo && typeof window !== 'undefined' && window.__WMIND__) {
   document.documentElement.classList.add('wmind-desktop');
   // 平台标记：WebKit（macOS / Linux）对 backdrop-filter 不做 GPU 加速，桌面端
   // 要关掉整屏模糊；Windows 的 WebView2 是 Chromium，模糊很便宜，保留原效果。
@@ -42,7 +43,7 @@ if (typeof window !== 'undefined' && window.__WMIND__) {
 
 const root = document.getElementById('root')!;
 // The SPA owns the body too: React portals such as image preview live outside #root.
-const removeContextMenuGuard = installContextMenuGuard(window, window.__WMIND__ ? undefined : document.body);
+const removeContextMenuGuard = installContextMenuGuard(window, !isDemo && window.__WMIND__ ? undefined : document.body);
 if (import.meta.hot) import.meta.hot.dispose(removeContextMenuGuard);
 
 createRoot(root).render(

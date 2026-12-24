@@ -1,3 +1,4 @@
+import { isDemo, isEmbeddedImage } from '@/lib/demo/mode';
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type CSSProperties, type SVGProps } from 'react';
 import { cn } from '@/lib/utils';
 import { LoadingMark } from './loading-mark';
@@ -53,6 +54,7 @@ type SvgImageProps = SVGProps<SVGImageElement> & { x: number; y: number; width: 
 
 /** 静态导出不启用 loading，保持原始 image，绝不把等待图形印进成品。 */
 export function LoadingSvgImage({ loading = false, ...props }: SvgImageProps) {
+  if (isDemo && typeof props.href === 'string' && !isEmbeddedImage(props.href)) return null;
   return loading ? <SvgImageSource key={props.href} {...props} /> : <image {...props} />;
 }
 

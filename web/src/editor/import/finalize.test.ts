@@ -148,6 +148,20 @@ describe('finalizeImport', () => {
     expect(outcome.result.warnings).toEqual([{ code: 'image-skipped', params: { count: 3 } }]);
   });
 
+  it('local-only import skips server and external URLs even without assets, and retains embedded pictures', async () => {
+    const root = topicOf('root', { src: 'https://remote.test/image.png', width: 120, height: 80 });
+    root.children.attached.push(topicOf('server', { src: '/uploads/image.png', width: 10, height: 10 }));
+    root.children.attached.push(topicOf('inline', { src: 'data:image/png;base64,AAAA', width: 10, height: 10 }));
+    const input = resultOf(docOf(sheetOf(root)), []);
+    const result = await finalizeImport(input, { localOnly: true, upload: async () => { throw new Error('No upload'); } });
+    expect(root.image).toBeNull();
+    expect(root.children.attached[0]!.image).toBeNull();
+    expect(root.children.attached[1]!.image?.src).toBe('data:image/png;base64,AAAA');
+    expect(result.skipped).toBe(2);
+    expect(result.result.warnings).toEqual([{ code: 'image-skipped', params: { count: 2 } }]);
+    expect(result.result.summary.restored).toContain('image');
+  });
+
   it('外链图片既不上传也不被摘掉', async () => {
     const root = topicOf('root', { src: 'https://cdn.test/a.png', width: 120, height: 80 });
     const outcome = await finalizeImport(resultOf(docOf(sheetOf(root)), [assetOf('xap:resources/b.png')]), {

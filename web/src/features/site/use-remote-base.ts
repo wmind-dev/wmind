@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 /**
  * 桌面端「这份数据在服务器上」的接口前缀。
  *
@@ -49,5 +50,5 @@ export function useSharesEnabled(): boolean {
     enabled: desktop,
     staleTime: 10_000,
   });
-  return !desktop || status.data?.cloud.connected === true;
+  return !isDemo && (!desktop || status.data?.cloud.connected === true);
 }

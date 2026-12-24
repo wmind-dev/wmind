@@ -1,3 +1,4 @@
+import { isDemo, isEmbeddedImage } from '@/lib/demo/mode';
 import { EditorAssistant } from './assistant';
 import { MapHistory } from './map-history';
 import { createDiagramExample } from './diagram-examples';
@@ -30,7 +31,7 @@ import { FlowchartTools } from './panel/flowchart-tools';
 
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LoadingState } from '@/components/ui/loading-state';
-import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -148,6 +149,7 @@ export function EditorPage() {
   // - `/maps/demo`：内置演示文档，用来验证渲染与交互（不需要账号里的数据）；
   // - `/maps/stress`：2000 节点压测文档（验收标准 3）。
   // 它们和真实导图共用同一套页面代码，区别只有「不挂自动保存」。
+  if (isDemo && (uid === 'demo' || uid === 'stress')) return <Navigate to="/" replace />;
   if (uid === 'demo') return <LocalEditor uid={uid} kind="demo" />;
   if (uid === 'stress') return <LocalEditor uid={uid} kind="stress" />;
   return <RemoteEditor uid={uid} />;
@@ -1357,7 +1359,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                 「另存为模板」只在允许用户模板时出现。它是把当前导图复制一份存起来，
                 属于写操作；站点关掉用户模板后还留一个必然 403 的按钮没有意义。
               */}
-              {enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} aria-expanded={assistantOpen} aria-controls="editor-ai-sidebar"
+              {!isDemo && enabled && !preview && <ToolbarButton variant="ghost" size="icon" aria-label={t('editorAssistant.title')} aria-expanded={assistantOpen} aria-controls="editor-ai-sidebar"
                 onClick={() => showAssistant(value => !value)}>
                 <Icon name="sparkles" className="size-4" />
               </ToolbarButton>}
@@ -1528,7 +1530,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
                   setSelectedImageId(id);
                   if (id) setActiveAnnotation(null);
                 }}
-                onPreviewImage={(image) => setLightbox({ src: image.src, title: image.title })}
+                onPreviewImage={(image) => { if (!isDemo || isEmbeddedImage(image.src)) setLightbox({ src: image.src, title: image.title }); }}
                 onUpdateImage={updateTopicImage}
                 onReplaceImage={(id) => openInsert('image', [id])}
                 onRemoveImage={removeTopicImage}
@@ -1642,7 +1644,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         ) : (
           <EditorSkeleton label={t('editor.loadingFonts')} />
         )}
-        {!preview && !zen && assistantOpen && <EditorAssistant key={uid + ':' + sheetId} uid={uid}
+        {!isDemo && !preview && !zen && assistantOpen && <EditorAssistant key={uid + ':' + sheetId} uid={uid}
           close={() => { showAssistant(false); requestAnimationFrame(() => canvasRef.current?.focus({ preventScroll: true })); }} />}
       </div>
 
@@ -1747,7 +1749,7 @@ function Workspace({ uid, enabled, initialDraft, initialThumbnailUrl, initialUpd
         往返还轻。导出对话框不同，它带着字体分片与栅格化，必须懒加载。
       */}
       {historyOpen && <MapHistory uid={uid} draftPending={!!draft} reload={autosave.reload} close={() => showHistory(false)} />}
-      <ShareDialog open={shareOpen} mapUid={uid} mapTitle={doc.title} onClose={() => setShareOpen(false)} />
+      {!isDemo && <ShareDialog open={shareOpen} mapUid={uid} mapTitle={doc.title} onClose={() => setShareOpen(false)} />}
       <SaveTemplateDialog
         open={saveTemplateOpen}
         mapUid={uid}

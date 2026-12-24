@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 /** 头像显示规则：只派生默认值，不能覆盖已保存的手动头像。 */
 export interface AvatarUser {
   uid: string;
@@ -18,6 +19,7 @@ export function avatarFallback(user: AvatarUser): { initial: string; background:
 }
 
 export async function gravatarUrl(email: string): Promise<string | null> {
+  if (isDemo) return null;
   const normalized = email.trim().toLowerCase();
   if (!normalized || !globalThis.crypto?.subtle) return null;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));

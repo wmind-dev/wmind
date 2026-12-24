@@ -1,4 +1,8 @@
 {
+  "demo": {
+    "notice": "Demo mode · Data stays in this browser",
+    "trashRetention": "Kept until you delete permanently"
+  },
   "editorAssistant": {
     "title": "AI assistant",
     "privacy": "Only topics and structure in scope are sent. Admins can audit chats.",

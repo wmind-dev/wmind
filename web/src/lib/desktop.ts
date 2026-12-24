@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 /**
  * 桌面壳（mygo）的运行时能力。
  *
@@ -56,7 +57,7 @@ export function desktopPreferredLanguages(): string[] | undefined {
 }
 
 export function desktopRuntime(): DesktopRuntime | undefined {
-  if (typeof window === 'undefined') return undefined;
+  if (isDemo || typeof window === 'undefined') return undefined;
   return window.__WMIND__;
 }
 
@@ -136,6 +137,7 @@ export interface MapSource {
 }
 
 async function desktopRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  if (isDemo) throw new Error('Desktop API is unavailable in demo mode');
   const response = await fetch(path, {
     ...init,
     headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
@@ -274,6 +276,7 @@ export function fetchOpenFiles(): Promise<DesktopOpenFile[]> {
 }
 
 export function readOpenFileBytes(id: string): Promise<ArrayBuffer> {
+  if (isDemo) return Promise.reject(new Error('Desktop files are unavailable in demo mode'));
   return fetch(`/desktop/open-files/${encodeURIComponent(id)}/bytes`, { credentials: 'include' }).then(async (response) => {
     if (!response.ok) {
       let message = `打开文件失败（${response.status}）`;

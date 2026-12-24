@@ -1,4 +1,8 @@
 {
+  "demo": {
+    "notice": "演示模式 · 数据只存在本浏览器",
+    "trashRetention": "保留至手动彻底删除"
+  },
   "editorAssistant": {
     "title": "AI 助手",
     "privacy": "仅发送范围内的主题与结构。管理员可审计会话。",

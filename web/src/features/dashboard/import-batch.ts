@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { importRegistry } from '@/editor/import/builtins';
 import { ImportError } from '@/editor/import/errors';
 import { finalizeImport, type AssetUploader } from '@/editor/import/finalize';
@@ -49,6 +50,7 @@ export async function prepareImportBatch(sources: readonly ImportBatchSource[], 
       const parsed = importRegistry.run({ fileName: source.name, bytes });
       if (parsed.assets.length > 0) options.onProgress({ kind: 'uploading', ...progress, size: source.size, done: 0, total: parsed.assets.length });
       const outcome = await finalizeImport(parsed, {
+        localOnly: isDemo,
         upload: async (asset) => {
           if (!options.isCurrent()) throw new DOMException('Import cancelled', 'AbortError');
           if (uploadLimitError !== undefined) throw uploadLimitError;

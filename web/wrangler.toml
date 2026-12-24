@@ -1,0 +1,4 @@
+# Cloudflare Pages only; build with pnpm build:demo from web/.
+name = "wmind-demo"
+pages_build_output_dir = "./dist-demo"
+compatibility_date = "2025-01-01"

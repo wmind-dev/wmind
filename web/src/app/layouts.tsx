@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { publicAssetUrl } from 'virtual:wmind-public-assets';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
@@ -200,12 +201,12 @@ export function AppLayout() {
     { to: '/', label: t('nav.recent'), icon: 'files' as const },
     { to: '/templates', label: t('nav.templates'), icon: 'waypoints' as const },
     // 分享：Web 端一直有；桌面端登录云端后才有（分享归服务器管）。
-    ...(!localDesktop || cloudStatus.data?.cloud.connected
+    ...(!isDemo && (!localDesktop || cloudStatus.data?.cloud.connected)
       ? [{ to: '/shares', label: t('nav.shares'), icon: 'link' as const }]
       : []),
     { to: '/trash', label: t('nav.trash'), icon: 'trash' as const },
   ];
-  const adminLinks = user?.role === 'admin'
+  const adminLinks = !isDemo && user?.role === 'admin'
     ? [
         { to: '/admin', label: t('nav.adminOverview'), icon: 'layout-dashboard' as const },
         ...(desktopCapabilities.userManagement
@@ -229,7 +230,7 @@ export function AppLayout() {
 
   // 桌面端菜单里已有「账户」动作项（打开弹窗），不再重复放一个指向 /account 的链接。
   const userLinks = [
-    ...(localDesktop ? [] : [{ to: '/account', label: t('nav.account'), icon: 'settings' as const }]),
+    ...(isDemo || localDesktop ? [] : [{ to: '/account', label: t('nav.account'), icon: 'settings' as const }]),
     ...adminLinks,
   ];
   const allLinks = [...links, ...userLinks];
@@ -305,12 +306,12 @@ export function AppLayout() {
     ) : null;
 
   return (
-    <div className="min-h-svh bg-background text-foreground [--wmind-header-height:3.125rem]">
+    <div className={`min-h-svh bg-background text-foreground ${isDemo ? "[--wmind-header-height:4.875rem]" : "[--wmind-header-height:3.125rem]"}`}>
       <header
         className="sticky top-0 z-20 h-[var(--wmind-header-height)] border-b border-border/70 bg-background/90 backdrop-blur"
         style={titlebarStyle}
       >
-        <div className="flex h-full items-center gap-1 px-2 sm:gap-2 sm:px-4">
+        <div className={`flex items-center gap-1 px-2 sm:gap-2 sm:px-4 ${isDemo ? "h-[3.125rem]" : "h-full"}`}>
           {titlebarInset('left')}
           <Link to="/" aria-label={config.siteName} className={`flex shrink-0 items-center gap-2 font-semibold tracking-tight ${localDesktop ? 'max-[359px]:hidden' : ''}`}>
             <LoadingImage src={config.logoUrl || publicAssetUrl('/wmind-logo.jpg')} alt="" containerClassName="size-8 overflow-hidden rounded-lg shadow-sm" className="size-full object-cover" />
@@ -343,7 +344,7 @@ export function AppLayout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            {user ? (
+            {!isDemo && user ? (
               <UserMenu
                 user={cloudAccount ?? user}
                 links={userLinks}
@@ -387,7 +388,7 @@ export function AppLayout() {
               className="size-8 sm:size-10"
               aria-label={t('common.logout')}
               // 本地模式没有会话可结束：这个按钮按下去只会把用户踢到一个不存在的登录页。
-              hidden={!desktopCapabilities.signOut}
+              hidden={isDemo || !desktopCapabilities.signOut}
               onClick={() => setSignOutOpen(true)}
             >
               <Icon name="logout" className="size-4" />
@@ -396,6 +397,7 @@ export function AppLayout() {
             {titlebarInset('right')}
           </div>
         </div>
+        {isDemo && <div className="flex h-7 items-center justify-center border-t border-border/60 bg-primary/5 px-2 text-center text-xs text-muted-foreground" role="status">{t('demo.notice')}</div>}
       </header>
 
       <MobileNav open={navOpen} links={links} isActive={isActive} onClose={() => setNavOpen(false)} />

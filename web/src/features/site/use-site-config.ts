@@ -1,3 +1,4 @@
+import { isDemo } from '@/lib/demo/mode';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import type { SiteConfig } from '@/lib/api/types';
@@ -18,7 +19,7 @@ const FALLBACK: SiteConfig = {
   aiEnabled: false,
   exportEnabled: true,
   userTemplateEnabled: true,
-  shareEnabled: true,
+  shareEnabled: !isDemo,
   shareDefaultExpireDays: 7,
   shareDefaultAllowDownload: false,
   version: 'dev',

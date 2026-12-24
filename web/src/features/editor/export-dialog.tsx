@@ -54,6 +54,8 @@ import { exportBranches, planBranches, svgEncoder } from '@/editor/export/split'
 import { buildImagePdf, jpegSize, pageSizePoints } from '@/editor/export/pdf';
 import { buildExportSvg, exportFileName, svgDataUrl } from '@/editor/export/svg';
 import { exportMarkdown, exportOpml } from '@/editor/export/text';
+import { isDemo, isEmbeddedImage } from '@/lib/demo/mode';
+import { demoXmindImageSources } from '@/lib/demo/asset';
 import { buildXmind, xmindOutline } from '@/editor/export/xmind';
 import { useSiteConfig } from '@/features/site/use-site-config';
 import type { WmindDocument } from '@/editor/model/types';
@@ -241,7 +243,7 @@ export function ExportDialog({ open, document: doc, sheetId, brandLocked = false
     // 清理函数会在它的 promise 落地之前就把 `alive` 置 false——结果就是图抓回来
     // 了、状态却没更新，导出的 SVG 里留着一堆死链。React 18 起卸载后 setState
     // 本来就不会告警也不会泄漏，这道闸门只带来了这个 bug。
-    void loadImageSources(sourceKey.split('\n')).then((loaded) => {
+    void loadImageSources(sourceKey.split('\n'), isDemo ? async src => isEmbeddedImage(src) ? src : null : undefined).then((loaded) => {
       if (loaded.size === 0) return;
       setDataUrls((prev) => new Map([...prev, ...loaded]));
     });
@@ -369,7 +371,7 @@ export function ExportDialog({ open, document: doc, sheetId, brandLocked = false
       // 否则用户会连点。
       setBusy(true);
       try {
-        const result = buildXmind(doc, baseCtx, dataUrls);
+        const result = buildXmind(doc, baseCtx, isDemo ? demoXmindImageSources(doc, dataUrls) : dataUrls);
         downloadBlob(
           new Blob([result.bytes as BlobPart], { type: 'application/zip' }),
           exportFileName(ctx.title, format.ext),

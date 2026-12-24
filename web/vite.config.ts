@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
+import { demoPages } from './build/demo-pages.mjs';
 import { versionedPublicAssets } from './build/public-assets.mjs';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), versionedPublicAssets()],
+  plugins: [react(), tailwindcss(), versionedPublicAssets(), demoPages()],
   resolve: {
     alias: { '@': '/src' },
   },
