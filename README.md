@@ -118,6 +118,10 @@ pnpm dev            # http://127.0.0.1:5173
 
 Vite 开发服务器把 `/api` 代理到 `http://127.0.0.1:8080`，浏览器里是同源请求，不受 CORS 限制。
 
+### 静态 Web 演示站
+
+无需后端的试用构建：在 `web` 目录运行 `pnpm build:demo`，将 `dist-demo` 部署到 Cloudflare Pages。数据仅存访客浏览器，详见[静态演示站部署](./docs/11-静态演示站部署.md)。
+
 ### 桌面端（本地开发）
 
 ```bash
